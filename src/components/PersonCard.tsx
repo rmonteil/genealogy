@@ -7,22 +7,21 @@ interface Props {
   focus?: boolean
   onClick?: () => void
   style?: React.CSSProperties
-  label?: string
 }
 
-export default function PersonCard({ person, focus, onClick, style, label }: Props) {
+/** Carte d'une personne dans l'arbre (carte M3 « outlined »). */
+export default function PersonCard({ person, focus, onClick, style }: Props) {
   return (
     <button
-      className={`person-card sex-${person.sex}${focus ? ' is-focus' : ''}${person.is_deceased ? ' is-deceased' : ''}`}
+      className={`person-card sex-${person.sex}${focus ? ' is-focus' : ''}`}
       style={style}
       onClick={onClick}
       title={focus ? 'Ouvrir la fiche' : 'Afficher sa famille'}
     >
       <Avatar person={person} size={56} />
       <span className="person-card-text">
-        {label && <span className="person-card-label">{label}</span>}
         <span className="person-card-name">
-          {person.first_names || <em>Sans prénom</em>}
+          {person.first_names || 'Sans prénom'}
           <br />
           <strong>{person.last_name}</strong>
         </span>

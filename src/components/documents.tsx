@@ -3,16 +3,25 @@ import { deleteDocument, guessKind, linkDocument, unlinkDocument, updateDocument
 import { fullName } from '../lib/family'
 import { useSignedUrls, useTree } from '../lib/TreeContext'
 import type { DocumentKind, DocumentRow } from '../lib/types'
+import Icon from './Icon'
+import type { IconName } from './icons'
 import Modal from './Modal'
 import { personLabel } from './PersonCard'
+import { useUi } from './ui'
 
 export const kindLabels: Record<DocumentKind, string> = {
-  photo: '📷 Photo',
-  acte: '📜 Acte (naissance, mariage, décès…)',
-  texte: '✍️ Texte, lettre, récit',
-  autre: '📎 Autre document',
+  photo: 'Photo',
+  acte: 'Acte',
+  texte: 'Texte ou lettre',
+  autre: 'Autre',
 }
-const kindIcon: Record<DocumentKind, string> = { photo: '📷', acte: '📜', texte: '✍️', autre: '📎' }
+export const kindHelp: Record<DocumentKind, string> = {
+  photo: 'Photo',
+  acte: 'Acte (naissance, mariage, décès…)',
+  texte: 'Texte, lettre, récit',
+  autre: 'Autre document',
+}
+export const kindIcon: Record<DocumentKind, IconName> = { photo: 'image', acte: 'acte', texte: 'description', autre: 'attach' }
 
 const isImage = (d: DocumentRow) => d.mime_type.startsWith('image/')
 const isPdf = (d: DocumentRow) => d.mime_type === 'application/pdf'
@@ -24,7 +33,7 @@ export function DocumentGrid({ documents, emptyText }: { documents: DocumentRow[
   const urls = useSignedUrls(documents.filter(isImage).map((d) => d.storage_path))
   const [open, setOpen] = useState<string | null>(null)
   const current = documents.find((d) => d.id === open)
-  if (!documents.length) return <p className="muted">{emptyText ?? 'Aucun document pour le moment.'}</p>
+  if (!documents.length) return <p className="supporting-text">{emptyText ?? 'Aucun document pour le moment.'}</p>
   return (
     <>
       <ul className="doc-grid">
@@ -35,11 +44,11 @@ export function DocumentGrid({ documents, emptyText }: { documents: DocumentRow[
                 {isImage(d) && urls[d.storage_path] ? (
                   <img src={urls[d.storage_path]} alt="" loading="lazy" />
                 ) : (
-                  <span className="doc-icon">{kindIcon[d.kind]}</span>
+                  <Icon name={isPdf(d) && d.kind === 'autre' ? 'pdf' : kindIcon[d.kind]} size={48} />
                 )}
               </span>
               <span className="doc-title">{d.title || 'Sans titre'}</span>
-              {d.doc_date && <span className="doc-date">{d.doc_date}</span>}
+              <span className="doc-date">{[kindLabels[d.kind], d.doc_date].filter(Boolean).join(' · ')}</span>
             </button>
           </li>
         ))}
@@ -54,6 +63,7 @@ export function DocumentGrid({ documents, emptyText }: { documents: DocumentRow[
 // ---------------------------------------------------------------------
 function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => void }) {
   const { data, index, canEdit, reload } = useTree()
+  const { confirm, snackbar } = useUi()
   const urls = useSignedUrls([doc.storage_path])
   const url = urls[doc.storage_path]
   const [editing, setEditing] = useState(false)
@@ -75,25 +85,35 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
   }
 
   async function remove() {
-    if (!confirm(`Supprimer définitivement « ${doc.title} » ?`)) return
+    const ok = await confirm({
+      title: 'Supprimer ce document ?',
+      text: `« ${doc.title || 'Sans titre'} » sera définitivement supprimé pour toute la famille.`,
+      confirmLabel: 'Supprimer',
+      danger: true,
+    })
+    if (!ok) return
     await deleteDocument(doc)
     onClose()
     await reload()
+    snackbar('Document supprimé.')
   }
 
   return (
-    <Modal title={doc.title || 'Document'} onClose={onClose} wide>
+    <Modal title={editing ? 'Modifier le document' : doc.title || 'Document'} onClose={onClose} wide>
       <div className="viewer">
         <div className="viewer-media">
-          {!url && <p className="muted">Chargement…</p>}
+          {!url && <p className="supporting-text">Chargement…</p>}
           {url && isImage(doc) && <img src={url} alt={doc.title} />}
           {url && isPdf(doc) && <iframe src={url} title={doc.title} />}
           {url && !isImage(doc) && !isPdf(doc) && (
-            <div className="doc-icon big">{kindIcon[doc.kind]}</div>
+            <div className="doc-placeholder">
+              <Icon name={kindIcon[doc.kind]} size={96} />
+            </div>
           )}
           {url && (
-            <a className="btn" href={url} target="_blank" rel="noreferrer" download>
-              ⬇️ Ouvrir / télécharger
+            <a className="button" href={url} target="_blank" rel="noreferrer" download>
+              <Icon name="download" />
+              Ouvrir ou télécharger
             </a>
           )}
         </div>
@@ -104,58 +124,93 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
               <label className="field">
                 <span>Type</span>
                 <select value={kind} onChange={(e) => setKind(e.target.value as DocumentKind)}>
-                  {Object.entries(kindLabels).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                  {Object.entries(kindHelp).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                 </select>
               </label>
               <label className="field"><span>Date</span><input value={docDate} onChange={(e) => setDocDate(e.target.value)} placeholder="ex. été 1952" /></label>
               <label className="field"><span>Description</span><textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
-              <div className="actions">
-                <button className="btn" onClick={() => setEditing(false)}>Annuler</button>
-                <button className="btn btn-primary" onClick={save}>Enregistrer</button>
+              <div className="form-actions">
+                <button className="text" onClick={() => setEditing(false)}>Annuler</button>
+                <button className="primary" onClick={save}>Enregistrer</button>
               </div>
             </div>
           ) : (
             <>
-              <p className="muted">{kindLabels[doc.kind]}{doc.doc_date && ` · ${doc.doc_date}`}</p>
+              <dl className="facts">
+                <dt>Type</dt>
+                <dd>{kindHelp[doc.kind]}</dd>
+                {doc.doc_date && (
+                  <>
+                    <dt>Date</dt>
+                    <dd>{doc.doc_date}</dd>
+                  </>
+                )}
+              </dl>
               {doc.description && <p className="prose">{doc.description}</p>}
             </>
           )}
 
-          <h3>Personnes concernées</h3>
-          <ul className="chips">
+          <h3 className="section-title flush">Personnes concernées</h3>
+          <div className="chip-row">
             {linked.map((id) => (
-              <li key={id} className="chip">
+              <span key={id} className="input-chip">
                 {fullName(index.byId.get(id))}
-                {canEdit && (
-                  <>
-                    {isImage(doc) && index.byId.get(id)?.photo_document_id !== doc.id && (
-                      <button className="chip-action" title="Utiliser comme photo de profil" onClick={async () => { await updatePerson(id, { photo_document_id: doc.id }); await reload() }}>
-                        🖼️ photo de profil
-                      </button>
-                    )}
-                    <button className="chip-action" aria-label="Retirer" title="Retirer" onClick={async () => { await unlinkDocument(doc.id, id); await reload() }}>✕</button>
-                  </>
+                {canEdit && isImage(doc) && index.byId.get(id)?.photo_document_id !== doc.id && (
+                  <button
+                    className="icon-button small"
+                    title="Utiliser comme photo de profil"
+                    aria-label={`Utiliser comme photo de profil de ${fullName(index.byId.get(id))}`}
+                    onClick={async () => {
+                      await updatePerson(id, { photo_document_id: doc.id })
+                      await reload()
+                      snackbar(`Photo de profil de ${fullName(index.byId.get(id))} mise à jour.`)
+                    }}
+                  >
+                    <Icon name="camera" size={18} />
+                  </button>
                 )}
-              </li>
+                {canEdit && (
+                  <button
+                    className="icon-button small"
+                    aria-label={`Retirer ${fullName(index.byId.get(id))}`}
+                    title="Retirer"
+                    onClick={async () => {
+                      await unlinkDocument(doc.id, id)
+                      await reload()
+                    }}
+                  >
+                    <Icon name="close" size={18} />
+                  </button>
+                )}
+              </span>
             ))}
-            {!linked.length && <li className="muted">Personne pour l’instant</li>}
-          </ul>
+            {!linked.length && <span className="supporting-text">Personne pour l’instant</span>}
+          </div>
           {canEdit && others.length > 0 && (
-            <div className="inline-add">
-              <select value={addId} onChange={(e) => setAddId(e.target.value)} aria-label="Ajouter une personne">
-                <option value="">+ Ajouter une personne…</option>
-                {others.map((p) => <option key={p.id} value={p.id}>{personLabel(p)}</option>)}
-              </select>
-              <button className="btn" disabled={!addId} onClick={async () => { await linkDocument(data.tree.id, doc.id, addId); setAddId(''); await reload() }}>
+            <div className="inline-form">
+              <label className="field">
+                <span>Ajouter une personne</span>
+                <select value={addId} onChange={(e) => setAddId(e.target.value)}>
+                  <option value="">Choisir…</option>
+                  {others.map((p) => <option key={p.id} value={p.id}>{personLabel(p)}</option>)}
+                </select>
+              </label>
+              <button className="tonal" disabled={!addId} onClick={async () => { await linkDocument(data.tree.id, doc.id, addId); setAddId(''); await reload() }}>
                 Ajouter
               </button>
             </div>
           )}
 
           {canEdit && !editing && (
-            <div className="actions">
-              <button className="btn btn-danger" onClick={remove}>🗑️ Supprimer</button>
-              <button className="btn" onClick={() => setEditing(true)}>✏️ Modifier</button>
+            <div className="form-actions">
+              <button className="text danger" onClick={remove}>
+                <Icon name="delete" />
+                Supprimer
+              </button>
+              <button onClick={() => setEditing(true)}>
+                <Icon name="edit" />
+                Modifier
+              </button>
             </div>
           )}
         </div>
@@ -180,6 +235,7 @@ interface Pending {
 
 export function UploadDialog({ personIds, onClose }: UploadProps) {
   const { data, reload } = useTree()
+  const { snackbar } = useUi()
   const [pending, setPending] = useState<Pending[]>([])
   const [docDate, setDocDate] = useState('')
   const [description, setDescription] = useState('')
@@ -218,6 +274,7 @@ export function UploadDialog({ personIds, onClose }: UploadProps) {
         setProgress(i + 1)
       }
       await reload()
+      snackbar(pending.length > 1 ? `${pending.length} documents ajoutés.` : 'Document ajouté.')
       onClose()
     } catch (e) {
       setError((e as Error).message)
@@ -227,22 +284,20 @@ export function UploadDialog({ personIds, onClose }: UploadProps) {
 
   return (
     <Modal title="Ajouter des documents" onClose={onClose} wide>
-      {people.length > 0 && (
-        <p className="lead">Pour : {people.map((p) => fullName(p)).join(', ')}</p>
-      )}
+      {people.length > 0 && <p className="supporting-text">Pour : {people.map((p) => fullName(p)).join(', ')}</p>}
       <div
         className={hover ? 'dropzone hover' : 'dropzone'}
         onDragOver={(e) => { e.preventDefault(); setHover(true) }}
         onDragLeave={() => setHover(false)}
         onDrop={onDrop}
       >
-        <p>Glissez vos fichiers ici</p>
-        <p className="muted">ou</p>
-        <button type="button" className="btn btn-primary" onClick={() => input.current?.click()}>
-          📂 Choisir des fichiers sur l’ordinateur
+        <Icon name="upload" size={48} />
+        <p>Glissez vos fichiers ici, ou</p>
+        <button type="button" className="primary" onClick={() => input.current?.click()}>
+          Choisir des fichiers
         </button>
         <input ref={input} type="file" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} accept="image/*,application/pdf,.txt,.doc,.docx,.odt,.rtf" />
-        <p className="muted small">Photos, actes scannés (PDF), lettres… jusqu’à 50 Mo par fichier.</p>
+        <p className="supporting-text">Photos, actes scannés (PDF), lettres… jusqu’à 50 Mo par fichier.</p>
       </div>
 
       {pending.length > 0 && (
@@ -250,19 +305,19 @@ export function UploadDialog({ personIds, onClose }: UploadProps) {
           <ul className="pending-list">
             {pending.map((p, i) => (
               <li key={i}>
-                <input
-                  value={p.title}
-                  aria-label="Titre"
-                  onChange={(e) => setPending((all) => all.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))}
-                />
-                <select
-                  value={p.kind}
-                  aria-label="Type"
-                  onChange={(e) => setPending((all) => all.map((x, j) => (j === i ? { ...x, kind: e.target.value as DocumentKind } : x)))}
-                >
-                  {Object.entries(kindLabels).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                </select>
-                <button className="btn btn-ghost" aria-label="Retirer" onClick={() => setPending((all) => all.filter((_, j) => j !== i))}>✕</button>
+                <label className="field">
+                  <span>Titre</span>
+                  <input value={p.title} onChange={(e) => setPending((all) => all.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
+                </label>
+                <label className="field">
+                  <span>Type</span>
+                  <select value={p.kind} onChange={(e) => setPending((all) => all.map((x, j) => (j === i ? { ...x, kind: e.target.value as DocumentKind } : x)))}>
+                    {Object.entries(kindHelp).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                  </select>
+                </label>
+                <button className="icon-button" aria-label={`Retirer ${p.file.name}`} title="Retirer" onClick={() => setPending((all) => all.filter((_, j) => j !== i))}>
+                  <Icon name="close" />
+                </button>
               </li>
             ))}
           </ul>
@@ -273,11 +328,11 @@ export function UploadDialog({ personIds, onClose }: UploadProps) {
         </>
       )}
 
-      {error && <p className="error" role="alert">{error}</p>}
-      <div className="actions">
-        <button className="btn" onClick={onClose}>Annuler</button>
-        <button className="btn btn-primary" disabled={!pending.length || busy} onClick={send}>
-          {busy ? `Envoi… ${progress}/${pending.length}` : `Enregistrer ${pending.length || ''} document${pending.length > 1 ? 's' : ''}`}
+      {error && <p className="error-text" role="alert">{error}</p>}
+      <div className="form-actions">
+        <button className="text" onClick={onClose}>Annuler</button>
+        <button className="primary" disabled={!pending.length || busy} onClick={send}>
+          {busy ? `Envoi… ${progress}/${pending.length}` : pending.length > 1 ? `Enregistrer ${pending.length} documents` : 'Enregistrer'}
         </button>
       </div>
     </Modal>

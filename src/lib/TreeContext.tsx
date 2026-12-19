@@ -56,7 +56,7 @@ export function TreeProvider({ treeId, children }: { treeId: string; children: R
     }
   }, [data, reload])
 
-  if (error) return <div className="page"><p className="error">Impossible de charger l’arbre : {error}</p></div>
+  if (error) return <div className="page"><p className="error-text">Impossible de charger l’arbre : {error}</p></div>
   if (!value) return <div className="page loading">Chargement de l’arbre…</div>
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

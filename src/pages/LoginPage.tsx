@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import Icon from '../components/Icon'
 import { supabase } from '../lib/supabase'
 
 type Step = 'start' | 'code'
@@ -43,13 +44,15 @@ export default function LoginPage() {
   return (
     <main className="login">
       <div className="login-card">
-        <div className="login-logo" aria-hidden>🌳</div>
-        <h1>Notre arbre de famille</h1>
-        <p className="lead">Retrouvez vos ancêtres, vos photos et les papiers de famille, au même endroit.</p>
+        <div className="app-logo" aria-hidden>
+          <Icon name="tree" size={40} />
+        </div>
+        <h1 className="headline">Notre arbre de famille</h1>
+        <p className="supporting-text">Retrouvez vos ancêtres, vos photos et les papiers de famille, au même endroit.</p>
 
         {step === 'start' && (
           <>
-            <button className="btn btn-google btn-xl" onClick={google}>
+            <button className="big" onClick={google}>
               <GoogleIcon /> Se connecter avec Google
             </button>
             <div className="or"><span>ou</span></div>
@@ -65,7 +68,7 @@ export default function LoginPage() {
                   placeholder="prenom.nom@exemple.fr"
                 />
               </label>
-              <button className="btn btn-primary btn-xl" disabled={busy}>
+              <button className="primary big" disabled={busy}>
                 {busy ? 'Envoi…' : 'Recevoir un e-mail de connexion'}
               </button>
             </form>
@@ -75,11 +78,14 @@ export default function LoginPage() {
         {step === 'code' && (
           <div className="stack">
             <div className="notice">
-              <strong>📬 Un e-mail vient de vous être envoyé</strong>
+              <Icon name="mail" />
+              <div>
+              <strong>Un e-mail vient de vous être envoyé</strong>
               <p>
                 Ouvrez-le et cliquez sur le bouton <em>« Me connecter »</em>.<br />
                 Vous pouvez aussi recopier ici le code à 6 chiffres qu’il contient.
               </p>
+              </div>
             </div>
             <form onSubmit={verifyCode} className="stack">
               <label className="field">
@@ -94,17 +100,17 @@ export default function LoginPage() {
                   maxLength={10}
                 />
               </label>
-              <button className="btn btn-primary btn-xl" disabled={busy || code.replace(/\s/g, '').length < 6}>
+              <button className="primary big" disabled={busy || code.replace(/\s/g, '').length < 6}>
                 Valider le code
               </button>
             </form>
-            <button className="btn btn-link" onClick={() => { setStep('start'); setCode('') }}>
-              ← Changer d’adresse ou renvoyer l’e-mail
+            <button className="text" onClick={() => { setStep('start'); setCode('') }}>
+              Changer d’adresse ou renvoyer l’e-mail
             </button>
           </div>
         )}
 
-        {error && <p className="error" role="alert">{error}</p>}
+        {error && <p className="error-text" role="alert">{error}</p>}
       </div>
     </main>
   )

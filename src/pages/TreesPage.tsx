@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import Icon from '../components/Icon'
+import TopAppBar from '../components/TopAppBar'
 import { acceptInvitations, createTree, listTrees } from '../lib/api'
 import type { Role, Tree } from '../lib/types'
 
@@ -41,40 +43,58 @@ export default function TreesPage() {
     }
   }
 
-  if (!trees && !error) return <div className="page loading">Chargement…</div>
+  const appBar = (
+    <TopAppBar
+      title="Mes arbres de famille"
+      actions={
+        <Link to="/reglages" className="button icon-button" aria-label="Réglages" title="Réglages">
+          <Icon name="settings" />
+        </Link>
+      }
+    />
+  )
+
+  if (!trees && !error) return <>{appBar}<div className="page loading">Chargement…</div></>
 
   return (
-    <div className="page narrow">
-      <h1>Mes arbres de famille</h1>
-      {error && <p className="error">{error}</p>}
-      <ul className="tree-list">
-        {trees?.map((t) => (
-          <li key={t.id}>
-            <Link to={`/arbre/${t.id}`} className="tree-tile">
-              <span className="tree-tile-icon" aria-hidden>🌳</span>
-              <span>
-                <strong>{t.name}</strong>
-                <br />
-                <span className="muted">
-                  {t.person_count} personne{t.person_count > 1 ? 's' : ''}
-                  {t.role === 'viewer' && ' · consultation'}
+    <>
+      {appBar}
+      <main className="page narrow">
+        {error && <p className="error-text">{error}</p>}
+        <ul className="list">
+          {trees?.map((t) => (
+            <li key={t.id}>
+              <Link to={`/arbre/${t.id}`} className="list-item ripple">
+                <span className="list-icon"><Icon name="tree" /></span>
+                <span className="text">
+                  <span className="headline">{t.name}</span>
+                  <span className="supporting">
+                    {t.person_count} personne{t.person_count > 1 ? 's' : ''}
+                    {t.role === 'viewer' && ' · consultation seule'}
+                  </span>
                 </span>
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+              </Link>
+            </li>
+          ))}
+        </ul>
 
-      <section className="card">
-        <h2>{trees?.length ? 'Créer un autre arbre' : 'Créer votre premier arbre'}</h2>
-        {!trees?.length && (
-          <p className="muted">Si quelqu’un de votre famille vous a invité, son arbre apparaîtra ici automatiquement.</p>
-        )}
-        <form onSubmit={create} className="inline-add">
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="ex. Famille Monteil" aria-label="Nom de l’arbre" />
-          <button className="btn btn-primary" disabled={!name.trim()}>Créer</button>
-        </form>
-      </section>
-    </div>
+        <h2 className="section-title">{trees?.length ? 'Créer un autre arbre' : 'Créer votre premier arbre'}</h2>
+        <div className="settings-block">
+          {!trees?.length && (
+            <p className="supporting-text">Si quelqu’un de votre famille vous a invité, son arbre apparaîtra ici automatiquement.</p>
+          )}
+          <form onSubmit={create} className="inline-form">
+            <label className="field">
+              <span>Nom de l’arbre</span>
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="ex. Famille Monteil" />
+            </label>
+            <button className="primary" disabled={!name.trim()}>
+              <Icon name="add" />
+              Créer
+            </button>
+          </form>
+        </div>
+      </main>
+    </>
   )
 }

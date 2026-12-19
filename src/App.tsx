@@ -1,20 +1,26 @@
-import { useEffect, useState } from 'react'
-import { BrowserRouter, Link, NavLink, Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom'
-import { AuthProvider, signOut, useAuth } from './auth/AuthProvider'
+import { useEffect } from 'react'
+import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useParams } from 'react-router-dom'
+import { AuthProvider, useAuth } from './auth/AuthProvider'
+import Icon from './components/Icon'
+import type { IconName } from './components/icons'
+import { UiProvider } from './components/ui'
+import { installRipple } from './lib/ripple'
 import { isConfigured } from './lib/supabase'
-import { TreeProvider, useTree } from './lib/TreeContext'
+import { TreeProvider } from './lib/TreeContext'
 import DocumentsPage from './pages/DocumentsPage'
 import LoginPage from './pages/LoginPage'
 import PersonPage from './pages/PersonPage'
+import SettingsPage from './pages/SettingsPage'
 import SharePage from './pages/SharePage'
 import TreePage from './pages/TreePage'
 import TreesPage from './pages/TreesPage'
 
 export default function App() {
+  useEffect(() => installRipple(), [])
   if (!isConfigured) {
     return (
       <main className="page narrow">
-        <h1>Configuration manquante</h1>
+        <h1 className="headline">Configuration manquante</h1>
         <p>
           Copiez <code>.env.example</code> en <code>.env.local</code> et renseignez l’URL et la clé publique de votre projet
           Supabase.
@@ -24,9 +30,11 @@ export default function App() {
   }
   return (
     <AuthProvider>
-      <BrowserRouter>
-        <Gate />
-      </BrowserRouter>
+      <UiProvider>
+        <BrowserRouter>
+          <Gate />
+        </BrowserRouter>
+      </UiProvider>
     </AuthProvider>
   )
 }
@@ -37,72 +45,51 @@ function Gate() {
   if (!session) return <LoginPage />
   return (
     <Routes>
-      <Route element={<Shell />}>
-        <Route index element={<TreesPage />} />
-        <Route path="arbre/:treeId" element={<TreeRoute />}>
-          <Route index element={<TreePage />} />
-          <Route path="personne/:personId" element={<PersonPage />} />
-          <Route path="documents" element={<DocumentsPage />} />
-          <Route path="partage" element={<SharePage />} />
-        </Route>
-        <Route path="*" element={<Navigate to="/" replace />} />
+      <Route index element={<TreesPage />} />
+      <Route path="reglages" element={<SettingsPage />} />
+      <Route path="arbre/:treeId" element={<TreeRoute />}>
+        <Route index element={<TreePage />} />
+        <Route path="personne/:personId" element={<PersonPage />} />
+        <Route path="documents" element={<DocumentsPage />} />
+        <Route path="partage" element={<SharePage />} />
+        <Route path="reglages" element={<SettingsPage />} />
       </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
 }
 
-function Shell() {
-  return (
-    <div className="app">
-      <Outlet />
-    </div>
-  )
-}
+const DESTINATIONS: Array<{ to: string; label: string; icon: IconName; iconOn: IconName; end?: boolean }> = [
+  { to: '', label: 'Arbre', icon: 'tree', iconOn: 'tree-fill', end: true },
+  { to: 'documents', label: 'Documents', icon: 'folder', iconOn: 'folder-fill' },
+  { to: 'partage', label: 'Partage', icon: 'group', iconOn: 'group-fill' },
+  { to: 'reglages', label: 'Réglages', icon: 'settings', iconOn: 'settings-fill' },
+]
 
 function TreeRoute() {
   const { treeId } = useParams()
+  const base = `/arbre/${treeId}`
   return (
     <TreeProvider treeId={treeId!}>
-      <TreeHeader />
-      <main className="main">
-        <Outlet />
-      </main>
-    </TreeProvider>
-  )
-}
-
-function TreeHeader() {
-  const { data } = useTree()
-  const base = `/arbre/${data.tree.id}`
-  return (
-    <header className="topbar">
-      <Link to="/" className="brand" title="Mes arbres">
-        🌳 <span>{data.tree.name}</span>
-      </Link>
-      <nav className="mainnav">
-        <NavLink to={base} end>👪 L’arbre</NavLink>
-        <NavLink to={`${base}/documents`}>🗂️ Documents</NavLink>
-        <NavLink to={`${base}/partage`}>✉️ Partager</NavLink>
-      </nav>
-      <div className="topbar-right">
-        <TextSize />
-        <button className="btn btn-ghost" onClick={() => void signOut()}>Se déconnecter</button>
+      <div className="shell">
+        <nav className="nav" aria-label="Navigation principale">
+          {DESTINATIONS.map((d) => (
+            <NavLink key={d.label} to={d.to ? `${base}/${d.to}` : base} end={d.end} className={({ isActive }) => (isActive ? 'nav-item on' : 'nav-item')}>
+              {({ isActive }) => (
+                <>
+                  <span className="indicator">
+                    <Icon name={isActive ? d.iconOn : d.icon} />
+                  </span>
+                  <span className="label">{d.label}</span>
+                </>
+              )}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="content">
+          <Outlet />
+        </div>
       </div>
-    </header>
-  )
-}
-
-const SIZES = [18, 20, 23, 26]
-function TextSize() {
-  const [i, setI] = useState(() => Number(localStorage.getItem('text.size') ?? 1))
-  useEffect(() => {
-    document.documentElement.style.fontSize = `${SIZES[i]}px`
-    localStorage.setItem('text.size', String(i))
-  }, [i])
-  return (
-    <div className="text-size" role="group" aria-label="Taille du texte">
-      <button className="btn" disabled={i === 0} onClick={() => setI(i - 1)} aria-label="Texte plus petit">A−</button>
-      <button className="btn" disabled={i === SIZES.length - 1} onClick={() => setI(i + 1)} aria-label="Texte plus grand">A+</button>
-    </div>
+    </TreeProvider>
   )
 }

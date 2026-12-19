@@ -1,7 +1,8 @@
 # Notre arbre de famille 🌳
 
-Application web de généalogie pensée pour être **simple et lisible par toute la famille, y compris les personnes âgées** :
-gros caractères (police Atkinson Hyperlegible, taille réglable A−/A+), gros boutons, textes explicites, couleurs chaudes.
+Application web de généalogie pensée pour être **simple et lisible par toute la famille, y compris les personnes âgées**.
+Même style que [Robliv](https://github.com/rmonteil/robliv) (Material 3, bleu calme, clair/sombre), avec une taille de texte
+réglable et de grands boutons. Règles d'interface : [`docs/DESIGN.md`](docs/DESIGN.md).
 
 ## Fonctionnalités (v1)
 
@@ -39,7 +40,7 @@ npm run build                # sortie dans dist/
 
 ## Mise en production — étapes à faire avec tes comptes
 
-Adresse proposée : **https://genealogie.robinmonteil.fr** (à adapter partout si tu préfères une autre).
+Adresse : **https://genealogie.robinmonteil.fr**.
 
 ### 1. Supabase
 

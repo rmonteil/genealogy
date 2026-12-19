@@ -1,0 +1,38 @@
+/** Préférences d'affichage, gardées sur l'appareil. */
+export type Theme = 'light' | 'dark' | 'system'
+
+/** Tailles de texte proposées (taille de base en px ; toute l'échelle M3 est en rem). */
+export const TEXT_SIZES = [
+  { px: 16, label: 'Normal' },
+  { px: 18, label: 'Grand' },
+  { px: 20, label: 'Très grand' },
+  { px: 23, label: 'Énorme' },
+] as const
+
+export function getTextSize(): number {
+  const i = Number(localStorage.getItem('text.size') ?? 1)
+  return Number.isInteger(i) && i >= 0 && i < TEXT_SIZES.length ? i : 1
+}
+
+export function setTextSize(i: number) {
+  localStorage.setItem('text.size', String(i))
+  applyPreferences()
+}
+
+export function getTheme(): Theme {
+  const t = localStorage.getItem('theme')
+  return t === 'light' || t === 'dark' ? t : 'system'
+}
+
+export function setTheme(t: Theme) {
+  localStorage.setItem('theme', t)
+  applyPreferences()
+}
+
+export function applyPreferences() {
+  const root = document.documentElement
+  root.style.fontSize = `${TEXT_SIZES[getTextSize()].px}px`
+  const t = getTheme()
+  if (t === 'system') delete root.dataset.theme
+  else root.dataset.theme = t
+}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import Icon from './Icon'
 
 interface Props {
   title: string
@@ -7,7 +8,10 @@ interface Props {
   wide?: boolean
 }
 
-/** Fenêtre modale basée sur <dialog> (focus et Échap gérés par le navigateur). */
+/**
+ * Dialogue M3 « plein » (formulaires, visionneuse) : coins de 28 px, surface-container-high,
+ * croix de fermeture. Échap le ferme ; pas l'appui sur le voile, pour ne pas perdre une saisie.
+ */
 export default function Modal({ title, onClose, children, wide }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -25,10 +29,10 @@ export default function Modal({ title, onClose, children, wide }: Props) {
       aria-label={title}
     >
       <header className="modal-head">
-        <h2>{title}</h2>
-        <button className="btn btn-ghost" onClick={onClose} aria-label="Fermer">
-          ✕ Fermer
+        <button className="icon-button" onClick={onClose} aria-label="Fermer" title="Fermer">
+          <Icon name="close" />
         </button>
+        <h2>{title}</h2>
       </header>
       <div className="modal-body">{children}</div>
     </dialog>

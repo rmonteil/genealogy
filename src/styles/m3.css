@@ -1,0 +1,662 @@
+/*
+ * Jetons Material 3 et composants de base, repris de Robliv (rmonteil/robliv, src/app.css)
+ * pour que les deux applications aient le même style. Règles : docs/DESIGN.md.
+ * Ne pas coder de couleur, de taille de texte ni de rayon en dur : utiliser les variables --md-*.
+ */
+
+/* Couleurs : schéma Material 3 « tonal spot » généré depuis le bleu calme #4a6fa5. */
+:root {
+  --md-primary: #3e5f90;
+  --md-on-primary: #ffffff;
+  --md-primary-container: #d5e3ff;
+  --md-on-primary-container: #244777;
+  --md-secondary-container: #d9e3f8;
+  --md-on-secondary-container: #3d4758;
+  --md-tertiary-container: #f8d8fe;
+  --md-on-tertiary-container: #553e5d;
+  --md-error: #ba1a1a;
+  --md-on-error: #ffffff;
+  --md-error-container: #ffdad6;
+  --md-on-error-container: #93000a;
+  --md-success: #2e6b3a;
+  --md-warning: #8a5a00;
+  --md-surface: #f9f9ff;
+  --md-on-surface: #191c20;
+  --md-on-surface-variant: #43474e;
+  --md-surface-container-lowest: #ffffff;
+  --md-surface-container-low: #f3f3fa;
+  --md-surface-container: #ededf4;
+  --md-surface-container-high: #e7e8ee;
+  --md-surface-container-highest: #e1e2e9;
+  --md-outline: #74777f;
+  --md-outline-variant: #c4c6cf;
+  --md-inverse-surface: #2e3035;
+  --md-inverse-on-surface: #f0f0f7;
+  --md-inverse-primary: #a7c8ff;
+  --md-scrim: #000000;
+  /* Texte et icônes posés sur le voile (visionneuse plein écran), identiques en clair et en sombre. */
+  --on-scrim: #ffffff;
+  --cover-l: 85%;
+  --cover-fg-l: 35%;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --md-primary: #a7c8ff;
+  --md-on-primary: #03305f;
+  --md-primary-container: #244777;
+  --md-on-primary-container: #d5e3ff;
+  --md-secondary-container: #3d4758;
+  --md-on-secondary-container: #d9e3f8;
+  --md-tertiary-container: #553e5d;
+  --md-on-tertiary-container: #f8d8fe;
+  --md-error: #ffb4ab;
+  --md-on-error: #690005;
+  --md-error-container: #93000a;
+  --md-on-error-container: #ffdad6;
+  --md-success: #8fd19e;
+  --md-warning: #f2c46d;
+  --md-surface: #111318;
+  --md-on-surface: #e1e2e9;
+  --md-on-surface-variant: #c4c6cf;
+  --md-surface-container-lowest: #0c0e13;
+  --md-surface-container-low: #191c20;
+  --md-surface-container: #1d2024;
+  --md-surface-container-high: #282a2f;
+  --md-surface-container-highest: #32353a;
+  --md-outline: #8e9199;
+  --md-outline-variant: #43474e;
+  --md-inverse-surface: #e1e2e9;
+  --md-inverse-on-surface: #2e3035;
+  --md-inverse-primary: #3e5f90;
+  --cover-l: 25%;
+  --cover-fg-l: 75%;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --md-primary: #a7c8ff;
+    --md-on-primary: #03305f;
+    --md-primary-container: #244777;
+    --md-on-primary-container: #d5e3ff;
+    --md-secondary-container: #3d4758;
+    --md-on-secondary-container: #d9e3f8;
+    --md-tertiary-container: #553e5d;
+    --md-on-tertiary-container: #f8d8fe;
+    --md-error: #ffb4ab;
+    --md-on-error: #690005;
+    --md-error-container: #93000a;
+    --md-on-error-container: #ffdad6;
+    --md-success: #8fd19e;
+    --md-warning: #f2c46d;
+    --md-surface: #111318;
+    --md-on-surface: #e1e2e9;
+    --md-on-surface-variant: #c4c6cf;
+    --md-surface-container-lowest: #0c0e13;
+    --md-surface-container-low: #191c20;
+    --md-surface-container: #1d2024;
+    --md-surface-container-high: #282a2f;
+    --md-surface-container-highest: #32353a;
+    --md-outline: #8e9199;
+    --md-outline-variant: #43474e;
+    --md-inverse-surface: #e1e2e9;
+    --md-inverse-on-surface: #2e3035;
+    --md-inverse-primary: #3e5f90;
+    --cover-l: 25%;
+    --cover-fg-l: 75%;
+    color-scheme: dark;
+  }
+}
+
+/* Typographie, formes, mouvement, mise en page. */
+:root {
+  --md-font: Roboto, 'Roboto Flex', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Échelle typographique M3 : taille / interligne / graisse. */
+  --md-headline-medium: 400 1.75rem/2.25rem var(--md-font);
+  --md-headline-small: 400 1.5rem/2rem var(--md-font);
+  --md-title-large: 400 1.375rem/1.75rem var(--md-font);
+  --md-title-medium: 500 1rem/1.5rem var(--md-font);
+  --md-title-small: 500 0.875rem/1.25rem var(--md-font);
+  --md-body-large: 400 1rem/1.5rem var(--md-font);
+  --md-body-medium: 400 0.875rem/1.25rem var(--md-font);
+  --md-body-small: 400 0.75rem/1rem var(--md-font);
+  --md-label-large: 500 0.875rem/1.25rem var(--md-font);
+  --md-label-medium: 500 0.75rem/1rem var(--md-font);
+  --md-label-small: 500 0.6875rem/1rem var(--md-font);
+
+  --md-shape-xs: 4px;
+  --md-shape-sm: 8px;
+  --md-shape-md: 12px;
+  --md-shape-lg: 16px;
+  --md-shape-xl: 28px;
+  --md-shape-full: 999px;
+
+  --md-ease: cubic-bezier(0.2, 0, 0, 1);
+  --md-ease-decel: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --md-ease-accel: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --md-dur-short: 150ms;
+  --md-dur-medium: 300ms;
+  --md-dur-long: 450ms;
+
+  --md-elev-1: 0 1px 2px rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15);
+  --md-elev-3: 0 1px 3px rgb(0 0 0 / 0.3), 0 4px 8px 3px rgb(0 0 0 / 0.15);
+
+  /* Zones système (barre d'état, barre de gestes), fournies par Android en bord à bord. */
+  --inset-top: env(safe-area-inset-top, 0px);
+  --inset-bottom: env(safe-area-inset-bottom, 0px);
+  --inset-left: env(safe-area-inset-left, 0px);
+  --inset-right: env(safe-area-inset-right, 0px);
+  --navbar-h: 80px;
+  --appbar-h: 64px;
+  --gutter: 16px;
+
+  /* Anciens noms, gardés pour compatibilité : préférer les --md-*. */
+  --bg: var(--md-surface);
+  --fg: var(--md-on-surface);
+  --muted: var(--md-on-surface-variant);
+  --accent: var(--md-primary);
+  --accent-soft: var(--md-secondary-container);
+  --radius: var(--md-shape-md);
+
+  font: var(--md-body-large);
+  color: var(--md-on-surface);
+  background: var(--md-surface);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  overscroll-behavior-y: none;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+}
+
+a {
+  color: var(--md-primary);
+}
+
+img {
+  -webkit-user-drag: none;
+}
+
+/* L'interface ne se sélectionne pas comme une page web ; le contenu saisi, si. */
+button,
+.button,
+nav,
+.chip,
+.list-item,
+label {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+}
+
+/* ---------- Couche d'état et onde (ripple) ---------- */
+
+button,
+.button,
+.ripple {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* Survol (souris) et appui : voile de la couleur du contenu, 8 % / 10 %. */
+button::after,
+.button::after,
+.ripple::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--md-dur-short) linear;
+  z-index: -1;
+}
+
+@media (hover: hover) {
+  button:hover:not(:disabled)::after,
+  .button:hover::after,
+  .ripple:hover::after {
+    opacity: 0.08;
+  }
+}
+
+button:active:not(:disabled)::after,
+.button:active::after,
+.ripple:active::after {
+  opacity: 0.1;
+}
+
+.ripple-wave {
+  position: absolute;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.12;
+  pointer-events: none;
+  transform: scale(0);
+  animation: ripple 450ms var(--md-ease-decel) forwards;
+  z-index: -1;
+}
+
+.ripple-wave.out {
+  opacity: 0;
+  transition: opacity 250ms linear;
+}
+
+@keyframes ripple {
+  to {
+    transform: scale(1);
+  }
+}
+
+/* ---------- Boutons ---------- */
+
+/* Par défaut : bouton « outlined ». Variantes : .primary (filled), .tonal, .text, .danger. */
+button,
+.button {
+  font: var(--md-label-large);
+  letter-spacing: 0.006em;
+  color: var(--md-primary);
+  background: transparent;
+  border: 1px solid var(--md-outline);
+  border-radius: var(--md-shape-full);
+  min-height: 40px;
+  padding: 0 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+button.primary,
+.button.primary {
+  background: var(--md-primary);
+  border-color: transparent;
+  color: var(--md-on-primary);
+}
+
+button.tonal,
+.button.tonal {
+  background: var(--md-secondary-container);
+  border-color: transparent;
+  color: var(--md-on-secondary-container);
+}
+
+button.text,
+.button.text {
+  border-color: transparent;
+  padding: 0 12px;
+}
+
+button.danger,
+.button.danger {
+  color: var(--md-error);
+}
+
+button.primary.danger {
+  background: var(--md-error);
+  color: var(--md-on-error);
+}
+
+button .icon,
+.button .icon {
+  margin-left: -8px;
+}
+
+/* Bouton icône : cible de 48 px, cercle de 40 px. */
+button.icon-button {
+  border: none;
+  padding: 0;
+  width: 40px;
+  height: 40px;
+  min-height: 0;
+  margin: 4px;
+  color: var(--md-on-surface-variant);
+  flex: none;
+}
+
+button.icon-button .icon {
+  margin: 0;
+}
+
+button.icon-button.on {
+  color: var(--md-primary);
+}
+
+/* ---------- Champs de saisie (style « outlined » M3, libellé au-dessus) ---------- */
+
+input:not([type='checkbox'], [type='radio'], [type='file']),
+select,
+textarea {
+  font: var(--md-body-large);
+  color: var(--md-on-surface);
+  background: transparent;
+  border: 1px solid var(--md-outline);
+  border-radius: var(--md-shape-xs);
+  min-height: 56px;
+  padding: 0 16px;
+  width: 100%;
+  caret-color: var(--md-primary);
+  transition: border-color var(--md-dur-short) linear;
+}
+
+textarea {
+  padding: 16px;
+  resize: vertical;
+}
+
+select {
+  width: auto;
+  padding-right: 8px;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--md-on-surface-variant);
+  opacity: 0.7;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--md-primary);
+  box-shadow: inset 0 0 0 1px var(--md-primary);
+  outline: none;
+}
+
+/* Champ avec libellé : <label class="field"><span>Libellé</span><input /></label> */
+.field {
+  display: grid;
+  gap: 4px;
+  font: var(--md-body-small);
+  color: var(--md-on-surface-variant);
+}
+
+.field:focus-within {
+  color: var(--md-primary);
+}
+
+/* ---------- Barre de recherche (dans la TopAppBar) ----------
+   Pilule de 56 px, mêmes marges à gauche et à droite (12 px du bord de l'écran ou du volet),
+   identique sur Bibliothèque, Séries et Réglages. Icônes de fin éventuelles dans le <label>. */
+.search-bar {
+  flex: 1;
+  min-width: 0;
+  height: 56px;
+  /* La rangée a 16 px de marge à gauche, 4 px à droite : on ramène les deux côtés à 12 px. */
+  margin: 0 8px 0 -4px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 16px;
+  border-radius: var(--md-shape-full);
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface-variant);
+  cursor: text;
+}
+.search-bar input {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  border: none;
+  padding: 0 16px 0 8px;
+  background: none;
+  box-shadow: none;
+}
+/* Avec des icônes de fin (tri, affichage, effacer), ce sont elles qui font la marge de droite. */
+.search-bar input:not(:last-child) {
+  padding-right: 0;
+}
+.search-bar input::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* ---------- Chips (filtre) ---------- */
+
+.chip {
+  font: var(--md-label-large);
+  min-height: 32px;
+  padding: 0 16px;
+  border-radius: var(--md-shape-sm);
+  border: 1px solid var(--md-outline-variant);
+  color: var(--md-on-surface-variant);
+  background: transparent;
+  gap: 8px;
+}
+
+.chip.on {
+  background: var(--md-secondary-container);
+  border-color: transparent;
+  color: var(--md-on-secondary-container);
+  /* Même marge gauche que les puces à icône inactives (« Effacer ») : 16 px avant la coche. */
+}
+
+/* ---------- Bouton segmenté ---------- */
+
+.segmented {
+  display: flex;
+  width: 100%;
+}
+
+.segmented button {
+  flex: 1;
+  min-width: 0;
+  border-radius: 0;
+  padding: 0 12px;
+  color: var(--md-on-surface);
+  border-color: var(--md-outline);
+  gap: 8px;
+}
+
+.segmented button + button {
+  margin-left: -1px;
+}
+
+.segmented button:first-child {
+  border-radius: var(--md-shape-full) 0 0 var(--md-shape-full);
+}
+
+.segmented button:last-child {
+  border-radius: 0 var(--md-shape-full) var(--md-shape-full) 0;
+}
+
+.segmented button.on {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+/* ---------- Listes ---------- */
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Élément de liste M3 : 56 px min (une ligne), 72 px (deux lignes), marges de 16 px. */
+.list-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+  padding: 8px var(--gutter);
+  color: inherit;
+  text-decoration: none;
+  width: 100%;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  font: var(--md-body-large);
+}
+
+.list-item .headline {
+  font: var(--md-body-large);
+  color: var(--md-on-surface);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list-item .supporting {
+  font: var(--md-body-medium);
+  color: var(--md-on-surface-variant);
+}
+
+.list-item .trailing {
+  font: var(--md-label-small);
+  color: var(--md-on-surface-variant);
+  white-space: nowrap;
+}
+
+.list-item .text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+/* En-tête de section (réglages, listes groupées). */
+.section-title {
+  font: var(--md-title-small);
+  color: var(--md-primary);
+  padding: 16px var(--gutter) 8px;
+}
+
+.supporting-text {
+  font: var(--md-body-medium);
+  color: var(--md-on-surface-variant);
+}
+
+.error-text {
+  font: var(--md-body-medium);
+  color: var(--md-error);
+}
+
+/* Réglages : bloc sous un en-tête de section (texte d'aide, boutons), texte d'introduction. */
+.settings-block {
+  padding: 0 var(--gutter) 16px;
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.settings-block p {
+  margin: 0;
+}
+.settings-intro {
+  margin: 0;
+  padding: 0 var(--gutter) 8px;
+}
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Contenu pleine page avec marges latérales. */
+.page {
+  padding: 0 var(--gutter);
+}
+
+/* ---------- Icônes ---------- */
+
+.icon {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  fill: currentColor;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+  }
+}
+
+/* ---------- Interrupteur M3 : <input type="checkbox" role="switch" class="switch"> ---------- */
+
+.switch {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 52px;
+  height: 32px;
+  margin: 8px 0;
+  border-radius: var(--md-shape-full);
+  border: 2px solid var(--md-outline);
+  background: var(--md-surface-container-highest);
+  cursor: pointer;
+  transition: background-color var(--md-dur-short) linear;
+}
+
+.switch::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 6px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--md-outline);
+  transform: translateY(-50%);
+  transition:
+    left var(--md-dur-medium) var(--md-ease),
+    width var(--md-dur-short) var(--md-ease),
+    height var(--md-dur-short) var(--md-ease);
+}
+
+.switch:checked {
+  border-color: var(--md-primary);
+  background: var(--md-primary);
+}
+
+.switch:checked::before {
+  left: 22px;
+  width: 24px;
+  height: 24px;
+  background: var(--md-on-primary);
+}
+
+.switch:active::before {
+  width: 28px;
+  height: 28px;
+}

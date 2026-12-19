@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import type { PersonInput, Sex } from '../lib/types'
+import Icon from './Icon'
 
 export const emptyPerson = (sex: Sex = 'U', last_name = ''): PersonInput => ({
   first_names: '',
@@ -56,21 +57,23 @@ export default function PersonForm({ initial, submitLabel, onSubmit, onCancel }:
 
   return (
     <form onSubmit={submit} className="person-form">
-      <fieldset className="sex-choice">
-        <legend>C’est…</legend>
-        {(
-          [
-            ['F', '👩 une femme'],
-            ['M', '👨 un homme'],
-            ['U', 'Je ne sais pas'],
-          ] as Array<[Sex, string]>
-        ).map(([s, label]) => (
-          <label key={s} className={v.sex === s ? 'chip chip-on' : 'chip'}>
-            <input type="radio" name="sex" checked={v.sex === s} onChange={() => set('sex', s)} />
-            {label}
-          </label>
-        ))}
-      </fieldset>
+      <div className="field">
+        <span>C’est…</span>
+        <div className="segmented" role="radiogroup" aria-label="Sexe">
+          {(
+            [
+              ['F', 'Une femme'],
+              ['M', 'Un homme'],
+              ['U', 'Je ne sais pas'],
+            ] as Array<[Sex, string]>
+          ).map(([sx, label]) => (
+            <button type="button" key={sx} role="radio" aria-checked={v.sex === sx} className={v.sex === sx ? 'on' : ''} onClick={() => set('sex', sx)}>
+              {v.sex === sx && <Icon name="check" size={18} />}
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div className="grid-2">
         <label className="field">
@@ -91,9 +94,9 @@ export default function PersonForm({ initial, submitLabel, onSubmit, onCancel }:
         </label>
       </div>
 
-      <label className="checkbox">
-        <input type="checkbox" checked={v.is_deceased} onChange={(e) => set('is_deceased', e.target.checked)} />
-        Cette personne est décédée
+      <label className="switch-row">
+        <span>Cette personne est décédée</span>
+        <input type="checkbox" role="switch" className="switch" checked={v.is_deceased} onChange={(e) => set('is_deceased', e.target.checked)} />
       </label>
 
       {(v.is_deceased || v.death_date) && (
@@ -127,17 +130,18 @@ export default function PersonForm({ initial, submitLabel, onSubmit, onCancel }:
           </label>
         </>
       ) : (
-        <button type="button" className="btn btn-link" onClick={() => setMore(true)}>
-          + Ajouter un métier, un nom de jeune fille, des souvenirs…
+        <button type="button" className="text" onClick={() => setMore(true)}>
+          <Icon name="add" />
+          Ajouter un métier, un nom de jeune fille, des souvenirs…
         </button>
       )}
 
-      {error && <p className="error" role="alert">{error}</p>}
-      <div className="actions">
-        <button type="button" className="btn" onClick={onCancel}>
+      {error && <p className="error-text" role="alert">{error}</p>}
+      <div className="form-actions">
+        <button type="button" className="text" onClick={onCancel}>
           Annuler
         </button>
-        <button className="btn btn-primary" disabled={busy}>
+        <button className="primary" disabled={busy}>
           {busy ? 'Enregistrement…' : submitLabel}
         </button>
       </div>

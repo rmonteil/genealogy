@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import { DocumentGrid, kindLabels, UploadDialog } from '../components/documents'
+import Icon from '../components/Icon'
+import TopAppBar from '../components/TopAppBar'
 import { useTree } from '../lib/TreeContext'
 import type { DocumentKind } from '../lib/types'
 
@@ -18,27 +20,35 @@ export default function DocumentsPage() {
     )
   }, [data.documents, kind, q])
 
+  const filters: Array<[DocumentKind | 'tous', string]> = [['tous', 'Tous'], ...(Object.entries(kindLabels) as Array<[DocumentKind, string]>)]
+
   return (
-    <div className="page">
-      <div className="section-head">
-        <h1>Tous les documents</h1>
-        {canEdit && <button className="btn btn-primary" onClick={() => setUploading(true)}>➕ Ajouter des documents</button>}
-      </div>
-      <div className="filters">
-        <div className="segmented">
-          <button className={kind === 'tous' ? 'on' : ''} onClick={() => setKind('tous')}>Tous ({data.documents.length})</button>
-          {(Object.keys(kindLabels) as DocumentKind[]).map((k) => (
-            <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>
-              {kindLabels[k].split(' (')[0]}
+    <>
+      <TopAppBar>
+        <label className="search-bar">
+          <Icon name="search" />
+          <input type="search" placeholder="Rechercher un document" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher un document" enterKeyHint="search" />
+        </label>
+      </TopAppBar>
+      <main className="page">
+        <div className="chip-row filters">
+          {filters.map(([k, label]) => (
+            <button key={k} className={kind === k ? 'chip on' : 'chip'} onClick={() => setKind(k)}>
+              {kind === k && <Icon name="check" size={18} />}
+              {label}
+              {k === 'tous' && ` (${data.documents.length})`}
             </button>
           ))}
         </div>
-        <input type="search" placeholder="🔍 Rechercher un document…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher un document" />
-      </div>
-      <section className="card">
-        <DocumentGrid documents={docs} emptyText="Aucun document ne correspond." />
-      </section>
+        <DocumentGrid documents={docs} emptyText={data.documents.length ? 'Aucun document ne correspond.' : 'Aucun document pour le moment.'} />
+      </main>
+      {canEdit && (
+        <button className="fab" onClick={() => setUploading(true)}>
+          <Icon name="add" />
+          <span>Ajouter des documents</span>
+        </button>
+      )}
       {uploading && <UploadDialog personIds={[]} onClose={() => setUploading(false)} />}
-    </div>
+    </>
   )
 }

@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import { addParentLink, addUnion, createPerson } from '../lib/api'
-import { fullName, isDescendant, orderedParents, partners } from '../lib/family'
+import { fullName, isDescendant, lifeSpan, orderedParents, partners } from '../lib/family'
 import type { PlaceholderKind } from '../lib/layout'
 import { useTree } from '../lib/TreeContext'
 import type { Person, PersonInput } from '../lib/types'
+import Icon from './Icon'
 import Modal from './Modal'
-import { personLabel } from './PersonCard'
 import PersonForm, { emptyPerson } from './PersonForm'
 
 interface Props {
@@ -102,12 +102,14 @@ export default function AddRelativeDialog({ kind, relativeId, onClose, onDone }:
       )}
 
       {candidates.length > 0 && (
-        <div className="segmented" role="tablist">
-          <button role="tab" aria-selected={mode === 'new'} className={mode === 'new' ? 'on' : ''} onClick={() => setMode('new')}>
+        <div className="segmented" role="radiogroup" aria-label="Qui ajouter">
+          <button role="radio" aria-checked={mode === 'new'} className={mode === 'new' ? 'on' : ''} onClick={() => setMode('new')}>
+            {mode === 'new' && <Icon name="check" size={18} />}
             Nouvelle personne
           </button>
-          <button role="tab" aria-selected={mode === 'existing'} className={mode === 'existing' ? 'on' : ''} onClick={() => setMode('existing')}>
-            Quelqu’un déjà dans l’arbre
+          <button role="radio" aria-checked={mode === 'existing'} className={mode === 'existing' ? 'on' : ''} onClick={() => setMode('existing')}>
+            {mode === 'existing' && <Icon name="check" size={18} />}
+            Déjà dans l’arbre
           </button>
         </div>
       )}
@@ -116,20 +118,23 @@ export default function AddRelativeDialog({ kind, relativeId, onClose, onDone }:
         <PersonForm key={otherParent} initial={initial} submitLabel="Ajouter" onSubmit={createNew} onCancel={onClose} />
       ) : (
         <div className="stack">
-          <label className="field">
-            <span>Choisir la personne</span>
-            <select value={existingId} onChange={(e) => setExistingId(e.target.value)} size={Math.min(10, candidates.length + 1)}>
-              {candidates.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {personLabel(p)}
-                </option>
-              ))}
-            </select>
-          </label>
-          {error && <p className="error">{error}</p>}
-          <div className="actions">
-            <button className="btn" onClick={onClose}>Annuler</button>
-            <button className="btn btn-primary" disabled={!existingId} onClick={useExisting}>
+          <ul className="list pick-list" role="radiogroup" aria-label="Choisir la personne">
+            {candidates.map((p) => (
+              <li key={p.id}>
+                <button role="radio" aria-checked={existingId === p.id} className={existingId === p.id ? 'list-item on' : 'list-item'} onClick={() => setExistingId(p.id)}>
+                  <span className="text">
+                    <span className="headline">{fullName(p)}</span>
+                    <span className="supporting">{lifeSpan(p)}</span>
+                  </span>
+                  {existingId === p.id && <Icon name="check" />}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {error && <p className="error-text">{error}</p>}
+          <div className="form-actions">
+            <button className="text" onClick={onClose}>Annuler</button>
+            <button className="primary" disabled={!existingId} onClick={useExisting}>
               Relier
             </button>
           </div>

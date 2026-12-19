@@ -2,9 +2,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import AddRelativeDialog from '../components/AddRelativeDialog'
 import Avatar from '../components/Avatar'
+import Icon from '../components/Icon'
+import type { IconName } from '../components/icons'
 import PersonCard from '../components/PersonCard'
 import PersonForm, { emptyPerson } from '../components/PersonForm'
 import PersonSearch from '../components/PersonSearch'
+import TopAppBar from '../components/TopAppBar'
+import { useUi } from '../components/ui'
 import { createPerson, setRootPerson } from '../lib/api'
 import { fullName, lifeSpan } from '../lib/family'
 import { CARD_H, CARD_W, computeLayout, type PlaceholderKind } from '../lib/layout'
@@ -16,14 +20,22 @@ const placeholderText: Record<PlaceholderKind, string> = {
   child: 'Ajouter un enfant',
   partner: 'Ajouter un conjoint',
 }
+const placeholderIcon: Record<PlaceholderKind, IconName> = {
+  father: 'person-add',
+  mother: 'person-add',
+  child: 'person-add',
+  partner: 'favorite',
+}
 
 export default function TreePage() {
   const { data, index, canEdit, reload, documentsOf } = useTree()
+  const { snackbar } = useUi()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const [ancestors, setAncestors] = useState(() => Number(localStorage.getItem('gen.up') ?? 3))
   const [descendants, setDescendants] = useState(() => Number(localStorage.getItem('gen.down') ?? 2))
   const [zoom, setZoom] = useState(1)
+  const [recenter, setRecenter] = useState(0)
   const [adding, setAdding] = useState<{ kind: PlaceholderKind; relativeId: string } | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
 
@@ -51,7 +63,7 @@ export default function TreePage() {
       top: (layout.focusY + CARD_H / 2) * zoom - el.clientHeight / 2,
       behavior: 'smooth',
     })
-  }, [layout, zoom])
+  }, [layout, zoom, recenter])
 
   // déplacement à la souris (cliquer-glisser sur le fond)
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
@@ -78,62 +90,81 @@ export default function TreePage() {
   }
 
   const docCount = documentsOf(focus.id).length
+  const zoomBy = (d: number) => setZoom((z) => Math.min(1.6, Math.max(0.4, +(z + d).toFixed(2))))
 
   return (
-    <div className="tree-page">
-      <aside className="side-panel">
+    <div className="tree-screen">
+      <TopAppBar
+        actions={
+          <>
+            <button className="icon-button" onClick={() => zoomBy(-0.15)} aria-label="Dézoomer" title="Dézoomer">
+              <Icon name="zoom-out" />
+            </button>
+            <button className="icon-button" onClick={() => zoomBy(0.15)} aria-label="Zoomer" title="Zoomer">
+              <Icon name="zoom-in" />
+            </button>
+            <button className="icon-button" onClick={() => { setZoom(1); setRecenter((r) => r + 1) }} aria-label="Recentrer" title="Recentrer">
+              <Icon name="focus" />
+            </button>
+          </>
+        }
+      >
         <PersonSearch onPick={setFocus} />
+      </TopAppBar>
 
-        <div className="focus-summary">
-          <Avatar person={focus} size={120} />
-          <h2>{fullName(focus)}</h2>
-          {lifeSpan(focus) && <p className="big-muted">{lifeSpan(focus)}</p>}
-          {focus.birth_place && <p className="muted">Né{focus.sex === 'F' ? 'e' : ''} à {focus.birth_place}</p>}
-          <Link className="btn btn-primary btn-block" to={`/arbre/${data.tree.id}/personne/${focus.id}`}>
-            📖 Voir sa fiche
-            {docCount > 0 && <span className="badge">{docCount} document{docCount > 1 ? 's' : ''}</span>}
+      <div className="tree-page">
+        <aside className="side-pane">
+          <div className="focus-summary">
+            <Avatar person={focus} size={112} />
+            <h2>{fullName(focus)}</h2>
+            {lifeSpan(focus) && <p className="supporting-text">{lifeSpan(focus)}</p>}
+            {focus.birth_place && <p className="supporting-text">Né{focus.sex === 'F' ? 'e' : ''} à {focus.birth_place}</p>}
+          </div>
+          <Link className="button primary" to={`/arbre/${data.tree.id}/personne/${focus.id}`}>
+            <Icon name="person" />
+            Voir sa fiche
+            {docCount > 0 && <span className="count">· {docCount} document{docCount > 1 ? 's' : ''}</span>}
           </Link>
           {canEdit && data.tree.root_person_id !== focus.id && (
-            <button className="btn btn-link" onClick={async () => { await setRootPerson(data.tree.id, focus.id); await reload() }}>
-              🏠 Afficher cette personne à l’ouverture
+            <button
+              className="text"
+              onClick={async () => {
+                await setRootPerson(data.tree.id, focus.id)
+                await reload()
+                snackbar(`${fullName(focus)} s’affichera à l’ouverture de l’arbre.`)
+              }}
+            >
+              <Icon name="home" />
+              Afficher à l’ouverture
             </button>
           )}
-        </div>
 
-        <div className="view-settings">
-          <label className="field">
-            <span>Ancêtres affichés</span>
-            <select value={ancestors} onChange={(e) => setAncestors(Number(e.target.value))}>
-              <option value={1}>Parents</option>
-              <option value={2}>Jusqu’aux grands-parents</option>
-              <option value={3}>Jusqu’aux arrière-grands-parents</option>
-              <option value={4}>4 générations</option>
-              <option value={5}>5 générations</option>
-            </select>
-          </label>
-          <label className="field">
-            <span>Descendants affichés</span>
-            <select value={descendants} onChange={(e) => setDescendants(Number(e.target.value))}>
-              <option value={0}>Aucun</option>
-              <option value={1}>Enfants</option>
-              <option value={2}>Jusqu’aux petits-enfants</option>
-              <option value={3}>3 générations</option>
-            </select>
-          </label>
-        </div>
-        <p className="hint">
-          Cliquez sur une personne pour voir <strong>sa</strong> famille.
-          <br />
-          Cliquez-glissez le fond pour vous déplacer.
-        </p>
-      </aside>
+          <div className="view-settings">
+            <label className="field">
+              <span>Ancêtres affichés</span>
+              <select value={ancestors} onChange={(e) => setAncestors(Number(e.target.value))}>
+                <option value={1}>Parents</option>
+                <option value={2}>Jusqu’aux grands-parents</option>
+                <option value={3}>Jusqu’aux arrière-grands-parents</option>
+                <option value={4}>4 générations</option>
+                <option value={5}>5 générations</option>
+              </select>
+            </label>
+            <label className="field">
+              <span>Descendants affichés</span>
+              <select value={descendants} onChange={(e) => setDescendants(Number(e.target.value))}>
+                <option value={0}>Aucun</option>
+                <option value={1}>Enfants</option>
+                <option value={2}>Jusqu’aux petits-enfants</option>
+                <option value={3}>3 générations</option>
+              </select>
+            </label>
+          </div>
+          <p className="supporting-text hint">
+            Touchez une personne pour afficher sa famille. Faites glisser le fond pour vous déplacer.
+          </p>
+        </aside>
 
-      <div className="tree-canvas-wrap">
-        <div className="zoom-controls">
-          <button className="btn" onClick={() => setZoom((z) => Math.max(0.4, +(z - 0.15).toFixed(2)))} aria-label="Dézoomer">−</button>
-          <button className="btn" onClick={() => setZoom(1)}>{Math.round(zoom * 100)} %</button>
-          <button className="btn" onClick={() => setZoom((z) => Math.min(1.6, +(z + 0.15).toFixed(2)))} aria-label="Zoomer">+</button>
-        </div>
         <div
           className="tree-canvas"
           ref={scroller}
@@ -167,7 +198,7 @@ export default function TreePage() {
                   const ph = n.placeholder
                   return (
                     <button key={n.key} className="placeholder-card" style={style} onClick={() => setAdding(ph)}>
-                      <span className="plus">+</span>
+                      <Icon name={placeholderIcon[ph.kind]} size={28} />
                       {placeholderText[ph.kind]}
                     </button>
                   )
@@ -205,23 +236,40 @@ export default function TreePage() {
 
 function FirstPerson() {
   const { data, reload, canEdit } = useTree()
-  if (!canEdit) return <div className="page"><p className="lead">Cet arbre est encore vide.</p></div>
+  const navigate = useNavigate()
   return (
-    <div className="page narrow">
-      <h1>Commençons l’arbre 🌱</h1>
-      <p className="lead">Ajoutez une première personne, par exemple vous-même. Vous pourrez ensuite ajouter ses parents, ses enfants…</p>
-      <div className="card">
-        <PersonForm
-          initial={emptyPerson()}
-          submitLabel="Créer la première personne"
-          onCancel={() => history.back()}
-          onSubmit={async (v) => {
-            const p = await createPerson(data.tree.id, v)
-            await setRootPerson(data.tree.id, p.id)
-            await reload()
-          }}
-        />
-      </div>
-    </div>
+    <>
+      <TopAppBar title={data.tree.name} />
+      <main className="page narrow">
+        {!canEdit ? (
+          <div className="empty-state">
+            <Icon name="tree" size={48} />
+            <h2>Cet arbre est encore vide</h2>
+          </div>
+        ) : (
+          <>
+            <div className="empty-state">
+              <Icon name="tree" size={48} />
+              <h2>Commençons l’arbre</h2>
+              <p className="supporting-text">
+                Ajoutez une première personne, par exemple vous-même. Vous pourrez ensuite ajouter ses parents, ses enfants…
+              </p>
+            </div>
+            <div className="card">
+              <PersonForm
+                initial={emptyPerson()}
+                submitLabel="Créer la première personne"
+                onCancel={() => navigate('/')}
+                onSubmit={async (v) => {
+                  const p = await createPerson(data.tree.id, v)
+                  await setRootPerson(data.tree.id, p.id)
+                  await reload()
+                }}
+              />
+            </div>
+          </>
+        )}
+      </main>
+    </>
   )
 }

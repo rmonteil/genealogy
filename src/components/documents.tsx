@@ -1,0 +1,340 @@
+import { useMemo, useRef, useState, type DragEvent } from 'react'
+import { deleteDocument, guessKind, linkDocument, unlinkDocument, updateDocument, updatePerson, uploadDocument } from '../lib/api'
+import { fullName } from '../lib/family'
+import { useSignedUrls, useTree } from '../lib/TreeContext'
+import type { DocumentKind, DocumentRow } from '../lib/types'
+import Icon from './Icon'
+import type { IconName } from './icons'
+import Modal from './Modal'
+import { personLabel } from './PersonCard'
+import { useUi } from './ui'
+
+export const kindLabels: Record<DocumentKind, string> = {
+  photo: 'Photo',
+  acte: 'Acte',
+  texte: 'Texte ou lettre',
+  autre: 'Autre',
+}
+export const kindHelp: Record<DocumentKind, string> = {
+  photo: 'Photo',
+  acte: 'Acte (naissance, mariage, décès…)',
+  texte: 'Texte, lettre, récit',
+  autre: 'Autre document',
+}
+export const kindIcon: Record<DocumentKind, IconName> = { photo: 'image', acte: 'acte', texte: 'description', autre: 'attach' }
+
+const isImage = (d: DocumentRow) => d.mime_type.startsWith('image/')
+const isPdf = (d: DocumentRow) => d.mime_type === 'application/pdf'
+
+// ---------------------------------------------------------------------
+// Grille de documents
+// ---------------------------------------------------------------------
+export function DocumentGrid({ documents, emptyText }: { documents: DocumentRow[]; emptyText?: string }) {
+  const urls = useSignedUrls(documents.filter(isImage).map((d) => d.storage_path))
+  const [open, setOpen] = useState<string | null>(null)
+  const current = documents.find((d) => d.id === open)
+  if (!documents.length) return <p className="supporting-text">{emptyText ?? 'Aucun document pour le moment.'}</p>
+  return (
+    <>
+      <ul className="doc-grid">
+        {documents.map((d) => (
+          <li key={d.id}>
+            <button className="doc-tile" onClick={() => setOpen(d.id)}>
+              <span className="doc-thumb">
+                {isImage(d) && urls[d.storage_path] ? (
+                  <img src={urls[d.storage_path]} alt="" loading="lazy" />
+                ) : (
+                  <Icon name={isPdf(d) && d.kind === 'autre' ? 'pdf' : kindIcon[d.kind]} size={48} />
+                )}
+              </span>
+              <span className="doc-title">{d.title || 'Sans titre'}</span>
+              <span className="doc-date">{[kindLabels[d.kind], d.doc_date].filter(Boolean).join(' · ')}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {current && <DocumentViewer doc={current} onClose={() => setOpen(null)} />}
+    </>
+  )
+}
+
+// ---------------------------------------------------------------------
+// Visionneuse
+// ---------------------------------------------------------------------
+function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => void }) {
+  const { data, index, canEdit, reload } = useTree()
+  const { confirm, snackbar } = useUi()
+  const urls = useSignedUrls([doc.storage_path])
+  const url = urls[doc.storage_path]
+  const [editing, setEditing] = useState(false)
+  const [title, setTitle] = useState(doc.title)
+  const [kind, setKind] = useState(doc.kind)
+  const [docDate, setDocDate] = useState(doc.doc_date)
+  const [description, setDescription] = useState(doc.description)
+  const [addId, setAddId] = useState('')
+
+  const linked = data.documentPersons.filter((dp) => dp.document_id === doc.id).map((dp) => dp.person_id)
+  const others = data.persons
+    .filter((p) => !linked.includes(p.id))
+    .sort((a, b) => fullName(a).localeCompare(fullName(b), 'fr'))
+
+  async function save() {
+    await updateDocument(doc.id, { title, kind, doc_date: docDate, description })
+    setEditing(false)
+    await reload()
+  }
+
+  async function remove() {
+    const ok = await confirm({
+      title: 'Supprimer ce document ?',
+      text: `« ${doc.title || 'Sans titre'} » sera définitivement supprimé pour toute la famille.`,
+      confirmLabel: 'Supprimer',
+      danger: true,
+    })
+    if (!ok) return
+    await deleteDocument(doc)
+    onClose()
+    await reload()
+    snackbar('Document supprimé.')
+  }
+
+  return (
+    <Modal title={editing ? 'Modifier le document' : doc.title || 'Document'} onClose={onClose} wide>
+      <div className="viewer">
+        <div className="viewer-media">
+          {!url && <p className="supporting-text">Chargement…</p>}
+          {url && isImage(doc) && <img src={url} alt={doc.title} />}
+          {url && isPdf(doc) && <iframe src={url} title={doc.title} />}
+          {url && !isImage(doc) && !isPdf(doc) && (
+            <div className="doc-placeholder">
+              <Icon name={kindIcon[doc.kind]} size={96} />
+            </div>
+          )}
+          {url && (
+            <a className="button" href={url} target="_blank" rel="noreferrer" download>
+              <Icon name="download" />
+              Ouvrir ou télécharger
+            </a>
+          )}
+        </div>
+        <div className="viewer-info">
+          {editing ? (
+            <div className="stack">
+              <label className="field"><span>Titre</span><input value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+              <label className="field">
+                <span>Type</span>
+                <select value={kind} onChange={(e) => setKind(e.target.value as DocumentKind)}>
+                  {Object.entries(kindHelp).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                </select>
+              </label>
+              <label className="field"><span>Date</span><input value={docDate} onChange={(e) => setDocDate(e.target.value)} placeholder="ex. été 1952" /></label>
+              <label className="field"><span>Description</span><textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+              <div className="form-actions">
+                <button className="text" onClick={() => setEditing(false)}>Annuler</button>
+                <button className="primary" onClick={save}>Enregistrer</button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <dl className="facts">
+                <dt>Type</dt>
+                <dd>{kindHelp[doc.kind]}</dd>
+                {doc.doc_date && (
+                  <>
+                    <dt>Date</dt>
+                    <dd>{doc.doc_date}</dd>
+                  </>
+                )}
+              </dl>
+              {doc.description && <p className="prose">{doc.description}</p>}
+            </>
+          )}
+
+          <h3 className="section-title flush">Personnes concernées</h3>
+          <div className="chip-row">
+            {linked.map((id) => (
+              <span key={id} className="input-chip">
+                {fullName(index.byId.get(id))}
+                {canEdit && isImage(doc) && index.byId.get(id)?.photo_document_id !== doc.id && (
+                  <button
+                    className="icon-button small"
+                    title="Utiliser comme photo de profil"
+                    aria-label={`Utiliser comme photo de profil de ${fullName(index.byId.get(id))}`}
+                    onClick={async () => {
+                      await updatePerson(id, { photo_document_id: doc.id })
+                      await reload()
+                      snackbar(`Photo de profil de ${fullName(index.byId.get(id))} mise à jour.`)
+                    }}
+                  >
+                    <Icon name="camera" size={18} />
+                  </button>
+                )}
+                {canEdit && (
+                  <button
+                    className="icon-button small"
+                    aria-label={`Retirer ${fullName(index.byId.get(id))}`}
+                    title="Retirer"
+                    onClick={async () => {
+                      await unlinkDocument(doc.id, id)
+                      await reload()
+                    }}
+                  >
+                    <Icon name="close" size={18} />
+                  </button>
+                )}
+              </span>
+            ))}
+            {!linked.length && <span className="supporting-text">Personne pour l’instant</span>}
+          </div>
+          {canEdit && others.length > 0 && (
+            <div className="inline-form">
+              <label className="field">
+                <span>Ajouter une personne</span>
+                <select value={addId} onChange={(e) => setAddId(e.target.value)}>
+                  <option value="">Choisir…</option>
+                  {others.map((p) => <option key={p.id} value={p.id}>{personLabel(p)}</option>)}
+                </select>
+              </label>
+              <button className="tonal" disabled={!addId} onClick={async () => { await linkDocument(data.tree.id, doc.id, addId); setAddId(''); await reload() }}>
+                Ajouter
+              </button>
+            </div>
+          )}
+
+          {canEdit && !editing && (
+            <div className="form-actions">
+              <button className="text danger" onClick={remove}>
+                <Icon name="delete" />
+                Supprimer
+              </button>
+              <button onClick={() => setEditing(true)}>
+                <Icon name="edit" />
+                Modifier
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+// ---------------------------------------------------------------------
+// Ajout de documents
+// ---------------------------------------------------------------------
+interface UploadProps {
+  personIds: string[]
+  onClose: () => void
+}
+
+interface Pending {
+  file: File
+  title: string
+  kind: DocumentKind
+}
+
+export function UploadDialog({ personIds, onClose }: UploadProps) {
+  const { data, reload } = useTree()
+  const { snackbar } = useUi()
+  const [pending, setPending] = useState<Pending[]>([])
+  const [docDate, setDocDate] = useState('')
+  const [description, setDescription] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [progress, setProgress] = useState(0)
+  const [error, setError] = useState<string | null>(null)
+  const [hover, setHover] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  const people = useMemo(() => personIds.map((id) => data.persons.find((p) => p.id === id)!).filter(Boolean), [personIds, data.persons])
+
+  const addFiles = (files: FileList | null) => {
+    if (!files) return
+    const tooBig = [...files].filter((f) => f.size > 50 * 1024 * 1024)
+    if (tooBig.length) setError(`Fichier trop lourd (50 Mo maximum) : ${tooBig.map((f) => f.name).join(', ')}`)
+    setPending((p) => [
+      ...p,
+      ...[...files]
+        .filter((f) => f.size <= 50 * 1024 * 1024)
+        .map((file) => ({ file, title: file.name.replace(/\.[^.]+$/, ''), kind: guessKind(file) })),
+    ])
+  }
+
+  const onDrop = (e: DragEvent) => {
+    e.preventDefault()
+    setHover(false)
+    addFiles(e.dataTransfer.files)
+  }
+
+  async function send() {
+    setBusy(true)
+    setError(null)
+    try {
+      for (let i = 0; i < pending.length; i++) {
+        const p = pending[i]
+        await uploadDocument(data.tree.id, p.file, { title: p.title, kind: p.kind, doc_date: docDate, description }, personIds)
+        setProgress(i + 1)
+      }
+      await reload()
+      snackbar(pending.length > 1 ? `${pending.length} documents ajoutés.` : 'Document ajouté.')
+      onClose()
+    } catch (e) {
+      setError((e as Error).message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal title="Ajouter des documents" onClose={onClose} wide>
+      {people.length > 0 && <p className="supporting-text">Pour : {people.map((p) => fullName(p)).join(', ')}</p>}
+      <div
+        className={hover ? 'dropzone hover' : 'dropzone'}
+        onDragOver={(e) => { e.preventDefault(); setHover(true) }}
+        onDragLeave={() => setHover(false)}
+        onDrop={onDrop}
+      >
+        <Icon name="upload" size={48} />
+        <p>Glissez vos fichiers ici, ou</p>
+        <button type="button" className="primary" onClick={() => input.current?.click()}>
+          Choisir des fichiers
+        </button>
+        <input ref={input} type="file" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} accept="image/*,application/pdf,.txt,.doc,.docx,.odt,.rtf" />
+        <p className="supporting-text">Photos, actes scannés (PDF), lettres… jusqu’à 50 Mo par fichier.</p>
+      </div>
+
+      {pending.length > 0 && (
+        <>
+          <ul className="pending-list">
+            {pending.map((p, i) => (
+              <li key={i}>
+                <label className="field">
+                  <span>Titre</span>
+                  <input value={p.title} onChange={(e) => setPending((all) => all.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
+                </label>
+                <label className="field">
+                  <span>Type</span>
+                  <select value={p.kind} onChange={(e) => setPending((all) => all.map((x, j) => (j === i ? { ...x, kind: e.target.value as DocumentKind } : x)))}>
+                    {Object.entries(kindHelp).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                  </select>
+                </label>
+                <button className="icon-button" aria-label={`Retirer ${p.file.name}`} title="Retirer" onClick={() => setPending((all) => all.filter((_, j) => j !== i))}>
+                  <Icon name="close" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="grid-2">
+            <label className="field"><span>Date (facultatif)</span><input value={docDate} onChange={(e) => setDocDate(e.target.value)} placeholder="ex. mariage de 1952" /></label>
+            <label className="field"><span>Description (facultatif)</span><input value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+          </div>
+        </>
+      )}
+
+      {error && <p className="error-text" role="alert">{error}</p>}
+      <div className="form-actions">
+        <button className="text" onClick={onClose}>Annuler</button>
+        <button className="primary" disabled={!pending.length || busy} onClick={send}>
+          {busy ? `Envoi… ${progress}/${pending.length}` : pending.length > 1 ? `Enregistrer ${pending.length} documents` : 'Enregistrer'}
+        </button>
+      </div>
+    </Modal>
+  )
+}

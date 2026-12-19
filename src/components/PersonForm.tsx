@@ -1,0 +1,146 @@
+import { useState, type FormEvent } from 'react'
+import type { PersonInput, Sex } from '../lib/types'
+
+export const emptyPerson = (sex: Sex = 'U', last_name = ''): PersonInput => ({
+  first_names: '',
+  last_name,
+  birth_name: '',
+  sex,
+  birth_date: '',
+  birth_place: '',
+  death_date: '',
+  death_place: '',
+  is_deceased: false,
+  occupation: '',
+  notes: '',
+  photo_document_id: null,
+})
+
+/** Ne garde que les champs modifiables d'une personne. */
+export function toInput(p: PersonInput): PersonInput {
+  const e = emptyPerson()
+  const out = { ...e }
+  for (const k of Object.keys(e) as Array<keyof PersonInput>) (out as Record<string, unknown>)[k] = p[k]
+  return out
+}
+
+interface Props {
+  initial: PersonInput
+  submitLabel: string
+  onSubmit: (values: PersonInput) => Promise<void>
+  onCancel: () => void
+}
+
+export default function PersonForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
+  const [v, setV] = useState<PersonInput>(initial)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [more, setMore] = useState(Boolean(initial.birth_name || initial.occupation || initial.notes))
+  const set = <K extends keyof PersonInput>(k: K, val: PersonInput[K]) => setV((s) => ({ ...s, [k]: val }))
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!v.first_names.trim() && !v.last_name.trim()) {
+      setError('Indiquez au moins un prénom ou un nom.')
+      return
+    }
+    setBusy(true)
+    setError(null)
+    try {
+      await onSubmit({ ...v, is_deceased: v.is_deceased || Boolean(v.death_date.trim()) })
+    } catch (err) {
+      setError((err as Error).message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="person-form">
+      <fieldset className="sex-choice">
+        <legend>C’est…</legend>
+        {(
+          [
+            ['F', '👩 une femme'],
+            ['M', '👨 un homme'],
+            ['U', 'Je ne sais pas'],
+          ] as Array<[Sex, string]>
+        ).map(([s, label]) => (
+          <label key={s} className={v.sex === s ? 'chip chip-on' : 'chip'}>
+            <input type="radio" name="sex" checked={v.sex === s} onChange={() => set('sex', s)} />
+            {label}
+          </label>
+        ))}
+      </fieldset>
+
+      <div className="grid-2">
+        <label className="field">
+          <span>Prénom(s)</span>
+          <input value={v.first_names} onChange={(e) => set('first_names', e.target.value)} autoFocus />
+        </label>
+        <label className="field">
+          <span>Nom de famille</span>
+          <input value={v.last_name} onChange={(e) => set('last_name', e.target.value)} />
+        </label>
+        <label className="field">
+          <span>Date de naissance</span>
+          <input value={v.birth_date} onChange={(e) => set('birth_date', e.target.value)} placeholder="ex. 12/03/1921 ou vers 1850" />
+        </label>
+        <label className="field">
+          <span>Lieu de naissance</span>
+          <input value={v.birth_place} onChange={(e) => set('birth_place', e.target.value)} placeholder="ex. Lyon" />
+        </label>
+      </div>
+
+      <label className="checkbox">
+        <input type="checkbox" checked={v.is_deceased} onChange={(e) => set('is_deceased', e.target.checked)} />
+        Cette personne est décédée
+      </label>
+
+      {(v.is_deceased || v.death_date) && (
+        <div className="grid-2">
+          <label className="field">
+            <span>Date du décès</span>
+            <input value={v.death_date} onChange={(e) => set('death_date', e.target.value)} />
+          </label>
+          <label className="field">
+            <span>Lieu du décès</span>
+            <input value={v.death_place} onChange={(e) => set('death_place', e.target.value)} />
+          </label>
+        </div>
+      )}
+
+      {more ? (
+        <>
+          <div className="grid-2">
+            <label className="field">
+              <span>Nom de naissance (si différent)</span>
+              <input value={v.birth_name} onChange={(e) => set('birth_name', e.target.value)} />
+            </label>
+            <label className="field">
+              <span>Métier</span>
+              <input value={v.occupation} onChange={(e) => set('occupation', e.target.value)} />
+            </label>
+          </div>
+          <label className="field">
+            <span>Son histoire, des souvenirs…</span>
+            <textarea rows={5} value={v.notes} onChange={(e) => set('notes', e.target.value)} />
+          </label>
+        </>
+      ) : (
+        <button type="button" className="btn btn-link" onClick={() => setMore(true)}>
+          + Ajouter un métier, un nom de jeune fille, des souvenirs…
+        </button>
+      )}
+
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="actions">
+        <button type="button" className="btn" onClick={onCancel}>
+          Annuler
+        </button>
+        <button className="btn btn-primary" disabled={busy}>
+          {busy ? 'Enregistrement…' : submitLabel}
+        </button>
+      </div>
+    </form>
+  )
+}

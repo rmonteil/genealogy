@@ -1,0 +1,127 @@
+import type { Person, TreeData, Union } from './types'
+
+/** Index pratique pour naviguer dans la famille. */
+export interface FamilyIndex {
+  byId: Map<string, Person>
+  parentsOf: Map<string, string[]>
+  childrenOf: Map<string, string[]>
+  unionsOf: Map<string, Union[]>
+}
+
+export function buildIndex(data: Pick<TreeData, 'persons' | 'parentLinks' | 'unions'>): FamilyIndex {
+  const byId = new Map(data.persons.map((p) => [p.id, p]))
+  const parentsOf = new Map<string, string[]>()
+  const childrenOf = new Map<string, string[]>()
+  const unionsOf = new Map<string, Union[]>()
+  const push = <T>(m: Map<string, T[]>, k: string, v: T) => {
+    const arr = m.get(k)
+    if (arr) arr.push(v)
+    else m.set(k, [v])
+  }
+  for (const l of data.parentLinks) {
+    if (!byId.has(l.parent_id) || !byId.has(l.child_id)) continue
+    push(parentsOf, l.child_id, l.parent_id)
+    push(childrenOf, l.parent_id, l.child_id)
+  }
+  for (const u of data.unions) {
+    push(unionsOf, u.person1_id, u)
+    push(unionsOf, u.person2_id, u)
+  }
+  return { byId, parentsOf, childrenOf, unionsOf }
+}
+
+/** Extrait une année d'une date libre (« vers 1850 », « 12/03/1921 »). */
+export function yearOf(date: string): number | null {
+  const m = date.match(/(\d{4})/)
+  return m ? Number(m[1]) : null
+}
+
+export function fullName(p: Person | undefined | null): string {
+  if (!p) return ''
+  const name = [p.first_names, p.last_name].filter(Boolean).join(' ').trim()
+  return name || 'Sans nom'
+}
+
+/** « 1921 – 2004 », « né en 1950 », « † 1890 »... */
+export function lifeSpan(p: Person): string {
+  const b = yearOf(p.birth_date)
+  const d = yearOf(p.death_date)
+  if (b && d) return `${b} – ${d}`
+  if (b) return p.is_deceased ? `${b} – ?` : `${p.sex === 'F' ? 'née' : 'né'} en ${b}`
+  if (d) return `† ${d}`
+  return p.is_deceased ? 'décédé(e)' : ''
+}
+
+function byBirth(index: FamilyIndex) {
+  return (a: string, b: string) => {
+    const ya = yearOf(index.byId.get(a)?.birth_date ?? '') ?? 99999
+    const yb = yearOf(index.byId.get(b)?.birth_date ?? '') ?? 99999
+    return ya - yb
+  }
+}
+
+/** Parents ordonnés [père, mère] quand le sexe est connu ; null si absent. */
+export function orderedParents(index: FamilyIndex, id: string): [string | null, string | null] {
+  const parents = index.parentsOf.get(id) ?? []
+  let father: string | null = null
+  let mother: string | null = null
+  const unknown: string[] = []
+  for (const pid of parents) {
+    const s = index.byId.get(pid)?.sex
+    if (s === 'M' && !father) father = pid
+    else if (s === 'F' && !mother) mother = pid
+    else unknown.push(pid)
+  }
+  for (const pid of unknown) {
+    if (!father) father = pid
+    else if (!mother) mother = pid
+  }
+  return [father, mother]
+}
+
+export function childrenSorted(index: FamilyIndex, id: string): string[] {
+  return [...(index.childrenOf.get(id) ?? [])].sort(byBirth(index))
+}
+
+/** Conjoints déclarés + co-parents des enfants. */
+export function partners(index: FamilyIndex, id: string): string[] {
+  const result: string[] = []
+  for (const u of index.unionsOf.get(id) ?? []) {
+    const other = u.person1_id === id ? u.person2_id : u.person1_id
+    if (index.byId.has(other) && !result.includes(other)) result.push(other)
+  }
+  for (const c of index.childrenOf.get(id) ?? []) {
+    for (const p of index.parentsOf.get(c) ?? []) {
+      if (p !== id && !result.includes(p)) result.push(p)
+    }
+  }
+  return result
+}
+
+export function siblings(index: FamilyIndex, id: string): string[] {
+  const result = new Set<string>()
+  for (const p of index.parentsOf.get(id) ?? []) {
+    for (const c of index.childrenOf.get(p) ?? []) if (c !== id) result.add(c)
+  }
+  return [...result].sort(byBirth(index))
+}
+
+export function unionBetween(index: FamilyIndex, a: string, b: string): Union | undefined {
+  return (index.unionsOf.get(a) ?? []).find(
+    (u) => (u.person1_id === a && u.person2_id === b) || (u.person1_id === b && u.person2_id === a),
+  )
+}
+
+/** Vrai si `candidate` est un descendant de `id` (évite de créer des boucles). */
+export function isDescendant(index: FamilyIndex, id: string, candidate: string): boolean {
+  const stack = [...(index.childrenOf.get(id) ?? [])]
+  const seen = new Set<string>()
+  while (stack.length) {
+    const cur = stack.pop()!
+    if (cur === candidate) return true
+    if (seen.has(cur)) continue
+    seen.add(cur)
+    stack.push(...(index.childrenOf.get(cur) ?? []))
+  }
+  return false
+}

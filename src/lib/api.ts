@@ -1,143 +1,81 @@
-import { supabase } from './supabase'
-import type {
-  DocumentKind,
-  DocumentRow,
-  PersonInput,
-  Person,
-  Role,
-  Tree,
-  TreeData,
-  TreeInvitation,
-  TreeMember,
-  UnionKind,
-} from './types'
+// Accès aux données : tout passe par le cœur Rust de l'application (src-tauri), qui garde
+// la base SQLite et les fichiers dans le dossier de données de l'ordinateur.
+import { convertFileSrc, invoke } from '@tauri-apps/api/core'
+import { open, save } from '@tauri-apps/plugin-dialog'
+import type { DocumentKind, DocumentRow, PersonInput, Person, Tree, TreeData, UnionKind } from './types'
 
-function check<T>(res: { data: T; error: { message: string } | null }): T {
-  if (res.error) throw new Error(res.error.message)
-  return res.data
-}
+/** Vrai quand l'interface tourne dans l'application de bureau (et non dans un simple navigateur). */
+export const isDesktop = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
 
-// ---------- Arbres ----------
-export async function listTrees(): Promise<Array<Tree & { role: Role; person_count: number }>> {
-  const { data: auth } = await supabase.auth.getUser()
-  const uid = auth.user?.id
-  const trees = check(await supabase.from('trees').select('*, tree_members(role, user_id), persons(count)').order('created_at'))
-  return (trees as Array<Tree & { tree_members: Array<{ role: Role; user_id: string }>; persons: Array<{ count: number }> }>).map(
-    ({ tree_members, persons, ...t }) => ({
-      ...t,
-      role: tree_members.find((m) => m.user_id === uid)?.role ?? 'viewer',
-      person_count: persons[0]?.count ?? 0,
-    }),
-  )
-}
-
-export async function createTree(name: string): Promise<Tree> {
-  return check(await supabase.rpc('create_tree', { p_name: name })) as Tree
-}
-
-export async function renameTree(id: string, name: string) {
-  check(await supabase.from('trees').update({ name }).eq('id', id))
-}
-
-export async function setRootPerson(treeId: string, personId: string) {
-  check(await supabase.from('trees').update({ root_person_id: personId }).eq('id', treeId))
-}
-
-export async function deleteTree(id: string) {
-  // supprime d'abord les fichiers du stockage
-  const docs = check(await supabase.from('documents').select('storage_path').eq('tree_id', id)) as Array<{ storage_path: string }>
-  if (docs.length) await supabase.storage.from('documents').remove(docs.map((d) => d.storage_path))
-  check(await supabase.from('trees').delete().eq('id', id))
-}
-
-export async function acceptInvitations(): Promise<number> {
-  const res = await supabase.rpc('accept_my_invitations')
-  return res.error ? 0 : (res.data as number)
-}
-
-export async function loadTree(treeId: string): Promise<TreeData> {
-  const { data: auth } = await supabase.auth.getUser()
-  const [tree, member, persons, parentLinks, unions, documents, documentPersons] = await Promise.all([
-    supabase.from('trees').select('*').eq('id', treeId).single(),
-    supabase.from('tree_members').select('role').eq('tree_id', treeId).eq('user_id', auth.user?.id ?? '').maybeSingle(),
-    supabase.from('persons').select('*').eq('tree_id', treeId),
-    supabase.from('parent_links').select('*').eq('tree_id', treeId),
-    supabase.from('unions').select('*').eq('tree_id', treeId),
-    supabase.from('documents').select('*').eq('tree_id', treeId).order('created_at', { ascending: false }),
-    supabase.from('document_persons').select('*').eq('tree_id', treeId),
-  ])
-  return {
-    tree: check(tree),
-    role: (check(member) as { role: Role } | null)?.role ?? 'viewer',
-    persons: check(persons) ?? [],
-    parentLinks: check(parentLinks) ?? [],
-    unions: check(unions) ?? [],
-    documents: check(documents) ?? [],
-    documentPersons: check(documentPersons) ?? [],
+async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  try {
+    return await invoke<T>(cmd, args)
+  } catch (e) {
+    throw new Error(typeof e === 'string' ? e : (e as Error)?.message ?? String(e))
   }
 }
 
-// ---------- Membres et invitations ----------
-export async function listMembers(treeId: string) {
-  const members = check(await supabase.from('tree_members').select('*').eq('tree_id', treeId)) as TreeMember[]
-  const invitations = check(await supabase.from('tree_invitations').select('*').eq('tree_id', treeId)) as TreeInvitation[]
-  return { members, invitations }
+// ---------- Arbres ----------
+export function listTrees(): Promise<Array<Tree & { person_count: number }>> {
+  return call('list_trees')
 }
 
-export async function inviteMember(treeId: string, email: string, role: 'editor' | 'viewer') {
-  check(await supabase.from('tree_invitations').insert({ tree_id: treeId, email: email.trim().toLowerCase(), role }))
+export function createTree(name: string): Promise<Tree> {
+  return call('create_tree', { name })
 }
 
-export async function cancelInvitation(id: string) {
-  check(await supabase.from('tree_invitations').delete().eq('id', id))
+export function renameTree(id: string, name: string): Promise<void> {
+  return call('rename_tree', { id, name })
 }
 
-export async function updateMemberRole(treeId: string, userId: string, role: 'editor' | 'viewer') {
-  check(await supabase.from('tree_members').update({ role }).eq('tree_id', treeId).eq('user_id', userId))
+export function setRootPerson(treeId: string, personId: string | null): Promise<void> {
+  return call('set_root_person', { tree_id: treeId, person_id: personId })
 }
 
-export async function removeMember(treeId: string, userId: string) {
-  check(await supabase.from('tree_members').delete().eq('tree_id', treeId).eq('user_id', userId))
+export function deleteTree(id: string): Promise<void> {
+  return call('delete_tree', { id })
+}
+
+export function loadTree(treeId: string): Promise<TreeData> {
+  return call('load_tree', { tree_id: treeId })
 }
 
 // ---------- Personnes et liens ----------
-export async function createPerson(treeId: string, input: PersonInput): Promise<Person> {
-  return check(await supabase.from('persons').insert({ ...input, tree_id: treeId }).select().single()) as Person
+export function createPerson(treeId: string, input: PersonInput): Promise<Person> {
+  return call('create_person', { tree_id: treeId, input })
 }
 
-export async function updatePerson(id: string, input: Partial<PersonInput>) {
-  check(await supabase.from('persons').update(input).eq('id', id))
+export function updatePerson(id: string, input: Partial<PersonInput>): Promise<void> {
+  return call('update_person', { id, values: input })
 }
 
-export async function deletePerson(id: string) {
-  check(await supabase.from('persons').delete().eq('id', id))
+export function deletePerson(id: string): Promise<void> {
+  return call('delete_person', { id })
 }
 
-export async function addParentLink(treeId: string, parentId: string, childId: string) {
-  check(
-    await supabase
-      .from('parent_links')
-      .upsert({ tree_id: treeId, parent_id: parentId, child_id: childId }, { onConflict: 'parent_id,child_id', ignoreDuplicates: true }),
-  )
+export function addParentLink(treeId: string, parentId: string, childId: string): Promise<void> {
+  return call('add_parent_link', { tree_id: treeId, parent_id: parentId, child_id: childId })
 }
 
-export async function removeParentLink(parentId: string, childId: string) {
-  check(await supabase.from('parent_links').delete().eq('parent_id', parentId).eq('child_id', childId))
+export function removeParentLink(parentId: string, childId: string): Promise<void> {
+  return call('remove_parent_link', { parent_id: parentId, child_id: childId })
 }
 
 export async function addUnion(treeId: string, a: string, b: string, kind: UnionKind = 'mariage', date = '', place = '') {
-  check(await supabase.from('unions').insert({ tree_id: treeId, person1_id: a, person2_id: b, kind, date, place }))
+  await call('add_union', { tree_id: treeId, person1_id: a, person2_id: b, kind, date, place })
 }
 
-export async function updateUnion(id: string, values: { kind?: UnionKind; date?: string; place?: string; ended?: boolean }) {
-  check(await supabase.from('unions').update(values).eq('id', id))
+export function updateUnion(id: string, values: { kind?: UnionKind; date?: string; place?: string; ended?: boolean }): Promise<void> {
+  return call('update_union', { id, values })
 }
 
-export async function removeUnion(id: string) {
-  check(await supabase.from('unions').delete().eq('id', id))
+export function removeUnion(id: string): Promise<void> {
+  return call('remove_union', { id })
 }
 
 // ---------- Documents ----------
+export const MAX_FILE_MB = 200
+
 export function guessKind(file: File): DocumentKind {
   if (file.type.startsWith('image/')) return 'photo'
   if (file.type.startsWith('text/') || /\.(txt|md|docx?|odt|rtf)$/i.test(file.name)) return 'texte'
@@ -151,82 +89,107 @@ export async function uploadDocument(
   meta: { title: string; kind: DocumentKind; description?: string; doc_date?: string },
   personIds: string[],
 ): Promise<DocumentRow> {
-  const ext = (file.name.match(/\.([a-z0-9]{1,8})$/i)?.[1] ?? 'bin').toLowerCase()
-  const path = `${treeId}/${crypto.randomUUID()}.${ext}`
-  const up = await supabase.storage.from('documents').upload(path, file, { contentType: file.type || undefined })
-  if (up.error) throw new Error(up.error.message)
+  const info = {
+    tree_id: treeId,
+    file_name: file.name,
+    mime_type: file.type,
+    title: meta.title,
+    kind: meta.kind,
+    description: meta.description ?? '',
+    doc_date: meta.doc_date ?? '',
+    person_ids: personIds,
+  }
+  // le fichier part tel quel (sans conversion), ses informations dans un en-tête
+  const bytes = new Uint8Array(await file.arrayBuffer())
   try {
-    const doc = check(
-      await supabase
-        .from('documents')
-        .insert({
-          tree_id: treeId,
-          title: meta.title || file.name.replace(/\.[^.]+$/, ''),
-          kind: meta.kind,
-          description: meta.description ?? '',
-          doc_date: meta.doc_date ?? '',
-          storage_path: path,
-          mime_type: file.type,
-          size_bytes: file.size,
-        })
-        .select()
-        .single(),
-    ) as DocumentRow
-    if (personIds.length) {
-      check(
-        await supabase
-          .from('document_persons')
-          .insert(personIds.map((person_id) => ({ tree_id: treeId, document_id: doc.id, person_id }))),
-      )
-    }
-    return doc
+    return await invoke<DocumentRow>('add_document', bytes, { headers: { 'x-meta': encodeURIComponent(JSON.stringify(info)) } })
   } catch (e) {
-    await supabase.storage.from('documents').remove([path])
-    throw e
+    throw new Error(typeof e === 'string' ? e : (e as Error)?.message ?? String(e))
   }
 }
 
-export async function updateDocument(id: string, values: Partial<Pick<DocumentRow, 'title' | 'kind' | 'description' | 'doc_date'>>) {
-  check(await supabase.from('documents').update(values).eq('id', id))
+export function updateDocument(id: string, values: Partial<Pick<DocumentRow, 'title' | 'kind' | 'description' | 'doc_date'>>): Promise<void> {
+  return call('update_document', { id, values })
 }
 
-export async function deleteDocument(doc: DocumentRow) {
-  check(await supabase.from('documents').delete().eq('id', doc.id))
-  await supabase.storage.from('documents').remove([doc.storage_path])
+export function deleteDocument(doc: DocumentRow): Promise<void> {
+  return call('delete_document', { id: doc.id })
 }
 
-export async function linkDocument(treeId: string, documentId: string, personId: string) {
-  check(
-    await supabase
-      .from('document_persons')
-      .upsert({ tree_id: treeId, document_id: documentId, person_id: personId }, { ignoreDuplicates: true }),
-  )
+export function linkDocument(treeId: string, documentId: string, personId: string): Promise<void> {
+  return call('link_document', { tree_id: treeId, document_id: documentId, person_id: personId })
 }
 
-export async function unlinkDocument(documentId: string, personId: string) {
-  check(await supabase.from('document_persons').delete().eq('document_id', documentId).eq('person_id', personId))
+export function unlinkDocument(documentId: string, personId: string): Promise<void> {
+  return call('unlink_document', { document_id: documentId, person_id: personId })
 }
 
-// URLs signées, mises en cache (valables 1 h, renouvelées après 50 min)
-const urlCache = new Map<string, { url: string; expires: number }>()
-export async function signedUrls(paths: string[]): Promise<Record<string, string>> {
-  const now = Date.now()
-  const out: Record<string, string> = {}
-  const missing: string[] = []
-  for (const p of paths) {
-    const c = urlCache.get(p)
-    if (c && c.expires > now) out[p] = c.url
-    else missing.push(p)
-  }
-  if (missing.length) {
-    const res = await supabase.storage.from('documents').createSignedUrls(missing, 3600)
-    if (res.error) throw new Error(res.error.message)
-    for (const r of res.data) {
-      if (r.signedUrl && r.path) {
-        out[r.path] = r.signedUrl
-        urlCache.set(r.path, { url: r.signedUrl, expires: now + 50 * 60 * 1000 })
-      }
-    }
-  }
-  return out
+/** Adresse locale d'un fichier de document, servie par l'application (doc://…). */
+export function documentUrl(storagePath: string): string {
+  return isDesktop ? convertFileSrc(storagePath, 'doc') : ''
+}
+
+/** Ouvre le document avec le logiciel habituel de l'ordinateur. */
+export function openDocument(doc: DocumentRow): Promise<void> {
+  return call('open_document', { id: doc.id })
+}
+
+/** Demande où enregistrer une copie du document, puis l'y copie. Renvoie false si on a annulé. */
+export async function saveDocumentCopy(doc: DocumentRow): Promise<boolean> {
+  const ext = doc.storage_path.split('.').pop() ?? ''
+  const dest = await save({ defaultPath: `${safeFileName(doc.title || 'document')}.${ext}` })
+  if (!dest) return false
+  await call('save_document_copy', { id: doc.id, dest })
+  return true
+}
+
+// ---------- Sauvegarde, export et import ----------
+export function safeFileName(name: string): string {
+  return name.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'arbre'
+}
+
+const today = () => new Date().toISOString().slice(0, 10)
+
+/** Sauvegarde complète (données + documents) dans une archive .zip. Renvoie false si on a annulé. */
+export async function exportArchive(tree: Tree): Promise<boolean> {
+  const dest = await save({
+    title: 'Enregistrer la sauvegarde',
+    defaultPath: `${safeFileName(tree.name)} - sauvegarde ${today()}.zip`,
+    filters: [{ name: 'Sauvegarde (zip)', extensions: ['zip'] }],
+  })
+  if (!dest) return false
+  await call('export_archive', { tree_id: tree.id, dest })
+  return true
+}
+
+/** Export GEDCOM (format commun aux logiciels de généalogie, sans les documents). */
+export async function exportGedcom(tree: Tree): Promise<boolean> {
+  const dest = await save({
+    title: 'Exporter au format GEDCOM',
+    defaultPath: `${safeFileName(tree.name)}.ged`,
+    filters: [{ name: 'GEDCOM', extensions: ['ged'] }],
+  })
+  if (!dest) return false
+  await call('export_gedcom', { tree_id: tree.id, dest })
+  return true
+}
+
+/** Importe une sauvegarde .zip ou un fichier GEDCOM dans un nouvel arbre. Renvoie null si on a annulé. */
+export async function importFile(): Promise<Tree | null> {
+  const path = await open({
+    title: 'Choisir une sauvegarde ou un fichier GEDCOM',
+    multiple: false,
+    directory: false,
+    filters: [{ name: 'Sauvegarde ou GEDCOM', extensions: ['zip', 'ged', 'gedcom'] }],
+  })
+  if (!path) return null
+  return call('import_file', { path })
+}
+
+export function appInfo(): Promise<{ data_dir: string; version: string }> {
+  return call('app_info')
+}
+
+export function openDataFolder(): Promise<void> {
+  return call('open_data_folder')
 }

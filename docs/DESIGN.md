@@ -10,7 +10,7 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
   Aucune couleur, taille de police ou rayon en dur dans `src/index.css` ou les composants : utiliser les `--md-*`.
   Si Robliv fait évoluer ses jetons, recopier le fichier.
 - **Icônes** : `<Icon name>` (`src/components/icons.ts`), jamais d'emoji ni de caractère Unicode comme icône.
-- **Navigation** : rail à gauche à partir de 600 px, barre en bas sur téléphone (Arbre, Documents, Partage, Réglages).
+- **Navigation** : rail à gauche à partir de 600 px, barre en bas sur téléphone (Arbre, Documents, Sauvegarde, Réglages).
   Chaque écran commence par une `<TopAppBar>` ; un écran enfant (fiche) a une flèche de retour, jamais de lien « ← Retour ».
 - **Fiches** : s'ouvrent en lecture (seulement les informations connues) ; « Modifier » (crayon) dans la barre d'app,
   actions rares ou destructrices dans le menu ⋮.
@@ -24,8 +24,12 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
   toute l'échelle typographique M3 est en `rem`, elle suit ce réglage.
 - Boutons et boutons icônes de 48 px de haut (au lieu de 40 px) pour viser plus facilement à la souris.
 - Les fenêtres de saisie ne se ferment pas par un clic sur le voile, pour ne pas perdre une saisie par erreur.
-- Desktop d'abord (l'arbre a besoin de place), téléphone correct ensuite ; c'est l'inverse de Robliv.
+- Application de bureau d'abord (fenêtre de 1280 × 860, au minimum 800 × 600) ; la mise en page téléphone reste correcte
+  mais n'est plus une cible tant qu'il n'y a pas de version mobile. C'est l'inverse de Robliv.
+- Pas de compte ni de connexion : on ouvre l'application et on retrouve ses arbres.
+- Fichiers : les actions sur l'ordinateur passent par les fenêtres du système (choisir un fichier, enregistrer sous) ;
+  on dit où le fichier est enregistré, sans jargon (« Sauvegarde complète », « Dossier des données »).
 
 ## Vérification avant PR
 
-Captures en clair et en sombre à 1440 px, et une à 412 px ; `npm test` et `npm run build` passent.
+Captures en clair et en sombre à 1280 px ; `npm test`, `npm run build` et `cargo test` (dans `src-tauri`) passent.

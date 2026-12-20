@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { signOut, useAuth } from '../auth/AuthProvider'
 import Icon from '../components/Icon'
 import TopAppBar from '../components/TopAppBar'
+import { useUi } from '../components/ui'
+import { appInfo, openDataFolder } from '../lib/api'
 import { getTextSize, getTheme, setTextSize, setTheme, TEXT_SIZES, type Theme } from '../lib/preferences'
 
 const THEMES: Array<{ value: Theme; label: string }> = [
@@ -14,7 +15,11 @@ const THEMES: Array<{ value: Theme; label: string }> = [
 export default function SettingsPage() {
   const { treeId } = useParams()
   const navigate = useNavigate()
-  const { session } = useAuth()
+  const { snackbar } = useUi()
+  const [info, setInfo] = useState<{ data_dir: string; version: string } | null>(null)
+  useEffect(() => {
+    appInfo().then(setInfo).catch(() => {})
+  }, [])
   const [size, setSize] = useState(getTextSize)
   const [theme, setThemeState] = useState(getTheme)
 
@@ -44,7 +49,7 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        <h2 className="section-title">Compte</h2>
+        <h2 className="section-title">Application</h2>
         <ul className="list">
           <li>
             <Link to="/" className="list-item ripple">
@@ -56,15 +61,16 @@ export default function SettingsPage() {
             </Link>
           </li>
           <li>
-            <button className="list-item" onClick={() => void signOut()}>
-              <span className="list-icon"><Icon name="logout" /></span>
+            <button className="list-item ripple" onClick={() => openDataFolder().catch((e: Error) => snackbar(e.message))}>
+              <span className="list-icon"><Icon name="folder" /></span>
               <span className="text">
-                <span className="headline">Se déconnecter</span>
-                <span className="supporting">{session?.user.email}</span>
+                <span className="headline">Dossier des données</span>
+                <span className="supporting">{info?.data_dir ?? 'Là où l’arbre et les documents sont enregistrés'}</span>
               </span>
             </button>
           </li>
         </ul>
+        {info && <p className="supporting-text">Arbre de famille, version {info.version}</p>}
       </main>
     </>
   )

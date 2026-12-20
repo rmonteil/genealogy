@@ -1,0 +1,68 @@
+name: Installeurs
+# Construit les installeurs Windows, macOS et Linux.
+# - À chaque pull request et sur main : fichiers téléchargeables dans l'onglet « Actions » (artefacts).
+# - Sur une étiquette v* (ex. v0.1.0) : en plus, une version GitHub en brouillon avec les installeurs.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: installeurs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installeur:
+    name: ${{ matrix.nom }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nom: Windows
+            os: windows-latest
+            args: ''
+          - nom: macOS (Apple Silicon)
+            os: macos-latest
+            args: '--target aarch64-apple-darwin'
+          - nom: macOS (Intel)
+            os: macos-latest
+            args: '--target x86_64-apple-darwin'
+          - nom: Linux
+            os: ubuntu-22.04
+            args: ''
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Dépendances système (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: ${{ matrix.args }}
+      - run: npm ci
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          args: ${{ matrix.args }}
+          uploadWorkflowArtifacts: true
+          workflowArtifactNamePattern: 'Arbre-de-famille-[platform]-[arch]-[bundle]'
+          tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+          releaseName: 'Arbre de famille ${{ github.ref_name }}'
+          releaseBody: 'Installeurs : .msi ou -setup.exe (Windows), .dmg (macOS), .AppImage, .deb ou .rpm (Linux).'
+          releaseDraft: true

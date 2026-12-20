@@ -1,28 +1,12 @@
 export type Sex = 'F' | 'M' | 'U'
-export type Role = 'owner' | 'editor' | 'viewer'
 export type DocumentKind = 'photo' | 'acte' | 'texte' | 'autre'
 export type UnionKind = 'mariage' | 'pacs' | 'union' | 'autre'
 
 export interface Tree {
   id: string
   name: string
-  created_by: string
   root_person_id: string | null
   created_at: string
-}
-
-export interface TreeMember {
-  tree_id: string
-  user_id: string
-  role: Role
-  email: string | null
-}
-
-export interface TreeInvitation {
-  id: string
-  tree_id: string
-  email: string
-  role: Exclude<Role, 'owner'>
 }
 
 export interface Person {
@@ -83,7 +67,6 @@ export interface DocumentPerson {
 /** Tout le contenu d'un arbre, chargé en une fois (les arbres familiaux restent petits). */
 export interface TreeData {
   tree: Tree
-  role: Role
   persons: Person[]
   parentLinks: ParentLink[]
   unions: Union[]

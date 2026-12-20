@@ -13,6 +13,7 @@ import SettingsPage from './pages/SettingsPage'
 import BackupPage from './pages/BackupPage'
 import TreePage from './pages/TreePage'
 import TreesPage from './pages/TreesPage'
+import WorkspacePage from './pages/WorkspacePage'
 
 export default function App() {
   useEffect(() => installRipple(), [])
@@ -45,6 +46,7 @@ function AppRoutes() {
         <Route index element={<TreePage />} />
         <Route path="personne/:personId" element={<PersonPage />} />
         <Route path="documents" element={<DocumentsPage />} />
+        <Route path="recherches" element={<WorkspacePage />} />
         <Route path="connues" element={<FamousPage />} />
         <Route path="sauvegarde" element={<BackupPage />} />
         <Route path="reglages" element={<SettingsPage />} />
@@ -57,6 +59,7 @@ function AppRoutes() {
 const DESTINATIONS: Array<{ to: string; label: string; icon: IconName; iconOn: IconName; end?: boolean }> = [
   { to: '', label: 'Arbre', icon: 'tree', iconOn: 'tree-fill', end: true },
   { to: 'documents', label: 'Documents', icon: 'folder', iconOn: 'folder-fill' },
+  { to: 'recherches', label: 'Recherches', icon: 'lightbulb', iconOn: 'lightbulb-fill' },
   { to: 'connues', label: 'Célébrités', icon: 'star', iconOn: 'star-fill' },
   { to: 'sauvegarde', label: 'Sauvegarde', icon: 'save', iconOn: 'save-fill' },
   { to: 'reglages', label: 'Réglages', icon: 'settings', iconOn: 'settings-fill' },

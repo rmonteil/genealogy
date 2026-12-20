@@ -51,6 +51,28 @@ identifiants sont régénérés ; ils servent seulement à relier les éléments
       }
     ],
     "documentPersons": [{ "tree_id": "t1", "document_id": "d1", "person_id": "p1" }]
+  },
+  "workspace": {
+    "finds": [
+      {
+        "id": "f1", "tree_id": "t1", "kind": "note", "title": "Recensement de 1906", "content": "Pierre Martin habite à côté.",
+        "url": "", "source": "Archives du Cantal", "document_id": null, "hypothesis_id": "h1",
+        "created_at": "2026-12-20T20:13:01.123Z", "updated_at": "2026-12-20T20:13:01.123Z"
+      }
+    ],
+    "hypotheses": [
+      {
+        "id": "h1", "tree_id": "t1", "title": "Qui est le père de Jean ?", "notes": "", "person_id": "p1", "relation": "pere",
+        "status": "ouverte", "chosen_candidate_id": null, "created_at": "2026-12-20T20:13:01.123Z", "updated_at": "2026-12-20T20:13:01.123Z"
+      }
+    ],
+    "candidates": [
+      {
+        "id": "c1", "tree_id": "t1", "hypothesis_id": "h1", "person_id": null, "first_names": "Pierre", "last_name": "Martin",
+        "sex": "M", "birth_date": "vers 1865", "birth_place": "", "death_date": "", "death_place": "",
+        "arguments": "Voisin en 1906.", "created_at": "2026-12-20T20:13:01.123Z"
+      }
+    ]
   }
 }
 ```
@@ -79,6 +101,19 @@ Tous les champs sont facultatifs sauf `id` ; un champ absent vaut sa valeur vide
   `documents/<storage_path>` (sinon le document est ignoré). `storage_path` est libre (`<arbre>/<id>.<extension>`
   conseillé) ; l’extension sert à reconnaître le type du fichier.
 - `documentPersons` : rattache un document à une ou plusieurs personnes.
+
+### Espace de travail (`workspace`, facultatif)
+
+L’écran *Recherches* : ce qui n’est pas encore rangé dans l’arbre. Absent des anciennes sauvegardes (il est alors vide).
+
+- `finds` (trouvailles) : `kind` vaut `note`, `lien` ou `document`. `url` pour un lien ; `document_id` pour un document
+  (un document de `documents`, qui n’est rattaché à personne tant que la trouvaille n’est pas rangée) ; `source` = où
+  on l’a trouvée ; `hypothesis_id` = hypothèse qu’elle concerne, ou `null`.
+- `hypotheses` : une question (`title`), éventuellement sur une personne (`person_id`) et un lien recherché
+  (`relation` : `pere`, `mere`, `conjoint`, `enfant` ou `autre`). `status` : `ouverte`, `validee` ou `abandonnee` ;
+  `chosen_candidate_id` = piste retenue.
+- `candidates` (pistes d’une hypothèse) : soit une personne de l’arbre (`person_id`), soit une personne décrite par ses
+  champs (`first_names`, `last_name`, `sex`, dates et lieux) ; `arguments` = indices pour ou contre.
 
 ## GEDCOM
 

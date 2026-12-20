@@ -139,6 +139,7 @@ pub fn init(conn: &Connection) -> Res<()> {
         conn.execute_batch(&format!("begin; {SCHEMA_V2} pragma user_version = 2; commit;"))
             .map_err(err)?;
     }
+    crate::workspace::init(conn)?;
     Ok(())
 }
 
@@ -438,7 +439,7 @@ fn json_to_sql(v: &serde_json::Value) -> Res<Value> {
     })
 }
 
-fn update_row(conn: &Connection, table: &str, id: &str, values: &Map<String, serde_json::Value>, allowed: &[&str], touch: bool) -> Res<()> {
+pub fn update_row(conn: &Connection, table: &str, id: &str, values: &Map<String, serde_json::Value>, allowed: &[&str], touch: bool) -> Res<()> {
     let mut sets = Vec::new();
     let mut args: Vec<Value> = Vec::new();
     for (k, v) in values {

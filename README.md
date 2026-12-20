@@ -17,6 +17,10 @@ texte réglable et de grands boutons. Règles d’interface : [`docs/DESIGN.md`]
   la signale dans l’arbre, et l’écran **Célébrités** les liste toutes d’un coup, de la plus ancienne à la plus récente.
 - **Documents** : photos, actes, lettres, PDF… (glisser-déposer, 200 Mo max par fichier), rattachés à une ou plusieurs personnes,
   visionneuse intégrée, « Ouvrir avec l’ordinateur », « Enregistrer une copie », « utiliser comme photo de profil ».
+- **Recherches** (espace de travail) : on y dépose les trouvailles pas encore classées (note, lien, document) avant de
+  les **ranger sur la fiche** d’une personne, et on y note ses **hypothèses** (« qui est le père de Jean ? ») avec
+  plusieurs pistes et leurs indices ; « C’est la bonne » fait entrer la piste dans l’arbre avec le bon lien. Le tout
+  fait partie de la sauvegarde `.zip`.
 - **Sauvegarde et partage** (onglet *Sauvegarde*) :
   - **Sauvegarde complète** en un fichier `.zip` : données, photos et documents. Elle se rouvre sur n’importe quel
     ordinateur avec *Importer un fichier* (écran « Mes arbres »), ce qui sert aussi à transmettre l’arbre à la famille.

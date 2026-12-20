@@ -117,6 +117,9 @@ create table document_persons (
 create index document_persons_person_idx on document_persons (person_id);
 "#;
 
+/// v2 : lien vers la page Wikipédia des personnes connues.
+const SCHEMA_V2: &str = "alter table persons add column wikipedia_url text not null default '';";
+
 /// Ouvre (ou crée) la base et applique les migrations.
 pub fn open(path: &std::path::Path) -> Res<Connection> {
     let conn = Connection::open(path).map_err(err)?;
@@ -132,7 +135,42 @@ pub fn init(conn: &Connection) -> Res<()> {
         conn.execute_batch(&format!("begin; {SCHEMA_V1} pragma user_version = 1; commit;"))
             .map_err(err)?;
     }
+    if version < 2 {
+        conn.execute_batch(&format!("begin; {SCHEMA_V2} pragma user_version = 2; commit;"))
+            .map_err(err)?;
+    }
     Ok(())
+}
+
+/// Nettoie un lien Wikipédia saisi à la main : ajoute `https://` s'il manque et refuse
+/// tout ce qui n'est pas une page de wikipedia.org. Une chaîne vide efface le lien.
+pub fn normalize_wikipedia_url(raw: &str) -> Res<String> {
+    let s = raw.trim();
+    if s.is_empty() {
+        return Ok(String::new());
+    }
+    let refused = || "Le lien doit être une page de Wikipédia, par exemple https://fr.wikipedia.org/wiki/Victor_Hugo".to_string();
+    let lower = s.to_ascii_lowercase();
+    let rest = if lower.starts_with("https://") {
+        &s[8..]
+    } else if lower.starts_with("http://") {
+        &s[7..]
+    } else if s.contains("://") {
+        return Err(refused());
+    } else {
+        s
+    };
+    // « Victor Hugo » collé depuis un titre : Wikipédia met des soulignés à la place des espaces
+    let rest = &rest.replace(' ', "_");
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let host = rest[..end].to_ascii_lowercase();
+    let host_ok = !host.is_empty()
+        && host.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
+        && (host == "wikipedia.org" || host.ends_with(".wikipedia.org"));
+    if !host_ok || rest.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err(refused());
+    }
+    Ok(format!("https://{host}{}", &rest[end..]))
 }
 
 // ---------------------------------------------------------------------
@@ -171,6 +209,8 @@ pub struct Person {
     pub occupation: String,
     pub notes: String,
     pub photo_document_id: Option<String>,
+    /// Page Wikipédia (personnes connues), vide sinon.
+    pub wikipedia_url: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -250,6 +290,7 @@ fn person_from(r: &Row) -> rusqlite::Result<Person> {
         occupation: r.get("occupation")?,
         notes: r.get("notes")?,
         photo_document_id: r.get("photo_document_id")?,
+        wikipedia_url: r.get("wikipedia_url")?,
     })
 }
 
@@ -437,14 +478,15 @@ pub const PERSON_FIELDS: &[&str] = &[
     "occupation",
     "notes",
     "photo_document_id",
+    "wikipedia_url",
 ];
 
 pub fn insert_person(conn: &Connection, p: &Person) -> Res<()> {
     let ts = now();
     conn.execute(
         "insert into persons (id, tree_id, first_names, last_name, birth_name, sex, birth_date, birth_place,
-           death_date, death_place, is_deceased, occupation, notes, photo_document_id, created_at, updated_at)
-         values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?15)",
+           death_date, death_place, is_deceased, occupation, notes, photo_document_id, wikipedia_url, created_at, updated_at)
+         values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?16)",
         params![
             p.id,
             p.tree_id,
@@ -460,6 +502,8 @@ pub fn insert_person(conn: &Connection, p: &Person) -> Res<()> {
             p.occupation,
             p.notes,
             p.photo_document_id,
+            // à l'import, un lien invalide est simplement oublié
+            normalize_wikipedia_url(&p.wikipedia_url).unwrap_or_default(),
             ts
         ],
     )
@@ -471,6 +515,7 @@ pub fn create_person(conn: &Connection, tree_id: &str, input: Person) -> Res<Per
     let p = Person {
         id: new_id(),
         tree_id: tree_id.into(),
+        wikipedia_url: normalize_wikipedia_url(&input.wikipedia_url)?,
         ..input
     };
     insert_person(conn, &p)?;
@@ -478,7 +523,11 @@ pub fn create_person(conn: &Connection, tree_id: &str, input: Person) -> Res<Per
 }
 
 pub fn update_person(conn: &Connection, id: &str, values: &Map<String, serde_json::Value>) -> Res<()> {
-    update_row(conn, "persons", id, values, PERSON_FIELDS, true)
+    let mut values = values.clone();
+    if let Some(v) = values.get_mut("wikipedia_url") {
+        *v = normalize_wikipedia_url(v.as_str().unwrap_or(""))?.into();
+    }
+    update_row(conn, "persons", id, &values, PERSON_FIELDS, true)
 }
 
 pub fn delete_person(conn: &Connection, id: &str) -> Res<()> {
@@ -649,5 +698,68 @@ mod tests {
         assert!(list_trees(&c).unwrap().is_empty());
         let n: i64 = c.query_row("select count(*) from persons", [], |r| r.get(0)).unwrap();
         assert_eq!(n, 0);
+    }
+
+    #[test]
+    fn lien_wikipedia() {
+        let ok = |s: &str| normalize_wikipedia_url(s).unwrap();
+        assert_eq!(ok(""), "");
+        assert_eq!(ok("  fr.wikipedia.org/wiki/Victor_Hugo "), "https://fr.wikipedia.org/wiki/Victor_Hugo");
+        assert_eq!(ok("http://FR.Wikipedia.org/wiki/X"), "https://fr.wikipedia.org/wiki/X");
+        assert_eq!(ok("https://fr.m.wikipedia.org/wiki/Jean_Jaur%C3%A8s"), "https://fr.m.wikipedia.org/wiki/Jean_Jaur%C3%A8s");
+        assert_eq!(ok("https://wikipedia.org"), "https://wikipedia.org");
+        assert_eq!(ok("https://fr.wikipedia.org/wiki/Victor Hugo"), "https://fr.wikipedia.org/wiki/Victor_Hugo");
+        for bad in [
+            "https://evil.com/wikipedia.org",
+            "https://wikipedia.org.evil.com/wiki/X",
+            "https://user@fr.wikipedia.org/wiki/X",
+            "https://fr.wikipedia.org:8080/wiki/X",
+            "javascript:alert(1)",
+            "file:///etc/passwd",
+            "fakewikipedia.org/wiki/X",
+            "https://fr.wikipedia.org/wiki/Victor\tHugo",
+        ] {
+            assert!(normalize_wikipedia_url(bad).is_err(), "{bad}");
+        }
+
+        let c = mem();
+        let t = create_tree(&c, "T").unwrap();
+        let p = create_person(
+            &c,
+            &t.id,
+            Person {
+                first_names: "Victor".into(),
+                wikipedia_url: "fr.wikipedia.org/wiki/Victor_Hugo".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(p.wikipedia_url, "https://fr.wikipedia.org/wiki/Victor_Hugo");
+        let mut m = Map::new();
+        m.insert("wikipedia_url".into(), "https://exemple.com".into());
+        assert!(update_person(&c, &p.id, &m).is_err());
+        m.insert("wikipedia_url".into(), "".into());
+        update_person(&c, &p.id, &m).unwrap();
+        assert_eq!(load_tree(&c, &t.id).unwrap().persons[0].wikipedia_url, "");
+    }
+
+    #[test]
+    fn migration_depuis_v1() {
+        let c = Connection::open_in_memory().unwrap();
+        c.execute_batch(&format!("{SCHEMA_V1} pragma user_version = 1;")).unwrap();
+        c.execute(
+            "insert into trees (id, name, created_at) values ('t', 'Ancien', 'x')",
+            [],
+        )
+        .unwrap();
+        c.execute(
+            "insert into persons (id, tree_id, first_names, created_at, updated_at) values ('p', 't', 'Jean', 'x', 'x')",
+            [],
+        )
+        .unwrap();
+        init(&c).unwrap();
+        let v: i64 = c.query_row("pragma user_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(v, 2);
+        assert_eq!(load_tree(&c, "t").unwrap().persons[0].wikipedia_url, "");
     }
 }

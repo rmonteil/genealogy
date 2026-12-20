@@ -15,6 +15,7 @@ export const emptyPerson = (sex: Sex = 'U', last_name = ''): PersonInput => ({
   occupation: '',
   notes: '',
   photo_document_id: null,
+  wikipedia_url: '',
 })
 
 /** Ne garde que les champs modifiables d'une personne. */
@@ -36,7 +37,7 @@ export default function PersonForm({ initial, submitLabel, onSubmit, onCancel }:
   const [v, setV] = useState<PersonInput>(initial)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [more, setMore] = useState(Boolean(initial.birth_name || initial.occupation || initial.notes))
+  const [more, setMore] = useState(Boolean(initial.birth_name || initial.occupation || initial.notes || initial.wikipedia_url))
   const set = <K extends keyof PersonInput>(k: K, val: PersonInput[K]) => setV((s) => ({ ...s, [k]: val }))
 
   async function submit(e: FormEvent) {
@@ -128,11 +129,21 @@ export default function PersonForm({ initial, submitLabel, onSubmit, onCancel }:
             <span>Son histoire, des souvenirs…</span>
             <textarea rows={5} value={v.notes} onChange={(e) => set('notes', e.target.value)} />
           </label>
+          <label className="field">
+            <span>Page Wikipédia (si cette personne est connue)</span>
+            <input
+              inputMode="url"
+              value={v.wikipedia_url}
+              onChange={(e) => set('wikipedia_url', e.target.value)}
+              placeholder="ex. https://fr.wikipedia.org/wiki/Victor_Hugo"
+              spellCheck={false}
+            />
+          </label>
         </>
       ) : (
         <button type="button" className="text" onClick={() => setMore(true)}>
           <Icon name="add" />
-          Ajouter un métier, un nom de jeune fille, des souvenirs…
+          Ajouter un métier, un nom de jeune fille, des souvenirs, une page Wikipédia…
         </button>
       )}
 

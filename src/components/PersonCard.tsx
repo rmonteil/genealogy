@@ -1,6 +1,7 @@
 import { fullName, lifeSpan } from '../lib/family'
 import type { Person } from '../lib/types'
 import Avatar from './Avatar'
+import Icon from './Icon'
 
 interface Props {
   person: Person
@@ -27,6 +28,11 @@ export default function PersonCard({ person, focus, onClick, style }: Props) {
         </span>
         <span className="person-card-dates">{lifeSpan(person)}</span>
       </span>
+      {person.wikipedia_url && (
+        <span className="famous-badge" title="Personne connue (page Wikipédia)">
+          <Icon name="star-fill" size={18} />
+        </span>
+      )}
     </button>
   )
 }

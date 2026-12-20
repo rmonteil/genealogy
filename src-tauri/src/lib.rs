@@ -177,6 +177,17 @@ fn open_document(app: tauri::AppHandle, state: S, id: String) -> Res<()> {
     app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(err)
 }
 
+/// Ouvre la page Wikipédia d'une personne connue dans le navigateur habituel.
+/// Seules les adresses de wikipedia.org sont acceptées.
+#[tauri::command(rename_all = "snake_case")]
+fn open_wikipedia(app: tauri::AppHandle, url: String) -> Res<()> {
+    let url = db::normalize_wikipedia_url(&url)?;
+    if url.is_empty() {
+        return Err("Aucune page Wikipédia pour cette personne.".into());
+    }
+    app.opener().open_url(url, None::<&str>).map_err(err)
+}
+
 #[tauri::command(rename_all = "snake_case")]
 async fn save_document_copy(state: S<'_>, id: String, dest: PathBuf) -> Res<()> {
     let (_, path) = document_file(&state, &id)?;
@@ -277,6 +288,7 @@ pub fn run() {
             link_document,
             unlink_document,
             open_document,
+            open_wikipedia,
             save_document_copy,
             app_info,
             open_data_folder,

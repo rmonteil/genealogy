@@ -9,7 +9,7 @@ import Modal from '../components/Modal'
 import PersonForm, { toInput } from '../components/PersonForm'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
-import { deletePerson, removeParentLink, removeUnion, updatePerson, updateUnion } from '../lib/api'
+import { deletePerson, openWikipedia, removeParentLink, removeUnion, updatePerson, updateUnion } from '../lib/api'
 import { childrenSorted, fullName, lifeSpan, orderedParents, partners, siblings, unionBetween } from '../lib/family'
 import type { PlaceholderKind } from '../lib/layout'
 import { useTree } from '../lib/TreeContext'
@@ -21,6 +21,13 @@ export default function PersonPage() {
   const { personId } = useParams()
   const { data, index, canEdit, reload, documentsOf } = useTree()
   const { confirm, snackbar } = useUi()
+  const showWiki = async (url: string) => {
+    try {
+      await openWikipedia(url)
+    } catch (err) {
+      snackbar((err as Error).message)
+    }
+  }
   const navigate = useNavigate()
   const [editing, setEditing] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -150,6 +157,13 @@ export default function PersonPage() {
                   </div>
                 ))}
               </dl>
+            )}
+            {person.wikipedia_url && (
+              <button className="tonal wiki-button" onClick={() => showWiki(person.wikipedia_url)}>
+                <Icon name="public" />
+                Voir sa page Wikipédia
+                <Icon name="open" size={18} />
+              </button>
             )}
           </div>
         </header>

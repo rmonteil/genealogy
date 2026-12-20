@@ -8,7 +8,7 @@ function person(id: string, sex: Sex, birth = ''): Person {
   return {
     id, tree_id: T, first_names: id, last_name: 'Test', birth_name: '', sex,
     birth_date: birth, birth_place: '', death_date: '', death_place: '', is_deceased: false,
-    occupation: '', notes: '', photo_document_id: null,
+    occupation: '', notes: '', photo_document_id: null, wikipedia_url: '',
   }
 }
 const link = (parent_id: string, child_id: string): ParentLink => ({ tree_id: T, parent_id, child_id })

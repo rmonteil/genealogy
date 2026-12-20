@@ -13,6 +13,8 @@ texte réglable et de grands boutons. Règles d’interface : [`docs/DESIGN.md`]
   enfants et petits-enfants en dessous. Un clic sur une personne recentre l’arbre sur sa famille. Zoom, déplacement à la souris, recherche par nom.
 - **Cases « + Ajouter le père / la mère / un enfant / un conjoint »** directement dans l’arbre ; on peut créer une nouvelle personne ou relier quelqu’un déjà présent.
 - **Fiche personne** : photo, dates et lieux (dates libres : « vers 1850 », « 12/03/1921 »), métier, son histoire, famille proche, documents.
+- **Personnes connues** : sur la fiche, un lien vers la page Wikipédia de la personne (ouvert dans le navigateur) ; une étoile
+  la signale dans l’arbre, et l’écran **Célébrités** les liste toutes d’un coup, de la plus ancienne à la plus récente.
 - **Documents** : photos, actes, lettres, PDF… (glisser-déposer, 200 Mo max par fichier), rattachés à une ou plusieurs personnes,
   visionneuse intégrée, « Ouvrir avec l’ordinateur », « Enregistrer une copie », « utiliser comme photo de profil ».
 - **Sauvegarde et partage** (onglet *Sauvegarde*) :
@@ -35,7 +37,8 @@ Dans le dossier de données de l’application (*Réglages › Dossier des donn�
 Il contient `genealogie.sqlite3` (la base) et `documents/<id de l’arbre>/…` (les fichiers).
 
 Contenu d’une sauvegarde `.zip` : `arbre.json` (toutes les données, format de l’application), `arbre.ged` (les mêmes
-personnes en GEDCOM, avec les liens vers les documents) et `documents/…`.
+personnes en GEDCOM, avec les liens vers les documents) et `documents/…`. Format détaillé (pour fabriquer une
+sauvegarde avec un script) : [`docs/FORMAT-SAUVEGARDE.md`](docs/FORMAT-SAUVEGARDE.md).
 
 ## Installer
 

@@ -2,7 +2,19 @@
 // la base SQLite et les fichiers dans le dossier de données de l'ordinateur.
 import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { open, save } from '@tauri-apps/plugin-dialog'
-import type { DocumentKind, DocumentRow, PersonInput, Person, Tree, TreeData, UnionKind } from './types'
+import type {
+  Candidate,
+  DocumentKind,
+  DocumentRow,
+  Find,
+  Hypothesis,
+  PersonInput,
+  Person,
+  Tree,
+  TreeData,
+  UnionKind,
+  Workspace,
+} from './types'
 
 /** Vrai quand l'interface tourne dans l'application de bureau (et non dans un simple navigateur). */
 export const isDesktop = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
@@ -192,4 +204,65 @@ export function appInfo(): Promise<{ data_dir: string; version: string }> {
 
 export function openDataFolder(): Promise<void> {
   return call('open_data_folder')
+}
+
+// ---------- Espace de travail : trouvailles et hypothèses ----------
+type FindInput = Partial<Pick<Find, 'kind' | 'title' | 'content' | 'url' | 'source' | 'document_id' | 'hypothesis_id'>>
+type HypothesisInput = Partial<Pick<Hypothesis, 'title' | 'notes' | 'person_id' | 'relation'>>
+type CandidateInput = Partial<Omit<Candidate, 'id' | 'tree_id' | 'hypothesis_id' | 'created_at'>>
+
+export function loadWorkspace(treeId: string): Promise<Workspace> {
+  return call('load_workspace', { tree_id: treeId })
+}
+
+export function createFind(treeId: string, input: FindInput): Promise<Find> {
+  return call('create_find', { tree_id: treeId, input })
+}
+
+export function updateFind(id: string, values: Omit<FindInput, 'kind' | 'document_id'>): Promise<void> {
+  return call('update_find', { id, values })
+}
+
+/** Supprime la trouvaille (et son document s'il ne sert nulle part ailleurs). */
+export function deleteFind(id: string): Promise<void> {
+  return call('delete_find', { id })
+}
+
+/** Range la trouvaille sur la fiche d'une personne et la retire de l'espace de travail. */
+export function attachFind(id: string, personId: string): Promise<void> {
+  return call('attach_find', { id, person_id: personId })
+}
+
+export function createHypothesis(treeId: string, input: HypothesisInput): Promise<Hypothesis> {
+  return call('create_hypothesis', { tree_id: treeId, input })
+}
+
+export function updateHypothesis(id: string, values: HypothesisInput & { status?: Hypothesis['status'] }): Promise<void> {
+  return call('update_hypothesis', { id, values })
+}
+
+export function deleteHypothesis(id: string): Promise<void> {
+  return call('delete_hypothesis', { id })
+}
+
+export function addCandidate(hypothesisId: string, input: CandidateInput): Promise<Candidate> {
+  return call('add_candidate', { hypothesis_id: hypothesisId, input })
+}
+
+export function updateCandidate(id: string, values: CandidateInput): Promise<void> {
+  return call('update_candidate', { id, values })
+}
+
+export function deleteCandidate(id: string): Promise<void> {
+  return call('delete_candidate', { id })
+}
+
+/** Valide l'hypothèse avec cette piste : la personne entre dans l'arbre. Renvoie son identifiant. */
+export function validateHypothesis(id: string, candidateId: string): Promise<string> {
+  return call('validate_hypothesis', { id, candidate_id: candidateId })
+}
+
+/** Ouvre un lien dans le navigateur de l'ordinateur. */
+export function openLink(url: string): Promise<void> {
+  return call('open_link', { url })
 }

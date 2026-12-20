@@ -8,6 +8,7 @@ mod dates;
 mod db;
 mod gedcom;
 mod storage;
+mod workspace;
 
 use db::{err, Document, Person, Res, Tree, TreeData, TreeSummary, Union};
 use percent_encoding::percent_decode_str;
@@ -183,6 +184,80 @@ async fn save_document_copy(state: S<'_>, id: String, dest: PathBuf) -> Res<()> 
     std::fs::copy(path, dest).map(|_| ()).map_err(err)
 }
 
+// ---------- Espace de travail : trouvailles et hypothèses ----------
+#[tauri::command(rename_all = "snake_case")]
+fn load_workspace(state: S, tree_id: String) -> Res<workspace::Workspace> {
+    workspace::load(&*state.db()?, &tree_id)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn create_find(state: S, tree_id: String, input: workspace::Find) -> Res<workspace::Find> {
+    workspace::create_find(&*state.db()?, &tree_id, input)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn update_find(state: S, id: String, values: Map<String, Value>) -> Res<()> {
+    workspace::update_find(&*state.db()?, &id, &values)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn delete_find(state: S, id: String) -> Res<()> {
+    if let Some(path) = workspace::delete_find(&*state.db()?, &id)? {
+        storage::remove_file(&state.docs_dir, &path);
+    }
+    Ok(())
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn attach_find(state: S, id: String, person_id: String) -> Res<()> {
+    workspace::attach_find(&*state.db()?, &id, &person_id)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn create_hypothesis(state: S, tree_id: String, input: workspace::Hypothesis) -> Res<workspace::Hypothesis> {
+    workspace::create_hypothesis(&*state.db()?, &tree_id, input)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn update_hypothesis(state: S, id: String, values: Map<String, Value>) -> Res<()> {
+    workspace::update_hypothesis(&*state.db()?, &id, &values)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn delete_hypothesis(state: S, id: String) -> Res<()> {
+    workspace::delete_hypothesis(&*state.db()?, &id)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn add_candidate(state: S, hypothesis_id: String, input: workspace::Candidate) -> Res<workspace::Candidate> {
+    workspace::add_candidate(&*state.db()?, &hypothesis_id, input)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn update_candidate(state: S, id: String, values: Map<String, Value>) -> Res<()> {
+    workspace::update_candidate(&*state.db()?, &id, &values)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn delete_candidate(state: S, id: String) -> Res<()> {
+    workspace::delete_candidate(&*state.db()?, &id)
+}
+
+/// Ouvre un lien de trouvaille dans le navigateur de l'ordinateur (http et https seulement).
+#[tauri::command(rename_all = "snake_case")]
+fn open_link(app: tauri::AppHandle, url: String) -> Res<()> {
+    let url = url.trim();
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err("Ce lien ne commence pas par https://".into());
+    }
+    app.opener().open_url(url, None::<&str>).map_err(err)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn validate_hypothesis(state: S, id: String, candidate_id: String) -> Res<String> {
+    workspace::validate(&mut *state.db()?, &id, &candidate_id)
+}
+
 // ---------- Sauvegarde, export et import ----------
 #[derive(Serialize)]
 struct AppInfo {
@@ -283,6 +358,19 @@ pub fn run() {
             export_archive,
             export_gedcom,
             import_file,
+            load_workspace,
+            create_find,
+            update_find,
+            delete_find,
+            attach_find,
+            create_hypothesis,
+            update_hypothesis,
+            delete_hypothesis,
+            add_candidate,
+            update_candidate,
+            delete_candidate,
+            validate_hypothesis,
+            open_link,
         ])
         .run(tauri::generate_context!())
         .expect("impossible de démarrer l’application");

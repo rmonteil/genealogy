@@ -73,3 +73,60 @@ export interface TreeData {
   documents: DocumentRow[]
   documentPersons: DocumentPerson[]
 }
+
+// ---------- Espace de travail ----------
+export type FindKind = 'note' | 'lien' | 'document'
+export type Relation = 'pere' | 'mere' | 'conjoint' | 'enfant' | 'autre'
+export type HypothesisStatus = 'ouverte' | 'validee' | 'abandonnee'
+
+/** Trouvaille pas encore classée : une note, un lien ou un document. */
+export interface Find {
+  id: string
+  tree_id: string
+  kind: FindKind
+  title: string
+  content: string
+  url: string
+  source: string
+  document_id: string | null
+  hypothesis_id: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** Une question ouverte : « qui est le père de Jean ? » */
+export interface Hypothesis {
+  id: string
+  tree_id: string
+  title: string
+  notes: string
+  person_id: string | null
+  relation: Relation
+  status: HypothesisStatus
+  chosen_candidate_id: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** Une piste pour une hypothèse : une personne de l'arbre, ou quelqu'un qui n'y est pas encore. */
+export interface Candidate {
+  id: string
+  tree_id: string
+  hypothesis_id: string
+  person_id: string | null
+  first_names: string
+  last_name: string
+  sex: Sex
+  birth_date: string
+  birth_place: string
+  death_date: string
+  death_place: string
+  arguments: string
+  created_at: string
+}
+
+export interface Workspace {
+  finds: Find[]
+  hypotheses: Hypothesis[]
+  candidates: Candidate[]
+}

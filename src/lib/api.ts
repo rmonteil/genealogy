@@ -146,6 +146,11 @@ export function openDocument(doc: DocumentRow): Promise<void> {
   return call('open_document', { id: doc.id })
 }
 
+/** Ouvre la page Wikipédia d'une personne connue dans le navigateur de l'ordinateur. */
+export function openWikipedia(url: string): Promise<void> {
+  return call('open_wikipedia', { url })
+}
+
 /** Demande où enregistrer une copie du document, puis l'y copie. Renvoie false si on a annulé. */
 export async function saveDocumentCopy(doc: DocumentRow): Promise<boolean> {
   const ext = doc.storage_path.split('.').pop() ?? ''

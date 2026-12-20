@@ -292,6 +292,7 @@ mod tests {
             &t.id,
             Person {
                 first_names: "Jean".into(),
+                wikipedia_url: "https://fr.wikipedia.org/wiki/Jean_Jaur%C3%A8s".into(),
                 ..Default::default()
             },
         )
@@ -339,6 +340,7 @@ mod tests {
         assert_eq!(data.document_persons.len(), 1);
         let jean = data.persons.iter().find(|p| p.first_names == "Jean").unwrap();
         assert_eq!(jean.photo_document_id.as_ref(), Some(&data.documents[0].id));
+        assert_eq!(jean.wikipedia_url, "https://fr.wikipedia.org/wiki/Jean_Jaur%C3%A8s");
         assert!(data.tree.root_person_id.is_some());
         let copy = std::fs::read(storage::resolve(&docs, &data.documents[0].storage_path).unwrap()).unwrap();
         assert_eq!(copy, b"contenu de la photo");
@@ -348,6 +350,9 @@ mod tests {
         export_gedcom(&c, &t.id, &ged).unwrap();
         let t3 = import(&mut c, &docs, &ged).unwrap();
         assert_eq!(t3.name, "Dupont");
-        assert_eq!(db::load_tree(&c, &t3.id).unwrap().parent_links.len(), 1);
+        let data3 = db::load_tree(&c, &t3.id).unwrap();
+        assert_eq!(data3.parent_links.len(), 1);
+        let jean3 = data3.persons.iter().find(|p| p.first_names == "Jean").unwrap();
+        assert_eq!(jean3.wikipedia_url, "https://fr.wikipedia.org/wiki/Jean_Jaur%C3%A8s");
     }
 }

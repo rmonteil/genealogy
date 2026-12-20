@@ -7,6 +7,7 @@ import { installRipple } from './lib/ripple'
 import { isDesktop } from './lib/api'
 import { TreeProvider } from './lib/TreeContext'
 import DocumentsPage from './pages/DocumentsPage'
+import FamousPage from './pages/FamousPage'
 import PersonPage from './pages/PersonPage'
 import SettingsPage from './pages/SettingsPage'
 import BackupPage from './pages/BackupPage'
@@ -46,6 +47,7 @@ function AppRoutes() {
         <Route path="personne/:personId" element={<PersonPage />} />
         <Route path="documents" element={<DocumentsPage />} />
         <Route path="recherches" element={<WorkspacePage />} />
+        <Route path="connues" element={<FamousPage />} />
         <Route path="sauvegarde" element={<BackupPage />} />
         <Route path="reglages" element={<SettingsPage />} />
       </Route>
@@ -58,6 +60,7 @@ const DESTINATIONS: Array<{ to: string; label: string; icon: IconName; iconOn: I
   { to: '', label: 'Arbre', icon: 'tree', iconOn: 'tree-fill', end: true },
   { to: 'documents', label: 'Documents', icon: 'folder', iconOn: 'folder-fill' },
   { to: 'recherches', label: 'Recherches', icon: 'lightbulb', iconOn: 'lightbulb-fill' },
+  { to: 'connues', label: 'Célébrités', icon: 'star', iconOn: 'star-fill' },
   { to: 'sauvegarde', label: 'Sauvegarde', icon: 'save', iconOn: 'save-fill' },
   { to: 'reglages', label: 'Réglages', icon: 'settings', iconOn: 'settings-fill' },
 ]

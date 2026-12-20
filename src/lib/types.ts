@@ -24,6 +24,8 @@ export interface Person {
   occupation: string
   notes: string
   photo_document_id: string | null
+  /** page Wikipédia d'une personne connue ('' sinon) */
+  wikipedia_url: string
 }
 
 export type PersonInput = Omit<Person, 'id' | 'tree_id'>

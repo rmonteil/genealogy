@@ -799,6 +799,19 @@ dialog[open] {
   font-weight: 500;
 }
 
+.famous-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--md-shape-full);
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+  display: grid;
+  place-items: center;
+}
+
 .person-card-dates {
   font: var(--md-body-medium);
   color: var(--md-on-surface-variant);
@@ -1324,4 +1337,49 @@ dialog[open] {
 
 .ws-picked .text {
   flex: 1;
+/* ---------- Personnes connues ---------- */
+
+.wiki-button {
+  justify-self: start;
+  margin-top: 12px;
+}
+
+.famous-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+  gap: 12px;
+  padding: 0 var(--gutter);
+  list-style: none;
+  margin: 0;
+}
+
+.famous-item {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--md-shape-md);
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface);
+}
+
+.famous-item > .list-item {
+  border-radius: var(--md-shape-md);
+  padding-left: 4px;
+}
+
+.famous-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-left: 76px;
+}
+
+.person-card:has(.famous-badge) .person-card-text {
+  padding-right: 18px;
+}
+
+.wiki-button .icon:last-child,
+.famous-actions .tonal .icon:last-child {
+  margin-left: 4px;
+  opacity: 0.8;
 }

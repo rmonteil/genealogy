@@ -4,6 +4,7 @@ import Icon from '../components/Icon'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
 import { appInfo, openDataFolder } from '../lib/api'
+import { useUpdates } from '../lib/updates'
 import { getTextSize, getTheme, setTextSize, setTheme, TEXT_SIZES, type Theme } from '../lib/preferences'
 
 const THEMES: Array<{ value: Theme; label: string }> = [
@@ -16,6 +17,16 @@ export default function SettingsPage() {
   const { treeId } = useParams()
   const navigate = useNavigate()
   const { snackbar } = useUi()
+  const updates = useUpdates()
+  const checking = updates.state.step === 'checking'
+  async function searchUpdate() {
+    try {
+      const version = await updates.checkNow()
+      snackbar(version ? `La version ${version} est disponible : utilisez le bandeau pour l’installer.` : 'L’application est à jour.')
+    } catch {
+      snackbar('Impossible de vérifier les mises à jour. Vérifiez la connexion à Internet.')
+    }
+  }
   const [info, setInfo] = useState<{ data_dir: string; version: string } | null>(null)
   useEffect(() => {
     appInfo().then(setInfo).catch(() => {})
@@ -66,6 +77,15 @@ export default function SettingsPage() {
               <span className="text">
                 <span className="headline">Dossier des données</span>
                 <span className="supporting">{info?.data_dir ?? 'Là où l’arbre et les documents sont enregistrés'}</span>
+              </span>
+            </button>
+          </li>
+          <li>
+            <button className="list-item ripple" onClick={searchUpdate} disabled={checking}>
+              <span className="list-icon"><Icon name="download" /></span>
+              <span className="text">
+                <span className="headline">Rechercher une mise à jour</span>
+                <span className="supporting">{checking ? 'Recherche en cours…' : 'L’application vérifie aussi toute seule à chaque ouverture'}</span>
               </span>
             </button>
           </li>

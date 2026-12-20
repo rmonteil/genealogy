@@ -6,6 +6,8 @@ import { UiProvider } from './components/ui'
 import { installRipple } from './lib/ripple'
 import { isDesktop } from './lib/api'
 import { TreeProvider } from './lib/TreeContext'
+import { UpdateProvider } from './lib/updates'
+import UpdateBanner from './components/UpdateBanner'
 import DocumentsPage from './pages/DocumentsPage'
 import FamousPage from './pages/FamousPage'
 import PersonPage from './pages/PersonPage'
@@ -30,9 +32,12 @@ export default function App() {
   }
   return (
     <UiProvider>
-      <BrowserRouter>
-        <AppRoutes />
-      </BrowserRouter>
+      <UpdateProvider>
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
+        <UpdateBanner />
+      </UpdateProvider>
     </UiProvider>
   )
 }

@@ -2,6 +2,9 @@ name: Installeurs
 # Construit les installeurs Windows, macOS et Linux.
 # - À chaque pull request et sur main : fichiers téléchargeables dans l'onglet « Actions » (artefacts).
 # - Sur une étiquette v* (ex. v0.1.0) : en plus, une version GitHub en brouillon avec les installeurs.
+# - Mises à jour automatiques : les paquets sont signés avec la clé du secret TAURI_SIGNING_PRIVATE_KEY,
+#   et la version publiée contient latest.json, que l'application lit pour proposer la mise à jour
+#   (voir docs/MISES-A-JOUR.md).
 on:
   push:
     branches: [main]
@@ -55,11 +58,28 @@ jobs:
           workspaces: src-tauri
           key: ${{ matrix.args }}
       - run: npm ci
+      - name: Clé de signature des mises à jour
+        id: signature
+        shell: bash
+        env:
+          CLE: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -n "$CLE" ]; then exit 0; fi
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "::error::Secret TAURI_SIGNING_PRIVATE_KEY absent : la version ne pourrait pas être proposée en mise à jour (voir docs/MISES-A-JOUR.md)."
+            exit 1
+          fi
+          # Pull request venue d'un fork, ou secret pas encore ajouté : installeurs sans fichiers de mise à jour.
+          echo "::warning::Secret TAURI_SIGNING_PRIVATE_KEY absent : installeurs construits sans fichiers de mise à jour."
+          echo '{"bundle":{"createUpdaterArtifacts":false}}' > sans-mises-a-jour.json
+          echo "args=--config sans-mises-a-jour.json" >> "$GITHUB_OUTPUT"
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          args: ${{ matrix.args }}
+          args: ${{ matrix.args }} ${{ steps.signature.outputs.args }}
           uploadWorkflowArtifacts: true
           workflowArtifactNamePattern: 'Arbre-de-famille-[platform]-[arch]-[bundle]'
           tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}

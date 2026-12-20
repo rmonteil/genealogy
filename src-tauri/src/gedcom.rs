@@ -149,6 +149,10 @@ pub fn export(data: &TreeData, with_files: bool) -> String {
         if !p.notes.trim().is_empty() {
             push_text(&mut out, 1, "NOTE", p.notes.trim());
         }
+        // page Wikipédia d'une personne connue (balise WWW, comme GEDCOM 5.5.1/7 pour les adresses web)
+        if !p.wikipedia_url.trim().is_empty() {
+            out.push(format!("1 WWW {}", clean(&p.wikipedia_url)));
+        }
         for (x, f) in &fam_list {
             if f.spouses.iter().any(|s| s == &p.id) && (f.spouses.len() == 2 || !f.children.is_empty()) {
                 out.push(format!("1 FAMS {x}"));
@@ -306,6 +310,22 @@ fn parse(text: &str) -> Vec<Node> {
     roots
 }
 
+/// Premier lien Wikipédia d'un individu : balises WWW, _WWW ou _URL, ou objet multimédia
+/// dont le fichier est une page de wikipedia.org (selon les logiciels).
+fn wikipedia_of(n: &Node) -> String {
+    let direct = n
+        .children
+        .iter()
+        .filter(|c| matches!(c.tag.as_str(), "WWW" | "_WWW" | "_URL" | "URL"))
+        .map(|c| c.value.trim().to_string());
+    let media = n.all("OBJE").filter_map(|o| o.child("FILE")).map(|f| f.value.trim().to_string());
+    direct
+        .chain(media)
+        .filter(|v| v.to_ascii_lowercase().contains("wikipedia.org"))
+        .find_map(|v| crate::db::normalize_wikipedia_url(&v).ok())
+        .unwrap_or_default()
+}
+
 /// Contenu lu dans un fichier GEDCOM ; les identifiants sont les références GEDCOM (@I1@…).
 pub struct Imported {
     pub persons: Vec<Person>,
@@ -377,6 +397,7 @@ pub fn import(text: &str) -> Result<Imported, String> {
             .filter(|t| !t.trim().is_empty())
             .collect();
         p.notes = note_texts.join("\n\n");
+        p.wikipedia_url = wikipedia_of(n);
         persons.push(p);
     }
 
@@ -452,6 +473,7 @@ mod tests {
         jean.birth_place = "Lyon".into();
         jean.is_deceased = true;
         jean.notes = "Première ligne\nDeuxième ligne".into();
+        jean.wikipedia_url = "https://fr.wikipedia.org/wiki/Jean_Dupont".into();
         let mut marie = p("b", "Marie", "Dupont", "F");
         marie.birth_name = "Martin".into();
         TreeData {
@@ -507,12 +529,26 @@ mod tests {
         assert_eq!(jean.birth_place, "Lyon");
         assert!(jean.is_deceased);
         assert_eq!(jean.notes, "Première ligne\nDeuxième ligne");
+        assert!(ged.contains("1 WWW https://fr.wikipedia.org/wiki/Jean_Dupont"));
+        assert_eq!(jean.wikipedia_url, "https://fr.wikipedia.org/wiki/Jean_Dupont");
         let marie = back.persons.iter().find(|p| p.first_names == "Marie").unwrap();
         assert_eq!((marie.last_name.as_str(), marie.birth_name.as_str()), ("Dupont", "Martin"));
         assert_eq!(back.parent_links.len(), 3);
         assert_eq!(back.unions.len(), 1);
         assert_eq!(back.unions[0].date, "12/05/1875");
         assert_eq!(back.unions[0].place, "Paris");
+    }
+
+    #[test]
+    fn wikipedia_venant_d_autres_logiciels() {
+        let ged = "0 HEAD\n0 @I1@ INDI\n1 NAME Victor /Hugo/\n1 OBJE\n2 FILE https://fr.wikipedia.org/wiki/Victor_Hugo\n3 FORM URL\n\
+                   0 @I2@ INDI\n1 NAME Jean /Jaurès/\n1 _URL https://exemple.com\n1 _WWW fr.wikipedia.org/wiki/Jean_Jaurès\n\
+                   0 @I3@ INDI\n1 NAME Paul /Inconnu/\n1 WWW https://exemple.com\n0 TRLR\n";
+        let back = import(ged).unwrap();
+        let url = |i: usize| back.persons[i].wikipedia_url.as_str();
+        assert_eq!(url(0), "https://fr.wikipedia.org/wiki/Victor_Hugo");
+        assert_eq!(url(1), "https://fr.wikipedia.org/wiki/Jean_Jaurès");
+        assert_eq!(url(2), "");
     }
 
     #[test]

@@ -1,7 +1,18 @@
 import { useMemo, useRef, useState, type DragEvent } from 'react'
-import { deleteDocument, guessKind, linkDocument, unlinkDocument, updateDocument, updatePerson, uploadDocument } from '../lib/api'
+import {
+  deleteDocument,
+  guessKind,
+  linkDocument,
+  MAX_FILE_MB,
+  openDocument,
+  saveDocumentCopy,
+  unlinkDocument,
+  updateDocument,
+  updatePerson,
+  uploadDocument,
+} from '../lib/api'
 import { fullName } from '../lib/family'
-import { useSignedUrls, useTree } from '../lib/TreeContext'
+import { useDocumentUrls, useTree } from '../lib/TreeContext'
 import type { DocumentKind, DocumentRow } from '../lib/types'
 import Icon from './Icon'
 import type { IconName } from './icons'
@@ -30,7 +41,7 @@ const isPdf = (d: DocumentRow) => d.mime_type === 'application/pdf'
 // Grille de documents
 // ---------------------------------------------------------------------
 export function DocumentGrid({ documents, emptyText }: { documents: DocumentRow[]; emptyText?: string }) {
-  const urls = useSignedUrls(documents.filter(isImage).map((d) => d.storage_path))
+  const urls = useDocumentUrls(documents.filter(isImage).map((d) => d.storage_path))
   const [open, setOpen] = useState<string | null>(null)
   const current = documents.find((d) => d.id === open)
   if (!documents.length) return <p className="supporting-text">{emptyText ?? 'Aucun document pour le moment.'}</p>
@@ -64,7 +75,7 @@ export function DocumentGrid({ documents, emptyText }: { documents: DocumentRow[
 function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => void }) {
   const { data, index, canEdit, reload } = useTree()
   const { confirm, snackbar } = useUi()
-  const urls = useSignedUrls([doc.storage_path])
+  const urls = useDocumentUrls([doc.storage_path])
   const url = urls[doc.storage_path]
   const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState(doc.title)
@@ -87,7 +98,7 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
   async function remove() {
     const ok = await confirm({
       title: 'Supprimer ce document ?',
-      text: `« ${doc.title || 'Sans titre'} » sera définitivement supprimé pour toute la famille.`,
+      text: `« ${doc.title || 'Sans titre'} » sera définitivement supprimé de l’ordinateur.`,
       confirmLabel: 'Supprimer',
       danger: true,
     })
@@ -110,12 +121,24 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
               <Icon name={kindIcon[doc.kind]} size={96} />
             </div>
           )}
-          {url && (
-            <a className="button" href={url} target="_blank" rel="noreferrer" download>
+          <div className="form-actions">
+            <button onClick={() => openDocument(doc).catch((e: Error) => snackbar(e.message))}>
+              <Icon name="open" />
+              Ouvrir avec l’ordinateur
+            </button>
+            <button
+              onClick={async () => {
+                try {
+                  if (await saveDocumentCopy(doc)) snackbar('Copie enregistrée.')
+                } catch (e) {
+                  snackbar((e as Error).message)
+                }
+              }}
+            >
               <Icon name="download" />
-              Ouvrir ou télécharger
-            </a>
-          )}
+              Enregistrer une copie
+            </button>
+          </div>
         </div>
         <div className="viewer-info">
           {editing ? (
@@ -248,12 +271,12 @@ export function UploadDialog({ personIds, onClose }: UploadProps) {
 
   const addFiles = (files: FileList | null) => {
     if (!files) return
-    const tooBig = [...files].filter((f) => f.size > 50 * 1024 * 1024)
-    if (tooBig.length) setError(`Fichier trop lourd (50 Mo maximum) : ${tooBig.map((f) => f.name).join(', ')}`)
+    const tooBig = [...files].filter((f) => f.size > MAX_FILE_MB * 1024 * 1024)
+    if (tooBig.length) setError(`Fichier trop lourd (${MAX_FILE_MB} Mo maximum) : ${tooBig.map((f) => f.name).join(', ')}`)
     setPending((p) => [
       ...p,
       ...[...files]
-        .filter((f) => f.size <= 50 * 1024 * 1024)
+        .filter((f) => f.size <= MAX_FILE_MB * 1024 * 1024)
         .map((file) => ({ file, title: file.name.replace(/\.[^.]+$/, ''), kind: guessKind(file) })),
     ])
   }
@@ -297,7 +320,7 @@ export function UploadDialog({ personIds, onClose }: UploadProps) {
           Choisir des fichiers
         </button>
         <input ref={input} type="file" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} accept="image/*,application/pdf,.txt,.doc,.docx,.odt,.rtf" />
-        <p className="supporting-text">Photos, actes scannés (PDF), lettres… jusqu’à 50 Mo par fichier.</p>
+        <p className="supporting-text">Photos, actes scannés (PDF), lettres… jusqu’à {MAX_FILE_MB} Mo par fichier.</p>
       </div>
 
       {pending.length > 0 && (
@@ -332,7 +355,7 @@ export function UploadDialog({ personIds, onClose }: UploadProps) {
       <div className="form-actions">
         <button className="text" onClick={onClose}>Annuler</button>
         <button className="primary" disabled={!pending.length || busy} onClick={send}>
-          {busy ? `Envoi… ${progress}/${pending.length}` : pending.length > 1 ? `Enregistrer ${pending.length} documents` : 'Enregistrer'}
+          {busy ? `Enregistrement… ${progress}/${pending.length}` : pending.length > 1 ? `Enregistrer ${pending.length} documents` : 'Enregistrer'}
         </button>
       </div>
     </Modal>

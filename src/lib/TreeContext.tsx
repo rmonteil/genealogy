@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { loadTree, signedUrls } from './api'
+import { documentUrl, loadTree } from './api'
 import { buildIndex, type FamilyIndex } from './family'
 import type { DocumentRow, TreeData } from './types'
 
@@ -46,7 +46,7 @@ export function TreeProvider({ treeId, children }: { treeId: string; children: R
     return {
       data,
       index,
-      canEdit: data.role !== 'viewer',
+      canEdit: true,
       reload,
       photoOf: (id) => {
         const p = index.byId.get(id)
@@ -67,20 +67,8 @@ export function useTree(): TreeCtx {
   return v
 }
 
-/** Charge des URLs signées pour une liste de chemins du stockage. */
-export function useSignedUrls(paths: string[]): Record<string, string> {
-  const [urls, setUrls] = useState<Record<string, string>>({})
+/** Adresses locales des fichiers de documents (servis par l'application). */
+export function useDocumentUrls(paths: string[]): Record<string, string> {
   const key = paths.join('|')
-  useEffect(() => {
-    let cancelled = false
-    const list = key ? key.split('|') : []
-    if (!list.length) return
-    signedUrls(list)
-      .then((u) => !cancelled && setUrls(u))
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [key])
-  return urls
+  return useMemo(() => Object.fromEntries((key ? key.split('|') : []).map((p) => [p, documentUrl(p)])), [key])
 }

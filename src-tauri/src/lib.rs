@@ -329,6 +329,9 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        // Mises à jour : voir src/lib/updates.tsx et docs/MISES-A-JOUR.md
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .register_uri_scheme_protocol("doc", |ctx, request| serve_document(ctx.app_handle(), request.uri().path()))
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;

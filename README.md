@@ -49,7 +49,9 @@ sauvegarde avec un script) : [`docs/FORMAT-SAUVEGARDE.md`](docs/FORMAT-SAUVEGARD
 Les installeurs sont construits par GitHub Actions (workflow **Installeurs**) :
 
 - pour une version : créer une étiquette `vX.Y.Z` (`git tag v0.1.0 && git push --tags`) ; une *release* en brouillon
-  est créée avec tous les installeurs, il reste à la publier ;
+  est créée avec tous les installeurs, il reste à la publier. Une fois publiée, l’application déjà installée
+  affiche un bandeau « Une nouvelle version est disponible » et s’installe en un clic
+  (voir [docs/MISES-A-JOUR.md](docs/MISES-A-JOUR.md)) ;
 - à chaque pull request : les installeurs sont téléchargeables dans l’onglet *Actions* du dépôt (section *Artifacts*).
 
 | Système | Fichier |

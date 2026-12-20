@@ -1337,6 +1337,9 @@ dialog[open] {
 
 .ws-picked .text {
   flex: 1;
+  min-width: 0;
+}
+
 /* ---------- Personnes connues ---------- */
 
 .wiki-button {
@@ -1382,4 +1385,138 @@ dialog[open] {
 .famous-actions .tonal .icon:last-child {
   margin-left: 4px;
   opacity: 0.8;
+}
+
+/* ---------- Bandeau « nouvelle version disponible » ---------- */
+.update-banner {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--navbar-h) + var(--inset-bottom) + 16px);
+  width: min(calc(100vw - 32px), 640px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: var(--md-shape-lg);
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  box-shadow: var(--md-elev-3);
+  animation: snack-in var(--md-dur-medium) var(--md-ease-decel);
+}
+
+.update-banner.error {
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
+}
+
+.update-banner.busy {
+  padding: 12px 16px;
+}
+
+.update-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: var(--md-shape-md);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.update-main:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.update-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--md-shape-full);
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+
+.update-banner.error .update-icon {
+  background: var(--md-error);
+  color: var(--md-on-error);
+}
+
+.update-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.update-title {
+  font: var(--md-title-medium);
+}
+
+.update-action {
+  font: var(--md-body-medium);
+  text-decoration: underline;
+}
+
+.update-later {
+  flex: none;
+  min-height: 48px;
+  color: inherit;
+}
+
+.update-progress {
+  display: block;
+  height: 6px;
+  margin-top: 6px;
+  border-radius: var(--md-shape-full);
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  overflow: hidden;
+}
+
+.update-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--md-primary);
+  transition: width var(--md-dur-medium) linear;
+}
+
+.update-progress > span.indeterminate {
+  animation: update-slide 1.4s ease-in-out infinite;
+}
+
+@keyframes update-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+
+/* Le bandeau occupe le bas de l'écran : les messages courts passent au-dessus. */
+body:has(.update-banner) .snackbar {
+  bottom: calc(var(--navbar-h) + var(--inset-bottom) + 112px);
+}
+
+@media (min-width: 600px) {
+  .update-banner {
+    bottom: 24px;
+    margin-left: calc(var(--rail-w) / 2);
+    width: min(calc(100vw - var(--rail-w) - 48px), 640px);
+  }
+
+  body:has(.update-banner) .snackbar {
+    bottom: 120px;
+  }
 }

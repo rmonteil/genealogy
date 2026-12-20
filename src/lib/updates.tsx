@@ -1,0 +1,109 @@
+// Mises à jour de l'application : vérifie au démarrage si une nouvelle version a été publiée
+// sur GitHub (fichier latest.json de la dernière version) et l'installe à la demande.
+// Les paquets sont signés : l'application refuse tout fichier dont la signature ne correspond pas
+// à la clé publique inscrite dans src-tauri/tauri.conf.json.
+import { relaunch } from '@tauri-apps/plugin-process'
+import { check, type Update } from '@tauri-apps/plugin-updater'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { isDesktop } from './api'
+
+export type UpdateState =
+  | { step: 'idle' }
+  | { step: 'checking' }
+  | { step: 'available'; version: string }
+  | { step: 'downloading'; version: string; percent: number | null }
+  | { step: 'installing'; version: string }
+  | { step: 'error'; version: string; message: string }
+
+type UpdateApi = {
+  state: UpdateState
+  /** Vrai quand l'utilisateur a choisi « Plus tard » : le bandeau reste caché jusqu'au prochain lancement. */
+  dismissed: boolean
+  dismiss: () => void
+  /** Cherche une nouvelle version. Renvoie le numéro trouvé, ou null si l'application est à jour. */
+  checkNow: () => Promise<string | null>
+  install: () => Promise<void>
+}
+
+const UpdateContext = createContext<UpdateApi>({
+  state: { step: 'idle' },
+  dismissed: true,
+  dismiss: () => {},
+  checkNow: async () => null,
+  install: async () => {},
+})
+
+export const useUpdates = () => useContext(UpdateContext)
+
+/** Pourcentage téléchargé, ou null si la taille totale est inconnue. */
+export function percentOf(done: number, total: number | undefined): number | null {
+  if (!total) return null
+  return Math.min(100, Math.round((done / total) * 100))
+}
+
+/** Délai avant la première vérification, pour ne pas ralentir l'ouverture de l'application. */
+const FIRST_CHECK_DELAY_MS = 3000
+
+export function UpdateProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<UpdateState>({ step: 'idle' })
+  const [dismissed, setDismissed] = useState(false)
+  const update = useRef<Update | null>(null)
+  const busy = useRef(false)
+
+  const checkNow = useCallback(async () => {
+    if (!isDesktop || busy.current) return update.current?.version ?? null
+    setState((s) => (s.step === 'idle' ? { step: 'checking' } : s))
+    try {
+      const found = await check()
+      update.current = found
+      setState(found ? { step: 'available', version: found.version } : { step: 'idle' })
+      if (found) setDismissed(false)
+      return found?.version ?? null
+    } catch (e) {
+      setState({ step: 'idle' })
+      throw e instanceof Error ? e : new Error(String(e))
+    }
+  }, [])
+
+  const install = useCallback(async () => {
+    const found = update.current
+    if (!found || busy.current) return
+    busy.current = true
+    const version = found.version
+    let total: number | undefined
+    let done = 0
+    try {
+      setState({ step: 'downloading', version, percent: null })
+      await found.downloadAndInstall((event) => {
+        if (event.event === 'Started') {
+          total = event.data.contentLength
+          setState({ step: 'downloading', version, percent: percentOf(0, total) })
+        } else if (event.event === 'Progress') {
+          done += event.data.chunkLength
+          setState({ step: 'downloading', version, percent: percentOf(done, total) })
+        } else {
+          setState({ step: 'installing', version })
+        }
+      })
+      // Sous Windows, l'installeur ferme lui-même l'application ; ailleurs on la relance.
+      await relaunch()
+    } catch (e) {
+      busy.current = false
+      const message = typeof e === 'string' ? e : (e as Error)?.message ?? String(e)
+      setState({ step: 'error', version, message })
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!isDesktop) return
+    // Hors connexion ou GitHub injoignable : on se tait, l'application fonctionne normalement.
+    const timer = window.setTimeout(() => checkNow().catch(() => {}), FIRST_CHECK_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [checkNow])
+
+  return (
+    <UpdateContext.Provider value={{ state, dismissed, dismiss: () => setDismissed(true), checkNow, install }}>
+      {children}
+    </UpdateContext.Provider>
+  )
+}

@@ -6,9 +6,8 @@ puis en texte « Énorme » et dans la fenêtre minimale (800 × 600). Contrôle
 (WCAG 2.1 A/AA et bonnes pratiques) sur 17 écrans × 2 thèmes, par un parcours au clavier (Tab) et par une
 mesure des tailles de texte et de cibles.
 
-Statistiques et Synchronisation, arrivés dans `main` pendant l'audit, ont été vérifiés ensuite : ils suivent déjà
-les règles. Pas encore dans `main`, donc non vus : Histoire de sa vie, Impression de l'arbre. Les règles ci-dessous
-s'appliquent aussi à eux.
+Statistiques, Synchronisation, Histoire de sa vie et Imprimer l'arbre, arrivés dans `main` pendant l'audit, ont été
+vérifiés ensuite avec la même méthode (voir « Écrans ajoutés pendant l'audit »).
 
 Statut : **fait** = corrigé (P0 et P1 dans la PR #26, finitions P2 dans la PR suivante).
 
@@ -124,6 +123,23 @@ que les textes qu'ils annoncent. Recommandation : aligner textes et boutons de s
     de l'écran Arbre montre le nom de l'arbre ouvert et un bouton « Changer ». — fait
 17. Carte : les noms de pays s'affichaient dans leur langue. Fond « OSM France » (noms en français) ; les tuiles
     sont gardées dans un nouveau dossier `tuiles-fr/`, l'ancien `tuiles/` peut être supprimé. — fait
+
+## Écrans ajoutés pendant l'audit
+
+### Imprimer l'arbre — fait
+
+- Réglages par défaut (A3, 4 générations) : l'écran s'ouvrait sur l'avertissement « Les noms seront très petits ».
+  Le premier écran ne doit jamais commencer par un problème : 3 générations par défaut, lisibles en A3.
+- L'avertissement donnait un conseil à appliquer soi-même. Il propose maintenant la correction en un clic
+  (« Passer en A2 », « Une génération de moins »).
+- Le choix du papier n'avait pas la coche des autres choix exclusifs de l'application ; listes déroulantes
+  raccourcies comme sur l'écran Arbre (« Arrière-grands-parents »).
+
+### Histoire de sa vie — fait
+
+- Récit clair, bonne longueur de ligne, mention de l'origine du texte : rien de bloquant.
+- Le bouton « copier » n'était qu'une icône en haut à droite, peu compréhensible : bouton « Copier le texte » avec
+  son libellé.
 
 ## Règles à garder pour les prochains écrans
 

@@ -2852,3 +2852,12 @@ main.page:has(~ button.fab) {
 .tree-switch:hover {
   background: var(--md-surface-container-highest);
 }
+
+/* boutons d'action dans le bandeau d'avertissement de l'impression : se détachent du fond du bandeau */
+.print-warning .stack {
+  gap: 8px;
+}
+.print-warning button.tonal {
+  background: var(--md-surface);
+  color: var(--md-primary);
+}

@@ -68,7 +68,7 @@ Ajouter son nom à `history::TRACKED`. Conditions : une clé primaire, une colon
 avant `history::init` (appelé en dernier dans `db::init`). L'annulation est générique :
 elle supprime, réinsère ou remet les colonnes telles qu'elles étaient.
 
-Ajouter aussi, si possible, une phrase lisible dans `describeRows` (`src/lib/history.ts`) ;
+Ajouter aussi, si possible, une phrase lisible dans `describeRows` (`src/lib/changes.ts`) ;
 sinon l'aperçu affiche « Ajout (nom_de_table) » avec les champs bruts.
 
 ### Fichiers

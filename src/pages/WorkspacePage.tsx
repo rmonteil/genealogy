@@ -1,5 +1,5 @@
 import { useChangePreview } from '../components/ChangePreview'
-import { previewValidateHypothesis } from '../lib/history'
+import { previewValidateHypothesis } from '../lib/changes'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon'

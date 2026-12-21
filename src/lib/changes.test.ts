@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeRows, formatWhen, type RowChange } from './history'
+import { describeRows, formatWhen, type RowChange } from './changes'
 import type { TreeData } from './types'
 
 const person = (id: string, first: string, extra: Record<string, unknown> = {}) => ({

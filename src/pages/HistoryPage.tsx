@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ChangeList, useChangePreview } from '../components/ChangePreview'
 import Icon from '../components/Icon'
 import TopAppBar from '../components/TopAppBar'
-import { describeRows, formatWhen, historyChange, listHistory, previewUndo, revertTargets, undoChanges, type ChangeLine, type ChangeSummary } from '../lib/history'
+import { describeRows, formatWhen, historyChange, listHistory, previewUndo, revertTargets, undoChanges, type ChangeLine, type ChangeSummary } from '../lib/changes'
 import { useTree } from '../lib/TreeContext'
 
 const PAGE = 50

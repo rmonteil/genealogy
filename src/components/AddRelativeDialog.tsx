@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { newId, type Op } from '../lib/history'
+import { newId, type Op } from '../lib/changes'
 import { fullName, isDescendant, lifeSpan, orderedParents, partners } from '../lib/family'
 import type { PlaceholderKind } from '../lib/layout'
 import { useTree } from '../lib/TreeContext'

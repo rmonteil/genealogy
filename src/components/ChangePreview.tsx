@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
-import { applyOps, describeRows, previewOps, undoChanges, type Applied, type ChangeLine, type Op, type RowChange, type UndoPreview } from '../lib/history'
+import { applyOps, describeRows, previewOps, undoChanges, type Applied, type ChangeLine, type Op, type RowChange, type UndoPreview } from '../lib/changes'
 import { useTree } from '../lib/TreeContext'
 import Icon from './Icon'
 import Modal from './Modal'

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useParams } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import Icon from './components/Icon'
 import type { IconName } from './components/icons'
 import { UiProvider } from './components/ui'
@@ -92,43 +92,59 @@ function AppRoutes() {
   )
 }
 
-const DESTINATIONS: Array<{ to: string; label: string; icon: IconName; iconOn: IconName; end?: boolean }> = [
-  { to: '', label: 'Arbre', icon: 'tree', iconOn: 'tree-fill', end: true },
+/**
+ * Barre de navigation : 8 entrées au plus (voir docs/AUDIT-UX.md). Un nouvel outil va dans l'écran
+ * qui lui correspond, pas dans un nouvel onglet. `also` : écrans enfants qui allument l'onglet.
+ */
+const DESTINATIONS: Array<{ to: string; label: string; icon: IconName; iconOn: IconName; also?: string[] }> = [
+  { to: '', label: 'Arbre', icon: 'tree', iconOn: 'tree-fill', also: ['personne'] },
   { to: 'lignees', label: 'Lignées', icon: 'fan', iconOn: 'fan' },
-  { to: 'decouvrir', label: 'Découvrir', icon: 'explore', iconOn: 'explore-fill' },
-  { to: 'documents', label: 'Documents', icon: 'folder', iconOn: 'folder-fill' },
+  { to: 'decouvrir', label: 'Découvrir', icon: 'explore', iconOn: 'explore-fill', also: ['parente', 'rapports', 'connues', 'statistiques', 'impression'] },
+  { to: 'documents', label: 'Documents', icon: 'folder', iconOn: 'folder-fill', also: ['sources'] },
   { to: 'carte', label: 'Carte', icon: 'map', iconOn: 'map-fill' },
   { to: 'recherches', label: 'Recherches', icon: 'lightbulb', iconOn: 'lightbulb-fill' },
-  { to: 'connues', label: 'Célébrités', icon: 'star', iconOn: 'star-fill' },
-  { to: 'verifier', label: 'Vérifier', icon: 'fact-check', iconOn: 'fact-check-fill' },
-  { to: 'historique', label: 'Historique', icon: 'history', iconOn: 'history' },
-  { to: 'sauvegarde', label: 'Sauvegarde', icon: 'save', iconOn: 'save-fill' },
-  { to: 'reglages', label: 'Réglages', icon: 'settings', iconOn: 'settings-fill' },
+  { to: 'verifier', label: 'Vérifier', icon: 'fact-check', iconOn: 'fact-check-fill', also: ['fusionner'] },
+  { to: 'reglages', label: 'Réglages', icon: 'settings', iconOn: 'settings-fill', also: ['sauvegarde', 'historique'] },
 ]
+
+/** « Aller au contenu » : place le focus sur le premier élément utilisable de l'écran. */
+function skipToContent(e: React.MouseEvent) {
+  e.preventDefault()
+  const first = document.querySelector<HTMLElement>('#contenu :is(a[href], button, input, select, textarea, [tabindex="0"]):not([disabled])')
+  ;(first ?? document.getElementById('contenu'))?.focus()
+}
+
+/** Onglet allumé : premier segment après /arbre/:id, ou l'écran Arbre lui-même. */
+function activeDestination(pathname: string, base: string): string {
+  const first = pathname.slice(base.length).split('/').filter(Boolean)[0] ?? ''
+  return DESTINATIONS.find((d) => d.to === first || d.also?.includes(first))?.to ?? ''
+}
 
 function TreeRoute() {
   const { treeId } = useParams()
   const base = `/arbre/${treeId}`
+  const { pathname } = useLocation()
+  const active = activeDestination(decodeURI(pathname), base)
   return (
     <TreeProvider treeId={treeId!}>
       <ChangePreviewProvider>
       <SyncProvider>
       <div className="shell">
+        <a className="skip-link" href="#contenu" onClick={skipToContent}>Aller au contenu</a>
         <nav className="nav" aria-label="Navigation principale">
-          {DESTINATIONS.map((d) => (
-            <NavLink key={d.label} to={d.to ? `${base}/${d.to}` : base} end={d.end} className={({ isActive }) => (isActive ? 'nav-item on' : 'nav-item')}>
-              {({ isActive }) => (
-                <>
-                  <span className="indicator">
-                    <Icon name={isActive ? d.iconOn : d.icon} />
-                  </span>
-                  <span className="label">{d.label}</span>
-                </>
-              )}
-            </NavLink>
-          ))}
+          {DESTINATIONS.map((d) => {
+            const isActive = active === d.to
+            return (
+              <Link key={d.label} to={d.to ? `${base}/${d.to}` : base} className={isActive ? 'nav-item on' : 'nav-item'} aria-current={isActive ? 'page' : undefined}>
+                <span className="indicator">
+                  <Icon name={isActive ? d.iconOn : d.icon} />
+                </span>
+                <span className="label">{d.label}</span>
+              </Link>
+            )
+          })}
         </nav>
-        <div className="content">
+        <div className="content" id="contenu" tabIndex={-1}>
           <Outlet />
         </div>
       </div>

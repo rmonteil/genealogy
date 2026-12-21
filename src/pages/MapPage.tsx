@@ -177,7 +177,7 @@ export default function MapPage() {
   const current = selected ? groups.find((g) => g.key === selected) : undefined
 
   return (
-    <div className="tree-screen">
+    <main className="tree-screen">
       <TopAppBar
         title="Carte des lieux"
         actions={
@@ -292,7 +292,7 @@ export default function MapPage() {
           }}
         />
       )}
-    </div>
+    </main>
   )
 }
 

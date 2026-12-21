@@ -78,8 +78,9 @@ export default function TreePage() {
   const docCount = documentsOf(focus.id).length
 
   return (
-    <div className="tree-screen">
+    <main className="tree-screen">
       <TopAppBar
+        title={`Arbre : ${data.tree.name}`}
         actions={
           <>
             <button className="icon-button" onClick={() => zoomAt(zoom / 1.2)} aria-label="Dézoomer" title="Dézoomer (Ctrl + molette)">
@@ -104,7 +105,7 @@ export default function TreePage() {
             <Avatar person={focus} size={112} />
             <h2>{fullName(focus)}</h2>
             {lifeSpan(focus) && <p className="supporting-text">{lifeSpan(focus)}</p>}
-            {focus.birth_place && <p className="supporting-text">Né{focus.sex === 'F' ? 'e' : ''} à {focus.birth_place}</p>}
+            {focus.birth_place && <p className="supporting-text">Naissance : {focus.birth_place}</p>}
           </div>
           <Link className="button primary" to={`/arbre/${data.tree.id}/personne/${focus.id}`}>
             <Icon name="person" />
@@ -130,8 +131,8 @@ export default function TreePage() {
               <span>Ancêtres affichés</span>
               <select value={ancestors} onChange={(e) => setAncestors(Number(e.target.value))}>
                 <option value={1}>Parents</option>
-                <option value={2}>Jusqu’aux grands-parents</option>
-                <option value={3}>Jusqu’aux arrière-grands-parents</option>
+                <option value={2}>Grands-parents</option>
+                <option value={3}>Arrière-grands-parents</option>
                 <option value={4}>4 générations</option>
                 <option value={5}>5 générations</option>
               </select>
@@ -141,7 +142,7 @@ export default function TreePage() {
               <select value={descendants} onChange={(e) => setDescendants(Number(e.target.value))}>
                 <option value={0}>Aucun</option>
                 <option value={1}>Enfants</option>
-                <option value={2}>Jusqu’aux petits-enfants</option>
+                <option value={2}>Petits-enfants</option>
                 <option value={3}>3 générations</option>
               </select>
             </label>
@@ -210,7 +211,7 @@ export default function TreePage() {
           onDone={() => setAdding(null)}
         />
       )}
-    </div>
+    </main>
   )
 }
 

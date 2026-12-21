@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { ChangeList, useChangePreview } from '../components/ChangePreview'
 import Icon from '../components/Icon'
 import TopAppBar from '../components/TopAppBar'
@@ -12,6 +13,7 @@ export default function HistoryPage() {
   const { data } = useTree()
   const { confirmChange } = useChangePreview()
   const treeId = data.tree.id
+  const navigate = useNavigate()
   const [items, setItems] = useState<ChangeSummary[] | null>(null)
   const [more, setMore] = useState(false)
   const [open, setOpen] = useState<Record<number, ChangeLine[]>>({})
@@ -83,7 +85,7 @@ export default function HistoryPage() {
 
   return (
     <>
-      <TopAppBar title="Historique" />
+      <TopAppBar title="Historique des modifications" onBack={() => navigate(`/arbre/${treeId}/reglages`)} />
       <main className="page narrow history-page">
         <p className="supporting-text padded">
           Chaque modification de l’arbre est gardée ici. Vous pouvez en annuler une, ou faire revenir l’arbre tel qu’il était avant.

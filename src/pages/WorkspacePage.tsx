@@ -133,7 +133,7 @@ export default function WorkspacePage() {
 
   return (
     <>
-      <TopAppBar title="Espace de travail" />
+      <TopAppBar title="Recherches" />
       <main className="page narrow workspace">
         <p className="supporting-text">
           Déposez ici ce que vous trouvez avant de savoir où le ranger, et notez vos hésitations. Quand c’est clair, rangez

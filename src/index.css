@@ -3086,3 +3086,23 @@ main.page:has(~ button.fab) {
   align-items: center;
   gap: 8px;
 }
+
+/* Bilan de « Mettre à jour cet arbre » (Sauvegarde et partage) */
+.update-report {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--md-surface-container);
+}
+.update-report p {
+  margin: 0;
+}
+.update-diffs {
+  margin: 0;
+  padding-left: 1.25em;
+  display: grid;
+  gap: 4px;
+  max-height: 40vh;
+  overflow: auto;
+}

@@ -1,5 +1,18 @@
 # Nouveautés
 
+## Prochaine version
+
+Mettre à jour un arbre depuis une sauvegarde
+- Dans **Réglages › Sauvegarde et partage › Mettre à jour cet arbre**, on choisit une sauvegarde (.zip) ou un
+  fichier GEDCOM et son contenu entre **dans l'arbre ouvert** au lieu de créer un nouvel arbre. Utile pour les
+  recherches préparées par Claude : nouvelles personnes, dates et lieux plus précis, liens, unions, documents,
+  sources citées et lectures d'actes.
+- Les personnes déjà présentes sont reconnues par leur nom, leurs prénoms, leurs dates et leurs proches. Une case
+  vide ou moins précise est complétée ; une information différente est gardée et signalée (un interrupteur permet
+  de prendre plutôt celle de la sauvegarde). Rien n'est supprimé.
+- Tout passe par l'aperçu, puis une seule entrée dans l'historique (annulable) ; la synchronisation (Google Drive ou
+  dossier partagé) l'envoie ensuite aux autres appareils.
+
 ## 0.4.0
 
 Mises à jour sur téléphone

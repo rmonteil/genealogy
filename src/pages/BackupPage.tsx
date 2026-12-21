@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon'
 import SyncSection from '../components/SyncSection'
 import TopAppBar from '../components/TopAppBar'
+import UpdateFromBackup from '../components/UpdateFromBackup'
 import { useUi } from '../components/ui'
 import { exportArchive, exportGedcom, exportSite, listPlaces } from '../lib/api'
 import { placeGroups } from '../lib/places'
@@ -103,6 +104,8 @@ export default function BackupPage() {
           </li>
         </ul>
         {error && <p className="error-text" role="alert">{error}</p>}
+
+        <UpdateFromBackup />
 
         <h2 className="section-title">Partager avec la famille</h2>
         <div className="settings-block stretch">

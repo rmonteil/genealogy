@@ -9,7 +9,9 @@ Une sauvegarde (onglet *Sauvegarde › Sauvegarde complète*) est une archive `.
 | `documents/<chemin de stockage>` | les photos et documents |
 
 On peut fabriquer une archive à la main (ou avec un script) : seul `arbre.json` est obligatoire. À l’import, tous les
-identifiants sont régénérés ; ils servent seulement à relier les éléments entre eux dans le fichier. Une archive sans
+identifiants sont régénérés ; ils servent seulement à relier les éléments entre eux dans le fichier.
+
+**Mettre à jour un arbre existant** (*Sauvegarde et partage › Mettre à jour cet arbre*, `src-tauri/src/update.rs`) : la même archive peut aussi entrer dans un arbre déjà ouvert. Les personnes sont reconnues par prénoms, noms, dates, notes identiques, puis par leurs proches déjà reconnus ; les sources par titre, cote et adresse ; les documents par leur contenu ; les citations par source, personne, événement et page. Ce qui manque est ajouté, les champs vides ou moins précis sont complétés, rien n’est supprimé ; le tout passe par l’aperçu et l’historique (docs/HISTORIQUE.md). Une archive sans
 `arbre.json` est lue à partir du premier fichier `.ged` qu’elle contient.
 
 ## `arbre.json`

@@ -11,6 +11,7 @@ import UpdateBanner from './components/UpdateBanner'
 import DiscoverPage from './pages/DiscoverPage'
 import DocumentsPage from './pages/DocumentsPage'
 import FamousPage from './pages/FamousPage'
+import KinshipPage from './pages/KinshipPage'
 import PersonPage from './pages/PersonPage'
 import SettingsPage from './pages/SettingsPage'
 import BackupPage from './pages/BackupPage'
@@ -52,6 +53,7 @@ function AppRoutes() {
         <Route index element={<TreePage />} />
         <Route path="personne/:personId" element={<PersonPage />} />
         <Route path="decouvrir" element={<DiscoverPage />} />
+        <Route path="parente" element={<KinshipPage />} />
         <Route path="documents" element={<DocumentsPage />} />
         <Route path="recherches" element={<WorkspacePage />} />
         <Route path="connues" element={<FamousPage />} />

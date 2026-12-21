@@ -1621,4 +1621,127 @@ body:has(.update-banner) .snackbar {
 .warning-text {
   color: var(--md-warning);
   font: var(--md-body-medium);
+.discover-tools {
+  list-style: none;
+  margin: 8px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 12px;
+  padding: 0 var(--gutter);
+}
+
+.discover-tools .list-item {
+  background: var(--md-surface-container-low);
+  border-radius: var(--md-shape-md);
+  height: 100%;
+}
+
+/* ---------- Lien de parenté ---------- */
+
+.kin-slots {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 0 var(--gutter);
+}
+
+.kin-slot {
+  display: grid;
+  gap: 8px;
+  align-self: stretch;
+  align-content: start;
+}
+
+.kin-slot-label {
+  font: var(--md-label-large);
+  color: var(--md-on-surface-variant);
+}
+
+.kin-slot .list-item {
+  padding-left: 0;
+}
+
+.kin-result {
+  margin-top: 24px;
+  padding: 0 var(--gutter);
+}
+
+.kin-sentence {
+  font: var(--md-headline-small);
+  color: var(--md-on-surface);
+  margin: 0 0 8px;
+}
+
+.kin-sentence strong {
+  color: var(--md-primary);
+  font-weight: 500;
+}
+
+.kin-path {
+  margin-top: 16px;
+}
+
+.kin-top,
+.kin-column {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+}
+
+.kin-columns {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 32px;
+  margin-top: 0;
+}
+
+.kin-column {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.kin-column {
+  gap: 0;
+}
+
+.kin-line {
+  width: 2px;
+  height: 18px;
+  background: var(--md-outline);
+}
+
+.kin-chip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 16rem;
+  padding: 6px 14px 6px 6px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--md-shape-full);
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.kin-chip .text {
+  display: grid;
+}
+
+.kin-chip .name {
+  font: var(--md-title-small);
+}
+
+.kin-chip .dates {
+  font: var(--md-body-small);
+  color: var(--md-on-surface-variant);
+}
+
+.person-kin {
+  margin: 4px 0 0;
 }

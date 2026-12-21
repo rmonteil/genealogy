@@ -8,6 +8,7 @@ import InseeSearchDialog from '../components/InseeSearchDialog'
 import Menu from '../components/Menu'
 import Modal from '../components/Modal'
 import PersonForm, { toInput } from '../components/PersonForm'
+import { PersonSources } from '../components/sources'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
 import { useChangePreview } from '../components/ChangePreview'
@@ -19,6 +20,7 @@ import { worthSearching } from '../lib/insee'
 import { searchLinks } from '../lib/searchLinks'
 import { kinship } from '../lib/kinship'
 import { useTree } from '../lib/TreeContext'
+import '../styles/frise.css'
 import type { Person, Union, UnionKind } from '../lib/types'
 
 const unionLabels: Record<UnionKind, string> = { mariage: 'Mariage', pacs: 'PACS', union: 'Union libre', autre: 'Union' }
@@ -171,13 +173,19 @@ export default function PersonPage() {
                 ))}
               </dl>
             )}
-            {person.wikipedia_url && (
-              <button className="tonal wiki-button" onClick={() => showWiki(person.wikipedia_url)}>
-                <Icon name="public" />
-                Voir sa page Wikipédia
-                <Icon name="open" size={18} />
+            <div className="person-actions">
+              <button className="tonal" onClick={() => navigate(`${treeUrl}/personne/${person.id}/frise`)}>
+                <Icon name="timeline" />
+                Frise de sa vie
               </button>
-            )}
+              {person.wikipedia_url && (
+                <button className="tonal wiki-button" onClick={() => showWiki(person.wikipedia_url)}>
+                  <Icon name="public" />
+                  Voir sa page Wikipédia
+                  <Icon name="open" size={18} />
+                </button>
+              )}
+            </div>
           </div>
         </header>
 
@@ -206,6 +214,7 @@ export default function PersonPage() {
           <DocumentGrid documents={docs} emptyText="Aucun document pour le moment. Ajoutez des photos, des actes ou des lettres." />
         </section>
 
+        <PersonSources person={person} />
         {searchLinks(person).length > 0 && (
           <section>
             <h3 className="section-title">Chercher sur Internet</h3>

@@ -10,6 +10,9 @@ mod gedcom;
 mod online;
 mod history;
 mod places;
+mod merge;
+mod sources;
+mod sources_import;
 mod site;
 mod storage;
 mod sync;
@@ -333,6 +336,53 @@ fn preview_validate_hypothesis(state: S, id: String, candidate_id: String) -> Re
     Ok(history::preview(&mut *state.db()?, |c| workspace::validate(c, &id, &candidate_id))?.1)
 }
 
+// ---------- Fusion de deux fiches (aperçu puis historique) ----------
+#[tauri::command(rename_all = "snake_case")]
+fn preview_merge_persons(state: S, keep: String, drop: String, values: Map<String, Value>) -> Res<Vec<history::RowChange>> {
+    Ok(history::preview(&mut *state.db()?, |c| merge::merge_persons(c, &keep, &drop, &values))?.1)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn merge_persons(state: S, keep: String, drop: String, values: Map<String, Value>) -> Res<()> {
+    let label = {
+        let conn = state.db()?;
+        format!("Fusion de deux fiches : {}", person_name(&conn, &keep))
+    };
+    rec(&state, &label, |c| merge::merge_persons(c, &keep, &drop, &values))
+}
+
+// ---------- Sources structurées ----------
+#[tauri::command(rename_all = "snake_case")]
+fn load_sources(state: S, tree_id: String) -> Res<sources::Sources> {
+    sources::load(&*state.db()?, &tree_id)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn preview_source_ops(state: S, tree_id: String, ops: Vec<sources::SourceOp>) -> Res<Vec<history::RowChange>> {
+    Ok(history::preview(&mut *state.db()?, |c| sources::run_ops(c, &tree_id, &ops))?.1)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn apply_source_ops(state: S, tree_id: String, label: String, ops: Vec<sources::SourceOp>) -> Res<Vec<Value>> {
+    rec(&state, &label, |c| sources::run_ops(c, &tree_id, &ops))
+}
+
+/// Sources repérées dans les notes et les actes, prêtes à être créées (rien n'est écrit).
+#[tauri::command(rename_all = "snake_case")]
+fn plan_source_import(state: S, tree_id: String) -> Res<sources_import::ImportPlan> {
+    sources_import::plan(&*state.db()?, &tree_id)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn preview_source_import(state: S, plan: sources_import::ImportPlan) -> Res<Vec<history::RowChange>> {
+    Ok(history::preview(&mut *state.db()?, |c| sources_import::apply(c, &plan))?.1)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn apply_source_import(state: S, plan: sources_import::ImportPlan) -> Res<()> {
+    rec(&state, "Reprise des sources des notes et des actes", |c| sources_import::apply(c, &plan))
+}
+
 // ---------- Aperçu et historique des modifications (voir docs/HISTORIQUE.md) ----------
 #[tauri::command(rename_all = "snake_case")]
 fn preview_ops(state: S, tree_id: String, ops: Vec<history::Op>) -> Res<Vec<history::RowChange>> {
@@ -552,6 +602,14 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            preview_merge_persons,
+            merge_persons,
+            load_sources,
+            preview_source_ops,
+            apply_source_ops,
+            plan_source_import,
+            preview_source_import,
+            apply_source_import,
             list_trees,
             create_tree,
             rename_tree,

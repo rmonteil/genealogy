@@ -30,6 +30,8 @@ pub const TRACKED: &[&str] = &[
     "hypotheses",
     "hypothesis_candidates",
     "finds",
+    "sources",
+    "citations",
 ];
 
 const SCHEMA: &str = r#"

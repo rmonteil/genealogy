@@ -21,7 +21,10 @@ import PersonPage from './pages/PersonPage'
 import ReportsPage from './pages/ReportsPage'
 import SettingsPage from './pages/SettingsPage'
 import BackupPage from './pages/BackupPage'
+import TimelinePage from './pages/TimelinePage'
 import CheckPage from './pages/CheckPage'
+import MergePage from './pages/MergePage'
+import SourcesPage from './pages/SourcesPage'
 import TreePage from './pages/TreePage'
 import TreesPage from './pages/TreesPage'
 import WorkspacePage from './pages/WorkspacePage'
@@ -62,6 +65,7 @@ function AppRoutes() {
       <Route path="arbre/:treeId" element={<TreeRoute />}>
         <Route index element={<TreePage />} />
         <Route path="personne/:personId" element={<PersonPage />} />
+        <Route path="personne/:personId/frise" element={<TimelinePage />} />
         <Route path="decouvrir" element={<DiscoverPage />} />
         <Route path="lignees" element={<LineagePage />} />
         <Route path="parente" element={<KinshipPage />} />
@@ -71,6 +75,8 @@ function AppRoutes() {
         <Route path="recherches" element={<WorkspacePage />} />
         <Route path="connues" element={<FamousPage />} />
         <Route path="verifier" element={<CheckPage />} />
+        <Route path="fusionner" element={<MergePage />} />
+        <Route path="sources" element={<SourcesPage />} />
         <Route path="historique" element={<HistoryPage />} />
         <Route path="sauvegarde" element={<BackupPage />} />
         <Route path="reglages" element={<SettingsPage />} />

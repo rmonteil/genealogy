@@ -29,6 +29,7 @@ percent-encoding = "2"
 reqwest = { version = "0.13", default-features = false, features = ["json", "query", "rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 tokio = { version = "1", features = ["time", "fs", "sync"] }
+regex = "1"
 
 [dev-dependencies]
 tempfile = "3"

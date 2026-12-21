@@ -117,6 +117,10 @@ export default function CheckPage() {
           <strong>{d.score >= 80 ? 'Très probable' : 'Possible'}</strong> : {d.reasons.join(', ')}.
         </p>
         <div className="check-actions">
+          <button className="tonal" onClick={() => navigate(`${treeUrl}/fusionner?a=${d.a}&b=${d.b}`)}>
+            <Icon name="merge" />
+            Comparer et fusionner
+          </button>
           {hidden ? (
             <button className="text" onClick={() => hiddenPairs.show(d.key)}>
               <Icon name="visibility" />
@@ -168,7 +172,7 @@ export default function CheckPage() {
           <>
             <p className="supporting-text">
               Fiches qui semblent décrire la même personne : même nom à l’orthographe près, mêmes prénoms, dates compatibles.
-              Ouvrez les deux fiches pour les comparer.
+              Comparez-les côte à côte avant de les fusionner.
             </p>
             {visiblePairs.length ? (
               <ul className="check-list">{visiblePairs.map(pairItem)}</ul>

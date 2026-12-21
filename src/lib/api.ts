@@ -4,17 +4,22 @@ import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import type {
   Candidate,
+  Citation,
   DocumentKind,
   DocumentRow,
   Find,
   Hypothesis,
   PersonInput,
   Person,
+  PlannedSource,
+  Source,
+  SourcesData,
   Tree,
   TreeData,
   UnionKind,
   Workspace,
 } from './types'
+import type { RowChange } from './changes'
 import type { InseeAccount, InseeDeath, InseeQuery } from './insee'
 
 /** Vrai quand l'interface tourne dans l'application de bureau (et non dans un simple navigateur). */
@@ -362,4 +367,49 @@ export function forgetPlace(name: string): Promise<void> {
 /** Adresse des tuiles de carte, servies (et gardées en cache) par l'application. */
 export function tileUrlTemplate(): string {
   return isDesktop ? convertFileSrc('', 'tuile') + '{z}/{x}/{y}.png' : ''
+}
+
+// ---------- Fusion de deux fiches ----------
+type MergeValues = Record<string, string | boolean>
+
+export function previewMergePersons(keep: string, drop: string, values: MergeValues): Promise<RowChange[]> {
+  return call('preview_merge_persons', { keep, drop, values })
+}
+
+export function mergePersons(keep: string, drop: string, values: MergeValues): Promise<void> {
+  return call('merge_persons', { keep, drop, values })
+}
+
+// ---------- Sources structurées ----------
+export type SourceOp =
+  | { op: 'create_source'; source: Partial<Source> & { title: string } }
+  | { op: 'update_source'; id: string; values: Partial<Omit<Source, 'id' | 'tree_id' | 'created_at' | 'updated_at'>> }
+  | { op: 'delete_source'; id: string }
+  | { op: 'create_citation'; citation: Partial<Citation> & { source_id: string; person_id: string } }
+  | { op: 'update_citation'; id: string; values: Partial<Pick<Citation, 'source_id' | 'document_id' | 'event' | 'page' | 'quality' | 'extract'>> }
+  | { op: 'delete_citation'; id: string }
+
+export function loadSources(treeId: string): Promise<SourcesData> {
+  return call('load_sources', { tree_id: treeId })
+}
+
+export function previewSourceOps(treeId: string, ops: SourceOp[]): Promise<RowChange[]> {
+  return call('preview_source_ops', { tree_id: treeId, ops })
+}
+
+export function applySourceOps(treeId: string, label: string, ops: SourceOp[]): Promise<Array<string | null>> {
+  return call('apply_source_ops', { tree_id: treeId, label, ops })
+}
+
+/** Sources repérées dans les notes et les actes (rien n'est écrit). */
+export function planSourceImport(treeId: string): Promise<{ sources: PlannedSource[] }> {
+  return call('plan_source_import', { tree_id: treeId })
+}
+
+export function previewSourceImport(plan: { sources: PlannedSource[] }): Promise<RowChange[]> {
+  return call('preview_source_import', { plan })
+}
+
+export function applySourceImport(plan: { sources: PlannedSource[] }): Promise<void> {
+  return call('apply_source_import', { plan })
 }

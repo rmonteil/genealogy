@@ -20,6 +20,9 @@ import type { InseeAccount, InseeDeath, InseeQuery } from './insee'
 /** Vrai quand l'interface tourne dans l'application de bureau (et non dans un simple navigateur). */
 export const isDesktop = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
 
+/** Vrai sur téléphone ou tablette (Android, iOS) : pas de mises à jour intégrées ni de dossier de données à ouvrir. */
+export const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad/i.test(navigator.userAgent)
+
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   try {
     return await invoke<T>(cmd, args)

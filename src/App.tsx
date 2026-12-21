@@ -9,6 +9,8 @@ import { TreeProvider } from './lib/TreeContext'
 import { UpdateProvider } from './lib/updates'
 import UpdateBanner from './components/UpdateBanner'
 import { ChangePreviewProvider } from './components/ChangePreview'
+import SyncBanner from './components/SyncBanner'
+import { SyncProvider } from './lib/sync'
 import DiscoverPage from './pages/DiscoverPage'
 import DocumentsPage from './pages/DocumentsPage'
 import FamousPage from './pages/FamousPage'
@@ -98,6 +100,7 @@ function TreeRoute() {
   return (
     <TreeProvider treeId={treeId!}>
       <ChangePreviewProvider>
+      <SyncProvider>
       <div className="shell">
         <nav className="nav" aria-label="Navigation principale">
           {DESTINATIONS.map((d) => (
@@ -117,6 +120,8 @@ function TreeRoute() {
           <Outlet />
         </div>
       </div>
+      <SyncBanner />
+      </SyncProvider>
       </ChangePreviewProvider>
     </TreeProvider>
   )

@@ -1,0 +1,175 @@
+// Synchronisation entre ordinateurs par un dossier partagé (Dropbox, Google Drive, clé USB…).
+// Le cœur est dans src-tauri/src/sync.rs ; principe et format dans docs/PARTAGE.md.
+// Envoyer ne change rien à l'arbre local : c'est automatique. Recevoir passe toujours par
+// l'aperçu (useChangePreview) et crée une entrée annulable dans l'historique.
+import { invoke } from '@tauri-apps/api/core'
+import { open } from '@tauri-apps/plugin-dialog'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useChangePreview } from '../components/ChangePreview'
+import { useUi } from '../components/ui'
+import { isDesktop, isMobile } from './api'
+import { describeRows, type ChangeSummary, type RowChange } from './changes'
+import { useTree } from './TreeContext'
+import type { Tree } from './types'
+
+export interface SyncLink {
+  tree_id: string
+  folder: string
+  device_id: string
+  device_name: string
+  linked_at: string
+}
+
+export interface SyncStatus {
+  link: SyncLink | null
+  reachable: boolean
+  pending_out: number
+  pending_in: number
+  devices: string[]
+}
+
+export interface Incoming {
+  entries: Array<{ uid: string; label: string; created_at: string; device_name: string }>
+  rows: RowChange[]
+  conflicts: RowChange[]
+}
+
+async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  try {
+    return await invoke<T>(cmd, args)
+  } catch (e) {
+    throw new Error(typeof e === 'string' ? e : (e as Error)?.message ?? String(e))
+  }
+}
+
+export const syncStatus = (treeId: string) => call<SyncStatus>('sync_status', { tree_id: treeId })
+export const defaultDeviceName = () => call<string>('sync_default_device_name')
+export const syncSend = (treeId: string) => call<number>('sync_send', { tree_id: treeId })
+export const syncIncoming = (treeId: string) => call<Incoming>('sync_incoming', { tree_id: treeId })
+export const syncReceive = (treeId: string, uids: string[]) => call<ChangeSummary | null>('sync_receive', { tree_id: treeId, uids })
+export const renameDevice = (treeId: string, name: string) => call<void>('sync_rename_device', { tree_id: treeId, name })
+export const unlinkSync = (treeId: string) => call<void>('sync_unlink', { tree_id: treeId })
+
+/** Le partage par dossier n'existe que sur ordinateur (Android ne donne pas accès à un dossier libre). */
+export const syncAvailable = isDesktop && !isMobile
+
+async function pickFolder(title: string): Promise<string | null> {
+  const dir = await open({ title, directory: true, multiple: false })
+  return typeof dir === 'string' ? dir : null
+}
+
+/** Partage l'arbre dans un sous-dossier du dossier choisi. Renvoie null si on a annulé. */
+export async function shareTree(treeId: string, deviceName: string): Promise<SyncLink | null> {
+  const folder = await pickFolder('Choisir le dossier partagé (Dropbox, Google Drive…)')
+  if (!folder) return null
+  return call('sync_share', { tree_id: treeId, folder, device_name: deviceName })
+}
+
+/** Ajoute sur cet ordinateur un arbre partagé par un autre. Renvoie null si on a annulé. */
+export async function joinTree(deviceName: string): Promise<Tree | null> {
+  const folder = await pickFolder('Choisir le dossier de l’arbre partagé')
+  if (!folder) return null
+  return call('sync_join', { folder, device_name: deviceName })
+}
+
+// ---------- État partagé par les écrans d'un arbre ----------
+
+type SyncApi = {
+  status: SyncStatus | null
+  busy: boolean
+  refresh: () => Promise<void>
+  /** Envoie, puis montre l'aperçu de ce qui a été reçu. */
+  syncNow: () => Promise<void>
+}
+
+const Ctx = createContext<SyncApi>({ status: null, busy: false, refresh: async () => {}, syncNow: async () => {} })
+export const useSync = () => useContext(Ctx)
+
+/** Intervalle des vérifications automatiques (envoi et nouvelles modifications reçues). */
+const POLL_MS = 2 * 60 * 1000
+
+export function SyncProvider({ children }: { children: ReactNode }) {
+  const { data } = useTree()
+  const treeId = data.tree.id
+  const { confirmChange } = useChangePreview()
+  const { snackbar } = useUi()
+  const [status, setStatus] = useState<SyncStatus | null>(null)
+  const [busy, setBusy] = useState(false)
+  const running = useRef(false)
+
+  const refresh = useCallback(async () => {
+    if (!syncAvailable) return
+    let s = await syncStatus(treeId)
+    // envoyer ne change rien ici : on le fait sans demander
+    if (s.link && s.reachable && s.pending_out > 0) {
+      await syncSend(treeId)
+      s = await syncStatus(treeId)
+    }
+    setStatus(s)
+  }, [treeId])
+
+  const syncNow = useCallback(async () => {
+    if (running.current) return
+    running.current = true
+    setBusy(true)
+    try {
+      const sent = await syncSend(treeId)
+      const inc = await syncIncoming(treeId)
+      const uids = inc.entries.map((e) => e.uid)
+      if (uids.length === 0) {
+        snackbar(sent ? `${sent} modification${sent > 1 ? 's' : ''} envoyée${sent > 1 ? 's' : ''}. Rien de nouveau à recevoir.` : 'Tout est à jour.')
+      } else if (inc.rows.length === 0) {
+        // déjà identiques ici (ou votre version, plus récente, est gardée) : rien à montrer
+        await syncReceive(treeId, uids)
+        snackbar('Tout est à jour.')
+      } else {
+        const devices = [...new Set(inc.entries.map((e) => e.device_name))].join(', ')
+        const n = inc.entries.length
+        const both = describeRows(inc.conflicts, data).map((l) => l.title)
+        const intro =
+          `${n} modification${n > 1 ? 's' : ''} faite${n > 1 ? 's' : ''} sur ${devices}. Vérifiez-les avant de les enregistrer ; vous pourrez les annuler depuis l’historique.` +
+          (both.length
+            ? ` Modifié aussi sur cet ordinateur : ${both.join(', ')}. Pour chacun, c’est la modification la plus récente qui est gardée.`
+            : '')
+        await confirmChange({
+          title: `Modifications reçues (${devices})`,
+          intro,
+          confirmLabel: 'Recevoir',
+          doneText: 'Modifications reçues.',
+          preview: async () => inc.rows,
+          apply: async () => ({ change: await syncReceive(treeId, uids) }),
+        })
+      }
+      await refresh()
+    } catch (e) {
+      snackbar((e as Error).message)
+    } finally {
+      running.current = false
+      setBusy(false)
+    }
+  }, [treeId, data, confirmChange, snackbar, refresh])
+
+  useEffect(() => {
+    if (!syncAvailable) return
+    const tick = () => refresh().catch(() => {}) // dossier momentanément inaccessible : on réessaiera
+    tick()
+    const timer = window.setInterval(tick, POLL_MS)
+    window.addEventListener('focus', tick)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', tick)
+    }
+  }, [refresh])
+
+  // chaque modification locale part dans le dossier partagé quelques secondes après
+  const lastData = useRef(data)
+  useEffect(() => {
+    if (lastData.current === data) return
+    lastData.current = data
+    if (!status?.link) return
+    const timer = window.setTimeout(() => refresh().catch(() => {}), 3000)
+    return () => window.clearTimeout(timer)
+  }, [data, status?.link, refresh])
+
+  return <Ctx.Provider value={{ status, busy, refresh, syncNow }}>{children}</Ctx.Provider>
+}

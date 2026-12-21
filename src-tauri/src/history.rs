@@ -460,6 +460,37 @@ fn current(conn: &Connection, tbl: &str, key: &Value) -> Res<Option<Value>> {
     parse(s)
 }
 
+/// État actuel d'une ligne (None si elle n'existe pas). Sert à la synchronisation.
+pub fn current_row(conn: &Connection, tbl: &str, key: &Value) -> Res<Option<Value>> {
+    current(conn, tbl, key)
+}
+
+/// Toutes les lignes d'un arbre, sous forme d'ajouts rejouables avec [`apply_rows`]
+/// (tables dans l'ordre de [`TRACKED`], l'arbre d'abord). Sert à la synchronisation.
+pub fn snapshot(conn: &Connection, tree_id: &str) -> Res<Vec<RowChange>> {
+    let mut out = Vec::new();
+    for tbl in TRACKED {
+        let info = table_info(conn, tbl)?;
+        let col = if *tbl == "trees" { "id" } else { "tree_id" };
+        let mut st = conn
+            .prepare(&format!("select {} from main.{tbl} where {col} = ?1", json_expr("", &info.cols)))
+            .map_err(err)?;
+        let rows = st.query_map([tree_id], |r| r.get::<_, String>(0)).map_err(err)?;
+        for row in rows {
+            let v: Value = serde_json::from_str(&row.map_err(err)?).map_err(err)?;
+            let key: serde_json::Map<String, Value> = info.pk.iter().map(|k| (k.clone(), v[k.as_str()].clone())).collect();
+            out.push(RowChange {
+                tbl: tbl.to_string(),
+                op: "insert".into(),
+                key: Value::Object(key),
+                before: None,
+                after: Some(v),
+            });
+        }
+    }
+    Ok(out)
+}
+
 /// Écrit l'état voulu d'une ligne : la crée, la remplace ou la supprime (`state` = None).
 fn put(conn: &Connection, tbl: &str, key: &Value, state: Option<&Value>) -> Res<()> {
     check_table(tbl)?;

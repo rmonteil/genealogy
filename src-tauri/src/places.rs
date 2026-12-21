@@ -188,6 +188,59 @@ pub fn save(conn: &Connection, name: &str, status: &str, found: Option<&Suggesti
     })
 }
 
+/// Lieu placé à la main sur la carte, échangé par la synchronisation entre ordinateurs.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct ManualPlace {
+    pub name: String,
+    pub lat: f64,
+    pub lon: f64,
+    #[serde(default)]
+    pub label: String,
+    pub updated_at: String,
+}
+
+/// Les lieux corrigés à la main sur cet ordinateur, triés par nom.
+pub fn manual(conn: &Connection) -> Res<Vec<ManualPlace>> {
+    let mut st = conn
+        .prepare(
+            "select name, lat, lon, label, updated_at from places
+             where status = 'manuel' and lat is not null and lon is not null order by key",
+        )
+        .map_err(err)?;
+    let rows = st
+        .query_map([], |r| {
+            Ok(ManualPlace { name: r.get(0)?, lat: r.get(1)?, lon: r.get(2)?, label: r.get(3)?, updated_at: r.get(4)? })
+        })
+        .map_err(err)?;
+    rows.collect::<rusqlite::Result<_>>().map_err(err)
+}
+
+/// Reprend les lieux corrigés sur un autre ordinateur, sauf si celui d'ici a été corrigé plus récemment.
+/// Renvoie le nombre de lieux changés.
+pub fn merge_manual(conn: &Connection, places: &[ManualPlace]) -> Res<usize> {
+    let mut n = 0;
+    for p in places {
+        if !(p.lat.is_finite() && p.lon.is_finite()) || p.name.trim().is_empty() {
+            continue;
+        }
+        let here: Option<(String, String)> = conn
+            .query_row("select status, updated_at from places where key = ?1", [key(&p.name)], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()
+            .map_err(err)?;
+        if here.is_some_and(|(status, at)| status == "manuel" && at >= p.updated_at) {
+            continue;
+        }
+        conn.execute(
+            "insert into places (key, name, status, lat, lon, label, updated_at) values (?1, ?2, 'manuel', ?3, ?4, ?5, ?6)
+             on conflict (key) do update set name = ?2, status = 'manuel', lat = ?3, lon = ?4, label = ?5, updated_at = ?6",
+            params![key(&p.name), p.name.trim(), p.lat, p.lon, p.label, p.updated_at],
+        )
+        .map_err(err)?;
+        n += 1;
+    }
+    Ok(n)
+}
+
 pub fn forget(conn: &Connection, name: &str) -> Res<()> {
     conn.execute("delete from places where key = ?1", [key(name)]).map(|_| ()).map_err(err)
 }

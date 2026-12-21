@@ -9,6 +9,7 @@
 //! base.json                        état de l'arbre au moment du partage
 //! appareils/<id>/appareil.json     nom de l'ordinateur
 //! appareils/<id>/<date>-<uid>.json une modification (lignes avant/après de l'historique)
+//! lieux/<id>.json                  lieux placés à la main sur la carte par cet ordinateur
 //! documents/<arbre>/<fichier>      photos et documents
 //! ```
 //!
@@ -630,6 +631,31 @@ pub struct Status {
     pub problem: Option<String>,
 }
 
+/// Lieux corrigés à la main sur la carte (hors de l'arbre, donc hors de l'historique) :
+/// chaque ordinateur dépose les siens dans `lieux/<id de l'ordinateur>.json` et reprend ceux des
+/// autres ; pour un même lieu, la correction la plus récente l'emporte. (Pas dans `appareils/<id>/`,
+/// où toute autre version de l'application prendrait le fichier pour une modification.)
+fn exchange_places(conn: &Connection, l: &Link) -> Res<()> {
+    let mine = crate::places::manual(conn)?;
+    let dir = Path::new(&l.folder).join("lieux");
+    let path = dir.join(format!("{}.json", l.device_id));
+    let unchanged = read_json::<Vec<crate::places::ManualPlace>>(&path).is_ok_and(|old| old == mine);
+    if !unchanged && (path.exists() || !mine.is_empty()) {
+        write_json(&path, &mine)?;
+    }
+    let Ok(files) = std::fs::read_dir(&dir) else { return Ok(()) };
+    for f in files.flatten() {
+        let name = f.file_name().to_string_lossy().to_string();
+        if name == format!("{}.json", l.device_id) || !name.ends_with(".json") {
+            continue;
+        }
+        if let Ok(theirs) = read_json::<Vec<crate::places::ManualPlace>>(&f.path()) {
+            crate::places::merge_manual(conn, &theirs)?;
+        }
+    }
+    Ok(())
+}
+
 pub fn status(conn: &Connection, tree_id: &str) -> Res<Status> {
     let Some(l) = link(conn, tree_id)? else {
         return Ok(Status {
@@ -642,6 +668,9 @@ pub fn status(conn: &Connection, tree_id: &str) -> Res<Status> {
         });
     };
     let reachable = Path::new(&l.folder).join("synchro.json").exists();
+    if reachable {
+        exchange_places(conn, &l)?;
+    }
     let pending_in = if reachable { new_entries(conn, &l)?.len() } else { 0 };
     let mut devices = Vec::new();
     if let Ok(dirs) = std::fs::read_dir(Path::new(&l.folder).join("appareils")) {
@@ -759,6 +788,21 @@ mod tests {
         assert_eq!(field(&b, &p.id, "occupation"), "Boulanger");
         assert_eq!(status(&b, &tree.id).unwrap().pending_in, 0);
         assert_eq!(status(&b, &tree.id).unwrap().devices, ["Salon"]);
+
+        // un lieu placé à la main sur A arrive sur B ; la correction la plus récente l'emporte
+        let spot = |lat| crate::places::Suggestion { lat, lon: 1.9, label: "ici".into() };
+        crate::places::save(&a, "Cardaillac", "manuel", Some(&spot(44.6))).unwrap();
+        status(&a, &tree.id).unwrap();
+        status(&b, &tree.id).unwrap();
+        let lat = |c: &Connection| crate::places::manual(c).unwrap().first().map(|p| p.lat);
+        assert_eq!(lat(&b), Some(44.6));
+        std::thread::sleep(std::time::Duration::from_millis(1100)); // dates à la seconde
+        crate::places::save(&b, "Cardaillac", "manuel", Some(&spot(44.7))).unwrap();
+        status(&b, &tree.id).unwrap();
+        status(&a, &tree.id).unwrap();
+        assert_eq!(lat(&a), Some(44.7));
+        status(&b, &tree.id).unwrap();
+        assert_eq!(lat(&b), Some(44.7));
     }
 
     #[test]

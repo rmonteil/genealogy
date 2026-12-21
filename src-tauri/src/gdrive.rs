@@ -525,7 +525,7 @@ impl Drive {
         for (path, f) in files {
             let local = m.cache.join(&path);
             let known = st.files.get(&path);
-            let mine = !m.own_device.is_empty() && path.starts_with(&own);
+            let mine = !m.own_device.is_empty() && (path.starts_with(&own) || path == format!("lieux/{}.json", m.own_device));
             let need = if mine || path.starts_with("documents/") {
                 // nos fichiers font foi ; les documents ne changent jamais
                 !local.exists()

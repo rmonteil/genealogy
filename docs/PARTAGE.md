@@ -77,7 +77,15 @@ Ordinateur seulement : Android ne donne pas accès à un dossier libre.
   appareils/<id>/appareil.json       nom de l'ordinateur
   appareils/<id>/<date>-<uid>.json   une entrée de l'historique : libellé, date, lignes avant/après
   documents/<id de l'arbre>/<fichier> photos et documents
+  lieux/<id>.json                    lieux placés à la main sur la carte par cet ordinateur
 ```
+
+Tout ce qui est dans l'arbre passe par l'historique, donc par la synchronisation : personnes, liens, unions, documents
+(et leurs fichiers), sources et citations, lectures de documents (transcriptions), trouvailles et hypothèses. Les lieux
+placés à la main sur la carte ne sont pas dans l'arbre (cache commun à tous les arbres) : ils voyagent à part, dans
+`lieux/`, la correction la plus récente l'emportant, sans aperçu (ce n'est pas une modification de l'arbre). Restent
+propres à chaque ordinateur : l'historique lui-même (chacun a le sien), les réglages d'affichage, le cache des tuiles
+et des lieux trouvés automatiquement.
 
 Chaque ordinateur n'écrit que dans `appareils/<son id>/` (et ajoute des fichiers dans `documents/`, jamais modifiés ensuite) :
 le service de partage n'a jamais deux versions d'un même fichier à concilier. Les fichiers sont écrits sous un nom temporaire

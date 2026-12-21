@@ -1,0 +1,726 @@
+//! Synchronisation entre ordinateurs, sans serveur : par un dossier partagé que
+//! l'utilisateur choisit (Dropbox, Google Drive, OneDrive, clé USB, dossier réseau…).
+//!
+//! Chaque ordinateur n'écrit que dans son propre sous-dossier, pour éviter les conflits
+//! de fichiers du service de partage. Contenu du dossier partagé :
+//!
+//! ```text
+//! synchro.json                     identité de l'arbre partagé
+//! base.json                        état de l'arbre au moment du partage
+//! appareils/<id>/appareil.json     nom de l'ordinateur
+//! appareils/<id>/<date>-<uid>.json une modification (lignes avant/après de l'historique)
+//! documents/<arbre>/<fichier>      photos et documents
+//! ```
+//!
+//! Envoyer : chaque entrée de l'historique faite sur cet ordinateur devient un fichier.
+//! Recevoir : les fichiers des autres ordinateurs sont rejoués avec `history::apply_rows`,
+//! d'abord en aperçu, puis, une fois validés, en une entrée d'historique annulable
+//! (« Reçu de … »). Quand une même ligne a été modifiée des deux côtés, la modification
+//! la plus récente l'emporte, sur tous les ordinateurs. Voir docs/PARTAGE.md.
+
+use crate::db::{self, err, new_id, now, Res, Tree};
+use crate::history::{self, RowChange};
+use crate::storage;
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+
+const FORMAT: &str = "arbre-de-famille-synchro";
+const VERSION: u32 = 1;
+
+const SCHEMA: &str = r#"
+create table if not exists sync_links (
+  tree_id     text primary key references trees (id) on delete cascade,
+  folder      text not null,
+  device_id   text not null,
+  device_name text not null,
+  -- dernière entrée de l'historique local déjà envoyée
+  sent_upto   integer not null default 0,
+  linked_at   text not null
+);
+create table if not exists sync_seen (
+  tree_id text not null references trees (id) on delete cascade,
+  uid     text not null,
+  primary key (tree_id, uid)
+);
+-- date de la dernière modification connue de chaque ligne (envoyée ou reçue),
+-- pour départager deux ordinateurs qui ont modifié la même ligne
+create table if not exists sync_row_times (
+  tree_id    text not null references trees (id) on delete cascade,
+  tbl        text not null,
+  key        text not null,
+  changed_at text not null,
+  primary key (tree_id, tbl, key)
+);
+"#;
+
+pub fn init(conn: &Connection) -> Res<()> {
+    conn.execute_batch(SCHEMA).map_err(err)
+}
+
+// ---------------------------------------------------------------------
+// Fichiers du dossier partagé
+// ---------------------------------------------------------------------
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
+struct Manifest {
+    format: String,
+    version: u32,
+    tree_id: String,
+    name: String,
+    created_at: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
+struct Base {
+    created_at: String,
+    rows: Vec<RowChange>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
+struct DeviceFile {
+    id: String,
+    name: String,
+    updated_at: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
+struct Entry {
+    uid: String,
+    label: String,
+    created_at: String,
+    device_id: String,
+    device_name: String,
+    rows: Vec<RowChange>,
+}
+
+fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Res<T> {
+    let s = std::fs::read_to_string(path).map_err(|e| format!("Lecture de {} impossible : {e}", path.display()))?;
+    serde_json::from_str(&s).map_err(|e| format!("Fichier illisible {} : {e}", path.display()))
+}
+
+/// Écrit d'abord un fichier temporaire puis le renomme : le service de partage ne voit
+/// jamais un fichier à moitié écrit.
+fn write_json<T: Serialize>(path: &Path, value: &T) -> Res<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(err)?;
+    }
+    let tmp = path.with_extension("json.partiel");
+    std::fs::write(&tmp, serde_json::to_vec_pretty(value).map_err(err)?).map_err(err)?;
+    std::fs::rename(&tmp, path).map_err(err)
+}
+
+fn read_manifest(folder: &Path) -> Res<Manifest> {
+    let path = folder.join("synchro.json");
+    if !path.exists() {
+        return Err("Ce dossier ne contient pas d’arbre partagé (fichier synchro.json absent). Choisissez le dossier créé par « Partager dans un dossier ».".into());
+    }
+    let m: Manifest = read_json(&path)?;
+    if m.format != FORMAT {
+        return Err("Ce dossier ne contient pas d’arbre partagé.".into());
+    }
+    if m.version > VERSION {
+        return Err("Cet arbre a été partagé par une version plus récente de l’application : mettez-la à jour.".into());
+    }
+    Ok(m)
+}
+
+/// Nom de dossier sans caractère gênant pour Windows, macOS ou Linux.
+fn folder_name(name: &str) -> String {
+    let s: String = name
+        .chars()
+        .map(|c| if c.is_control() || "<>:\"/\\|?*".contains(c) { ' ' } else { c })
+        .collect();
+    let s = s.split_whitespace().collect::<Vec<_>>().join(" ");
+    let s = s.trim_matches('.').trim().to_string();
+    if s.is_empty() {
+        "Arbre de famille".into()
+    } else {
+        s
+    }
+}
+
+/// Nom de l'ordinateur, pour « Reçu de l'ordinateur de … ».
+pub fn default_device_name() -> String {
+    let from_env = ["COMPUTERNAME", "HOSTNAME"].iter().find_map(|k| std::env::var(k).ok());
+    let from_file = || std::fs::read_to_string("/etc/hostname").ok();
+    from_env
+        .or_else(from_file)
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "Cet ordinateur".into())
+}
+
+// ---------------------------------------------------------------------
+// Lien entre un arbre local et un dossier partagé
+// ---------------------------------------------------------------------
+
+#[derive(Serialize, Debug, Clone)]
+pub struct Link {
+    pub tree_id: String,
+    pub folder: String,
+    pub device_id: String,
+    pub device_name: String,
+    pub sent_upto: i64,
+    pub linked_at: String,
+}
+
+pub fn link(conn: &Connection, tree_id: &str) -> Res<Option<Link>> {
+    conn.query_row("select * from sync_links where tree_id = ?1", [tree_id], |r| {
+        Ok(Link {
+            tree_id: r.get("tree_id")?,
+            folder: r.get("folder")?,
+            device_id: r.get("device_id")?,
+            device_name: r.get("device_name")?,
+            sent_upto: r.get("sent_upto")?,
+            linked_at: r.get("linked_at")?,
+        })
+    })
+    .optional()
+    .map_err(err)
+}
+
+fn require_link(conn: &Connection, tree_id: &str) -> Res<Link> {
+    link(conn, tree_id)?.ok_or_else(|| "Cet arbre n’est pas synchronisé.".into())
+}
+
+fn last_history_id(conn: &Connection, tree_id: &str) -> Res<i64> {
+    conn.query_row("select coalesce(max(id), 0) from history_changes where tree_id = ?1", [tree_id], |r| r.get(0))
+        .map_err(err)
+}
+
+fn insert_link(conn: &Connection, tree_id: &str, folder: &Path, device_name: &str) -> Res<Link> {
+    let name = device_name.trim();
+    let name = if name.is_empty() { default_device_name() } else { name.to_string() };
+    conn.execute(
+        "insert or replace into sync_links (tree_id, folder, device_id, device_name, sent_upto, linked_at) values (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![tree_id, folder.to_string_lossy(), new_id(), name, last_history_id(conn, tree_id)?, now()],
+    )
+    .map_err(err)?;
+    let l = require_link(conn, tree_id)?;
+    write_device_file(&l)?;
+    Ok(l)
+}
+
+fn device_dir(l: &Link) -> PathBuf {
+    Path::new(&l.folder).join("appareils").join(&l.device_id)
+}
+
+fn write_device_file(l: &Link) -> Res<()> {
+    write_json(
+        &device_dir(l).join("appareil.json"),
+        &DeviceFile {
+            id: l.device_id.clone(),
+            name: l.device_name.clone(),
+            updated_at: now(),
+        },
+    )
+}
+
+pub fn rename_device(conn: &Connection, tree_id: &str, name: &str) -> Res<()> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("Donnez un nom à cet ordinateur.".into());
+    }
+    conn.execute("update sync_links set device_name = ?2 where tree_id = ?1", params![tree_id, name])
+        .map_err(err)?;
+    write_device_file(&require_link(conn, tree_id)?)
+}
+
+/// Arrête la synchronisation sur cet ordinateur (l'arbre et le dossier partagé restent).
+pub fn unlink(conn: &Connection, tree_id: &str) -> Res<()> {
+    conn.execute("delete from sync_links where tree_id = ?1", [tree_id]).map_err(err)?;
+    conn.execute("delete from sync_seen where tree_id = ?1", [tree_id]).map_err(err)?;
+    conn.execute("delete from sync_row_times where tree_id = ?1", [tree_id]).map_err(err)?;
+    Ok(())
+}
+
+/// Copie les fichiers des documents de `rows` de `from` vers `to` (s'ils n'y sont pas déjà).
+fn copy_documents(rows: &[RowChange], from: &Path, to: &Path) -> Res<()> {
+    for r in rows.iter().filter(|r| r.tbl == "documents") {
+        let Some(sp) = r.after.as_ref().and_then(|a| a.get("storage_path")).and_then(Value::as_str) else {
+            continue;
+        };
+        let (Some(src), Some(dest)) = (storage::resolve(from, sp), storage::resolve(to, sp)) else {
+            continue;
+        };
+        if dest.exists() || !src.exists() {
+            continue; // fichier pas encore arrivé par le service de partage : il sera copié plus tard
+        }
+        std::fs::create_dir_all(dest.parent().unwrap_or(to)).map_err(err)?;
+        let tmp = dest.with_extension("partiel");
+        std::fs::copy(&src, &tmp).map_err(err)?;
+        std::fs::rename(&tmp, &dest).map_err(err)?;
+    }
+    Ok(())
+}
+
+/// Partage un arbre : crée `<parent>/<nom de l'arbre>/` avec l'état actuel de l'arbre.
+pub fn share(conn: &Connection, docs_dir: &Path, tree_id: &str, parent: &Path, device_name: &str) -> Res<Link> {
+    if link(conn, tree_id)?.is_some() {
+        return Err("Cet arbre est déjà synchronisé.".into());
+    }
+    let data = db::load_tree(conn, tree_id)?;
+    if !parent.is_dir() {
+        return Err("Ce dossier est introuvable.".into());
+    }
+    let mut folder = parent.join(folder_name(&data.tree.name));
+    let mut n = 2;
+    while folder.exists() {
+        folder = parent.join(format!("{} ({n})", folder_name(&data.tree.name)));
+        n += 1;
+    }
+    let rows = history::snapshot(conn, tree_id)?;
+    let shared_docs = folder.join("documents");
+    std::fs::create_dir_all(&shared_docs).map_err(err)?;
+    copy_documents(&rows, docs_dir, &shared_docs)?;
+    let at = now();
+    write_json(&folder.join("base.json"), &Base { created_at: at.clone(), rows })?;
+    write_json(
+        &folder.join("synchro.json"),
+        &Manifest {
+            format: FORMAT.into(),
+            version: VERSION,
+            tree_id: tree_id.into(),
+            name: data.tree.name,
+            created_at: at,
+        },
+    )?;
+    insert_link(conn, tree_id, &folder, device_name)
+}
+
+/// Rejoint un arbre partagé : le crée sur cet ordinateur à partir de son état de départ.
+/// Les modifications faites depuis par les autres ordinateurs arrivent ensuite par
+/// [`incoming`] et [`receive`], avec l'aperçu habituel.
+pub fn join(conn: &mut Connection, docs_dir: &Path, folder: &Path, device_name: &str) -> Res<Tree> {
+    let m = read_manifest(folder)?;
+    let exists: bool = conn
+        .query_row("select exists(select 1 from trees where id = ?1)", [&m.tree_id], |r| r.get(0))
+        .map_err(err)?;
+    if exists {
+        if let Some(l) = link(conn, &m.tree_id)? {
+            if Path::new(&l.folder) != folder {
+                return Err("Cet arbre est déjà synchronisé avec un autre dossier.".into());
+            }
+        } else {
+            // l'arbre d'origine, dont on avait arrêté la synchronisation
+            insert_link(conn, &m.tree_id, folder, device_name)?;
+        }
+        return db::load_tree(conn, &m.tree_id).map(|d| d.tree);
+    }
+    let base: Base = read_json(&folder.join("base.json"))?;
+    if base.rows.iter().any(|r| r.tbl == "trees" && r.key.get("id").and_then(Value::as_str) != Some(&m.tree_id)) {
+        return Err("Dossier partagé incohérent (base.json).".into());
+    }
+    copy_documents(&base.rows, &folder.join("documents"), docs_dir)?;
+    let tx = conn.transaction().map_err(err)?;
+    history::apply_rows(&tx, &base.rows)?;
+    remember_times(&tx, &m.tree_id, &base.rows, &base.created_at)?;
+    insert_link(&tx, &m.tree_id, folder, device_name)?;
+    tx.commit().map_err(err)?;
+    db::load_tree(conn, &m.tree_id).map(|d| d.tree)
+}
+
+fn remember_times(conn: &Connection, tree_id: &str, rows: &[RowChange], at: &str) -> Res<()> {
+    let mut st = conn
+        .prepare(
+            "insert into sync_row_times (tree_id, tbl, key, changed_at) values (?1, ?2, ?3, ?4)
+             on conflict (tree_id, tbl, key) do update set changed_at = max(changed_at, excluded.changed_at)",
+        )
+        .map_err(err)?;
+    for r in rows {
+        st.execute(params![tree_id, r.tbl, r.key.to_string(), at]).map_err(err)?;
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------
+// Envoyer
+// ---------------------------------------------------------------------
+
+/// Nombre de modifications locales pas encore envoyées.
+fn pending_out(conn: &Connection, l: &Link) -> Res<i64> {
+    conn.query_row(
+        "select count(*) from history_changes where tree_id = ?1 and id > ?2 and source not like 'sync:%'",
+        params![l.tree_id, l.sent_upto],
+        |r| r.get(0),
+    )
+    .map_err(err)
+}
+
+/// Dépose dans le dossier partagé les modifications faites sur cet ordinateur. Renvoie leur nombre.
+pub fn send(conn: &Connection, docs_dir: &Path, tree_id: &str) -> Res<usize> {
+    let l = require_link(conn, tree_id)?;
+    if !Path::new(&l.folder).is_dir() {
+        return Err(format!("Le dossier partagé est introuvable : {}", l.folder));
+    }
+    let mut st = conn
+        .prepare(
+            "select id, uid, label, created_at from history_changes
+             where tree_id = ?1 and id > ?2 and source not like 'sync:%' order by id",
+        )
+        .map_err(err)?;
+    let changes: Vec<(i64, String, String, String)> = st
+        .query_map(params![tree_id, l.sent_upto], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+        .map_err(err)?
+        .collect::<rusqlite::Result<_>>()
+        .map_err(err)?;
+    let dir = device_dir(&l);
+    let shared_docs = Path::new(&l.folder).join("documents");
+    let mut last = l.sent_upto;
+    for (id, uid, label, created_at) in &changes {
+        let rows = history::raw_rows(conn, *id)?;
+        copy_documents(&rows, docs_dir, &shared_docs)?;
+        let stamp: String = created_at.chars().filter(char::is_ascii_alphanumeric).collect();
+        write_json(
+            &dir.join(format!("{stamp}-{uid}.json")),
+            &Entry {
+                uid: uid.clone(),
+                label: label.clone(),
+                created_at: created_at.clone(),
+                device_id: l.device_id.clone(),
+                device_name: l.device_name.clone(),
+                rows: rows.clone(),
+            },
+        )?;
+        remember_times(conn, tree_id, &rows, created_at)?;
+        conn.execute("insert or ignore into sync_seen (tree_id, uid) values (?1, ?2)", params![tree_id, uid])
+            .map_err(err)?;
+        last = *id;
+        conn.execute("update sync_links set sent_upto = ?2 where tree_id = ?1", params![tree_id, last])
+            .map_err(err)?;
+    }
+    if last != l.sent_upto || !dir.join("appareil.json").exists() {
+        write_device_file(&l)?;
+    }
+    Ok(changes.len())
+}
+
+// ---------------------------------------------------------------------
+// Recevoir
+// ---------------------------------------------------------------------
+
+/// Les modifications des autres ordinateurs pas encore reçues, de la plus ancienne à la plus récente.
+fn new_entries(conn: &Connection, l: &Link) -> Res<Vec<Entry>> {
+    let seen: HashSet<String> = {
+        let mut st = conn.prepare("select uid from sync_seen where tree_id = ?1").map_err(err)?;
+        let rows = st.query_map([&l.tree_id], |r| r.get(0)).map_err(err)?;
+        rows.collect::<rusqlite::Result<_>>().map_err(err)?
+    };
+    let root = Path::new(&l.folder).join("appareils");
+    let mut out = Vec::new();
+    let Ok(devices) = std::fs::read_dir(&root) else { return Ok(out) };
+    for dev in devices.flatten() {
+        if dev.file_name().to_string_lossy() == l.device_id.as_str() || !dev.path().is_dir() {
+            continue;
+        }
+        let Ok(files) = std::fs::read_dir(dev.path()) else { continue };
+        for f in files.flatten() {
+            let name = f.file_name().to_string_lossy().to_string();
+            if name == "appareil.json" || !name.ends_with(".json") {
+                continue;
+            }
+            // l'uid est à la fin du nom : inutile de relire les fichiers déjà reçus
+            let stem = &name[..name.len() - ".json".len()];
+            if stem.len() >= 36 && stem.is_char_boundary(stem.len() - 36) && seen.contains(&stem[stem.len() - 36..]) {
+                continue;
+            }
+            let e: Entry = read_json(&f.path())?;
+            if !seen.contains(&e.uid) {
+                out.push(e);
+            }
+        }
+    }
+    out.sort_by(|a, b| (&a.created_at, &a.uid).cmp(&(&b.created_at, &b.uid)));
+    Ok(out)
+}
+
+#[derive(Serialize, Debug, Clone)]
+pub struct EntryInfo {
+    pub uid: String,
+    pub label: String,
+    pub created_at: String,
+    pub device_name: String,
+}
+
+/// Lignes à rejouer, après arbitrage des lignes modifiées des deux côtés.
+struct Plan {
+    rows: Vec<RowChange>,
+    /// lignes modifiées ici et là-bas : état d'ici (before) et état gardé (after)
+    conflicts: Vec<RowChange>,
+}
+
+fn plan(conn: &Connection, tree_id: &str, entries: &[Entry]) -> Res<Plan> {
+    let times: HashMap<(String, String), String> = {
+        let mut st = conn
+            .prepare("select tbl, key, changed_at from sync_row_times where tree_id = ?1")
+            .map_err(err)?;
+        let rows = st
+            .query_map([tree_id], |r| Ok(((r.get(0)?, r.get(1)?), r.get(2)?)))
+            .map_err(err)?;
+        rows.collect::<rusqlite::Result<_>>().map_err(err)?
+    };
+    let mut rows = Vec::new();
+    let mut conflicts = Vec::new();
+    // première fois qu'on voit une ligne : on compare l'état local à l'état attendu par l'envoyeur
+    let mut checked: HashMap<(String, String), bool> = HashMap::new();
+    for e in entries {
+        for r in &e.rows {
+            let k = (r.tbl.clone(), r.key.to_string());
+            let keep_local = match checked.get(&k) {
+                Some(v) => *v,
+                None => {
+                    let local = history::current_row(conn, &r.tbl, &r.key)?;
+                    let diverged = local != r.before && local != r.after;
+                    let local_newer = diverged && times.get(&k).is_some_and(|t| t.as_str() > e.created_at.as_str());
+                    if diverged {
+                        conflicts.push(RowChange {
+                            tbl: r.tbl.clone(),
+                            op: "update".into(),
+                            key: r.key.clone(),
+                            before: local.clone(),
+                            after: if local_newer { local } else { last_state(entries, &k) },
+                        });
+                    }
+                    checked.insert(k.clone(), local_newer);
+                    local_newer
+                }
+            };
+            if !keep_local {
+                rows.push(r.clone());
+            }
+        }
+    }
+    Ok(Plan { rows, conflicts })
+}
+
+/// État final d'une ligne après toutes les entrées reçues.
+fn last_state(entries: &[Entry], k: &(String, String)) -> Option<Value> {
+    entries
+        .iter()
+        .flat_map(|e| e.rows.iter())
+        .rfind(|r| r.tbl == k.0 && *r.key.to_string() == *k.1)
+        .and_then(|r| r.after.clone())
+}
+
+#[derive(Serialize, Debug, Clone)]
+pub struct Incoming {
+    pub entries: Vec<EntryInfo>,
+    /// aperçu des lignes qui changeraient ici
+    pub rows: Vec<RowChange>,
+    /// lignes modifiées des deux côtés (avant : ici ; après : ce qui sera gardé)
+    pub conflicts: Vec<RowChange>,
+}
+
+/// Aperçu des modifications reçues, sans rien changer.
+pub fn incoming(conn: &mut Connection, tree_id: &str) -> Res<Incoming> {
+    let l = require_link(conn, tree_id)?;
+    let entries = new_entries(conn, &l)?;
+    let p = plan(conn, tree_id, &entries)?;
+    let (_, rows) = history::preview(conn, |c| history::apply_rows(c, &p.rows))?;
+    Ok(Incoming {
+        entries: entries
+            .into_iter()
+            .map(|e| EntryInfo {
+                uid: e.uid,
+                label: e.label,
+                created_at: e.created_at,
+                device_name: e.device_name,
+            })
+            .collect(),
+        rows,
+        conflicts: p.conflicts,
+    })
+}
+
+/// Libellé de l'entrée d'historique : « Reçu de PC-salon (3 modifications) ».
+fn receive_label(entries: &[Entry]) -> String {
+    let mut names: Vec<&str> = Vec::new();
+    for e in entries {
+        if !names.contains(&e.device_name.as_str()) {
+            names.push(&e.device_name);
+        }
+    }
+    let n = entries.len();
+    match (n, names.as_slice()) {
+        (1, _) => format!("Reçu de {} : {}", names[0], entries[0].label),
+        (_, [one]) => format!("Reçu de {one} ({n} modifications)"),
+        _ => format!("Reçu de {} ({n} modifications)", names.join(", ")),
+    }
+}
+
+/// Enregistre les modifications reçues (celles de l'aperçu : `uids`) en une entrée
+/// d'historique annulable. Renvoie l'entrée créée, ou None si rien n'a changé ici.
+pub fn receive(conn: &mut Connection, docs_dir: &Path, tree_id: &str, uids: &[String]) -> Res<Option<history::ChangeSummary>> {
+    let l = require_link(conn, tree_id)?;
+    let wanted: HashSet<&str> = uids.iter().map(String::as_str).collect();
+    let entries: Vec<Entry> = new_entries(conn, &l)?.into_iter().filter(|e| wanted.contains(e.uid.as_str())).collect();
+    if entries.is_empty() {
+        return Ok(None);
+    }
+    let p = plan(conn, tree_id, &entries)?;
+    copy_documents(&p.rows, &Path::new(&l.folder).join("documents"), docs_dir)?;
+    let devices: Vec<&str> = entries.iter().map(|e| e.device_id.as_str()).collect::<HashSet<_>>().into_iter().collect();
+    let source = format!("sync:{}", devices.join(","));
+    let label = receive_label(&entries);
+    // l'entrée créée est marquée « sync: » : send ne la renverra pas
+    let (_, change) = history::record(conn, &label, &source, |c| {
+        history::apply_rows(c, &p.rows)?;
+        for e in &entries {
+            remember_times(c, tree_id, &e.rows, &e.created_at)?;
+            c.execute("insert or ignore into sync_seen (tree_id, uid) values (?1, ?2)", params![tree_id, e.uid])
+                .map_err(err)?;
+        }
+        Ok(())
+    })?;
+    Ok(change)
+}
+
+#[derive(Serialize, Debug, Clone)]
+pub struct Status {
+    pub link: Option<Link>,
+    /// le dossier partagé est accessible
+    pub reachable: bool,
+    pub pending_out: i64,
+    pub pending_in: usize,
+    pub devices: Vec<String>,
+}
+
+pub fn status(conn: &Connection, tree_id: &str) -> Res<Status> {
+    let Some(l) = link(conn, tree_id)? else {
+        return Ok(Status {
+            link: None,
+            reachable: false,
+            pending_out: 0,
+            pending_in: 0,
+            devices: Vec::new(),
+        });
+    };
+    let reachable = Path::new(&l.folder).join("synchro.json").exists();
+    let pending_in = if reachable { new_entries(conn, &l)?.len() } else { 0 };
+    let mut devices = Vec::new();
+    if let Ok(dirs) = std::fs::read_dir(Path::new(&l.folder).join("appareils")) {
+        for d in dirs.flatten() {
+            if d.file_name().to_string_lossy() == l.device_id.as_str() {
+                continue;
+            }
+            if let Ok(f) = read_json::<DeviceFile>(&d.path().join("appareil.json")) {
+                devices.push(f.name);
+            }
+        }
+    }
+    devices.sort();
+    Ok(Status {
+        pending_out: pending_out(conn, &l)?,
+        link: Some(l),
+        reachable,
+        pending_in,
+        devices,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::Person;
+    use serde_json::json;
+
+    fn open() -> Connection {
+        let c = Connection::open_in_memory().unwrap();
+        db::init(&c).unwrap();
+        c
+    }
+
+    fn set(conn: &mut Connection, id: &str, field: &str, value: &str) {
+        let values = json!({ field: value }).as_object().unwrap().clone();
+        history::record(conn, "Fiche", "local", |c| db::update_person(c, id, &values)).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(5)); // horodatages distincts
+    }
+
+    fn field(conn: &Connection, id: &str, field: &str) -> String {
+        conn.query_row(&format!("select {field} from persons where id = ?1"), [id], |r| r.get(0)).unwrap()
+    }
+
+    #[test]
+    fn two_computers() {
+        let shared = tempfile::tempdir().unwrap();
+        let (docs_a, docs_b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let mut a = open();
+        let mut b = open();
+
+        // A crée l'arbre et le partage, avec un document
+        let tree = db::create_tree(&a, "Famille Monteil").unwrap();
+        let p = db::create_person(&a, &tree.id, Person { first_names: "Jean".into(), ..Default::default() }).unwrap();
+        let sp = format!("{}/acte.jpg", tree.id);
+        std::fs::create_dir_all(docs_a.path().join(&tree.id)).unwrap();
+        std::fs::write(docs_a.path().join(&sp), b"jpg").unwrap();
+        a.execute(
+            "insert into documents (id, tree_id, title, storage_path, created_at) values ('d1', ?1, 'Acte', ?2, '')",
+            params![tree.id, sp],
+        )
+        .unwrap();
+        let la = share(&a, docs_a.path(), &tree.id, shared.path(), "Salon").unwrap();
+        assert!(Path::new(&la.folder).join("synchro.json").exists());
+        assert!(share(&a, docs_a.path(), &tree.id, shared.path(), "Salon").is_err());
+
+        // B rejoint : même arbre, mêmes identifiants, document copié
+        let tb = join(&mut b, docs_b.path(), Path::new(&la.folder), "Bureau").unwrap();
+        assert_eq!(tb.id, tree.id);
+        assert_eq!(field(&b, &p.id, "first_names"), "Jean");
+        assert!(docs_b.path().join(&sp).exists());
+        assert_eq!(incoming(&mut b, &tree.id).unwrap().entries.len(), 0);
+
+        // A modifie, envoie ; B voit l'aperçu puis enregistre
+        set(&mut a, &p.id, "first_names", "Jean-Pierre");
+        assert_eq!(status(&a, &tree.id).unwrap().pending_out, 1);
+        assert_eq!(send(&a, docs_a.path(), &tree.id).unwrap(), 1);
+        assert_eq!(status(&a, &tree.id).unwrap().pending_out, 0);
+        let inc = incoming(&mut b, &tree.id).unwrap();
+        assert_eq!(inc.entries.len(), 1);
+        assert_eq!(inc.rows.len(), 1);
+        assert!(inc.conflicts.is_empty());
+        assert_eq!(field(&b, &p.id, "first_names"), "Jean"); // l'aperçu ne change rien
+        let uids: Vec<String> = inc.entries.iter().map(|e| e.uid.clone()).collect();
+        let change = receive(&mut b, docs_b.path(), &tree.id, &uids).unwrap().unwrap();
+        assert!(change.label.starts_with("Reçu de Salon"));
+        assert!(change.source.starts_with("sync:"));
+        assert_eq!(field(&b, &p.id, "first_names"), "Jean-Pierre");
+        assert_eq!(status(&b, &tree.id).unwrap().pending_in, 0);
+        assert_eq!(send(&b, docs_b.path(), &tree.id).unwrap(), 0); // une réception ne repart pas
+
+        // la réception s'annule comme toute modification
+        history::undo(&mut b, &tree.id, &[change.id], "Annuler").unwrap();
+        assert_eq!(field(&b, &p.id, "first_names"), "Jean");
+        // et l'annulation, faite sur B, repart vers A
+        assert_eq!(send(&b, docs_b.path(), &tree.id).unwrap(), 1);
+        let inc = incoming(&mut a, &tree.id).unwrap();
+        receive(&mut a, docs_a.path(), &tree.id, &inc.entries.iter().map(|e| e.uid.clone()).collect::<Vec<_>>()).unwrap();
+        assert_eq!(field(&a, &p.id, "first_names"), "Jean");
+
+        // même champ modifié des deux côtés : le plus récent gagne partout
+        set(&mut a, &p.id, "occupation", "Meunier");
+        set(&mut b, &p.id, "occupation", "Boulanger");
+        send(&a, docs_a.path(), &tree.id).unwrap();
+        send(&b, docs_b.path(), &tree.id).unwrap();
+        let inc_a = incoming(&mut a, &tree.id).unwrap();
+        assert_eq!(inc_a.conflicts.len(), 1);
+        receive(&mut a, docs_a.path(), &tree.id, &inc_a.entries.iter().map(|e| e.uid.clone()).collect::<Vec<_>>()).unwrap();
+        let inc_b = incoming(&mut b, &tree.id).unwrap();
+        assert_eq!(inc_b.conflicts.len(), 1);
+        assert!(inc_b.rows.is_empty()); // la version de B, plus récente, est gardée
+        receive(&mut b, docs_b.path(), &tree.id, &inc_b.entries.iter().map(|e| e.uid.clone()).collect::<Vec<_>>()).unwrap();
+        assert_eq!(field(&a, &p.id, "occupation"), "Boulanger");
+        assert_eq!(field(&b, &p.id, "occupation"), "Boulanger");
+        assert_eq!(status(&b, &tree.id).unwrap().pending_in, 0);
+        assert_eq!(status(&b, &tree.id).unwrap().devices, ["Salon"]);
+    }
+
+    #[test]
+    fn join_requires_shared_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut c = open();
+        assert!(join(&mut c, dir.path(), dir.path(), "x").unwrap_err().contains("synchro.json"));
+    }
+}

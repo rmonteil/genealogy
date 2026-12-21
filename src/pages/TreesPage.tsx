@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon'
 import TopAppBar from '../components/TopAppBar'
 import { createTree, importFile, listTrees } from '../lib/api'
+import { defaultDeviceName, joinTree, syncAvailable } from '../lib/sync'
 import type { Tree } from '../lib/types'
 
 type Row = Tree & { person_count: number }
@@ -37,6 +38,19 @@ export default function TreesPage() {
     setError(null)
     try {
       const t = await importFile()
+      if (t) navigate(`/arbre/${t.id}`)
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setImporting(false)
+    }
+  }
+
+  async function join() {
+    setImporting(true)
+    setError(null)
+    try {
+      const t = await joinTree(await defaultDeviceName())
       if (t) navigate(`/arbre/${t.id}`)
     } catch (err) {
       setError((err as Error).message)
@@ -114,6 +128,18 @@ export default function TreesPage() {
             <Icon name="upload" />
             {importing ? 'Import en cours…' : 'Importer un fichier'}
           </button>
+          {syncAvailable && (
+            <>
+              <p className="supporting-text">
+                Un arbre partagé dans un dossier (Dropbox, Google Drive…) depuis un autre ordinateur : choisissez son dossier pour
+                le retrouver ici et recevoir ses modifications.
+              </p>
+              <button className="tonal" disabled={importing} onClick={join}>
+                <Icon name="sync" />
+                Rejoindre un arbre partagé
+              </button>
+            </>
+          )}
         </div>
       </main>
     </>

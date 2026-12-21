@@ -11,7 +11,6 @@
 use crate::db::Res;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::time::Duration;
 
 const INSEE_API: &str = "https://deces.matchid.io/deces/api/v1/search";
 const INSEE_FICHE: &str = "https://deces.matchid.io/id/";
@@ -204,11 +203,8 @@ pub fn parse_response(body: &Value) -> Vec<InseeDeath> {
 
 pub async fn search_insee(q: &InseeQuery) -> Res<Vec<InseeDeath>> {
     let params = query_params(q)?;
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(20))
-        .user_agent(concat!("ArbreDeFamille/", env!("CARGO_PKG_VERSION")))
-        .build()
-        .map_err(|e| e.to_string())?;
+    // client HTTP partagé avec la carte des lieux (même chiffrement, même identification)
+    let client = crate::places::client();
     let resp = client
         .get(INSEE_API)
         .query(&params)

@@ -1521,6 +1521,133 @@ body:has(.update-banner) .snackbar {
   }
 }
 
+.zoom-level {
+  min-width: 4.5ch;
+  text-align: center;
+  font: var(--md-label-large);
+  color: var(--md-on-surface-variant);
+}
+
+/* ---------- Carte des lieux ---------- */
+
+.map-canvas {
+  min-height: 0;
+  border-radius: var(--md-shape-xl);
+  overflow: hidden;
+  background: var(--md-surface-container-low);
+  z-index: 0;
+  font: var(--md-body-medium);
+}
+
+.map-canvas .leaflet-container,
+.map-canvas.leaflet-container {
+  background: color-mix(in srgb, var(--md-primary) 12%, var(--md-surface-container-low));
+  font: var(--md-body-medium);
+}
+
+.map-canvas .leaflet-control-zoom a {
+  width: 48px;
+  height: 48px;
+  line-height: 48px;
+  font-size: 24px;
+}
+
+.map-canvas .leaflet-tooltip {
+  font: var(--md-body-large);
+  padding: 6px 12px;
+  border-radius: var(--md-shape-sm);
+}
+
+/* en thème sombre, la carte détaillée est assombrie pour ne pas éblouir */
+:root[data-theme='dark'] .osm-tiles {
+  filter: brightness(0.7) invert(1) contrast(0.9) hue-rotate(200deg) saturate(0.4) brightness(0.8);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .osm-tiles {
+    filter: brightness(0.7) invert(1) contrast(0.9) hue-rotate(200deg) saturate(0.4) brightness(0.8);
+  }
+}
+
+.map-pane .field select {
+  width: 100%;
+}
+
+.map-status {
+  display: grid;
+  gap: 6px;
+  padding: 12px 16px;
+  border-radius: var(--md-shape-md);
+  background: var(--md-surface-container);
+  font: var(--md-body-medium);
+}
+
+.map-status.warn {
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+}
+
+.map-status progress {
+  width: 100%;
+  accent-color: var(--md-primary);
+}
+
+.place-list,
+.place-events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.place-list .list-item,
+.place-events .list-item {
+  width: 100%;
+}
+
+.place-title {
+  font: var(--md-title-large);
+  margin: 4px 0 0;
+}
+
+.place-details {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.place-details > button.text {
+  align-self: flex-start;
+}
+
+.place-events {
+  gap: 12px;
+}
+
+.event-kind {
+  display: block;
+  font: var(--md-label-large);
+  color: var(--md-on-surface-variant);
+  padding: 0 4px 2px;
+}
+
+.event-kind.kind-mariage {
+  color: var(--md-tertiary);
+}
+
+.fix-place {
+  display: grid;
+  gap: 12px;
+}
+
+.fix-place .search-row {
+  display: flex;
+  gap: 8px;
+  align-items: end;
+}
+
+.fix-place .grow {
+  flex: 1;
 /* ---------- Découvrir ---------- */
 
 .padded {
@@ -1744,4 +1871,231 @@ body:has(.update-banner) .snackbar {
 
 .person-kin {
   margin: 4px 0 0;
+}
+
+/* ---------- Lignées : éventail, sablier, descendance, liste Sosa ---------- */
+
+.lineage-views {
+  display: grid;
+  gap: 4px;
+}
+
+.lineage-views .list-item {
+  min-height: 48px;
+  border-radius: var(--md-shape-full);
+  gap: 12px;
+}
+
+.fan-chart {
+  display: block;
+}
+
+.fan-slot path {
+  stroke: var(--md-surface-container-low);
+  stroke-width: 2;
+  transition: filter var(--md-dur-short) linear;
+}
+
+.fan-slot.side-root path {
+  fill: var(--md-secondary-container);
+}
+
+.fan-slot.side-father.gen-even path {
+  fill: var(--md-primary-container);
+}
+
+.fan-slot.side-father.gen-odd path {
+  fill: color-mix(in srgb, var(--md-primary-container) 70%, var(--md-surface));
+}
+
+.fan-slot.side-mother.gen-even path {
+  fill: var(--md-tertiary-container);
+}
+
+.fan-slot.side-mother.gen-odd path {
+  fill: color-mix(in srgb, var(--md-tertiary-container) 70%, var(--md-surface));
+}
+
+.fan-slot.empty path {
+  fill: var(--md-surface-container);
+  stroke-dasharray: 4 4;
+  stroke: var(--md-outline-variant);
+  stroke-width: 1;
+}
+
+.fan-slot[role='button'] {
+  cursor: pointer;
+  outline: none;
+}
+
+.fan-slot[role='button']:hover path,
+.fan-slot[role='button']:focus-visible path {
+  filter: brightness(0.93);
+  stroke: var(--md-primary);
+}
+
+.fan-text {
+  fill: var(--md-on-surface);
+  pointer-events: none;
+  font-family: inherit;
+}
+
+.fan-years {
+  fill: var(--md-on-surface-variant);
+}
+
+.chart-box {
+  position: absolute;
+  display: grid;
+  grid-template-columns: 100%;
+  align-content: center;
+  justify-content: stretch;
+  justify-items: start;
+  gap: 2px;
+  padding: 6px 12px;
+  border-radius: var(--md-shape-sm);
+  border: 1px solid var(--md-outline-variant);
+  border-left: 4px solid var(--md-outline);
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+  text-align: left;
+  white-space: nowrap;
+  font: var(--md-body-medium);
+}
+
+.chart-box.sex-M {
+  border-left-color: var(--md-primary);
+}
+
+.chart-box.sex-F {
+  border-left-color: var(--md-on-tertiary-container);
+}
+
+.chart-box.is-focus {
+  border-width: 2px 2px 2px 4px;
+  border-color: var(--md-primary);
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+@media (hover: hover) {
+  .chart-box:hover {
+    box-shadow: var(--md-elev-1);
+  }
+}
+
+.chart-box > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chart-box-name strong {
+  font-weight: 600;
+}
+
+.chart-box-meta,
+.chart-box-spouse {
+  font: var(--md-body-small);
+  color: var(--md-on-surface-variant);
+}
+
+.chart-box-tag {
+  font: var(--md-label-small);
+  padding: 0 6px;
+  margin-right: 6px;
+  border-radius: var(--md-shape-xs);
+  background: var(--md-surface-container-high);
+}
+
+.chart-more {
+  position: absolute;
+  top: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  border-radius: var(--md-shape-full);
+  background: var(--md-outline);
+}
+
+.chart-more.before {
+  left: -18px;
+}
+
+.chart-more.after {
+  right: -18px;
+}
+
+.sosa-scroll {
+  overflow-y: auto;
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding: 8px 16px 24px;
+}
+
+.sosa-summary {
+  display: grid;
+  gap: 8px;
+}
+
+.sosa-stats {
+  border-collapse: collapse;
+  font: var(--md-body-large);
+}
+
+.sosa-stats th {
+  text-align: left;
+  font: var(--md-label-large);
+  color: var(--md-on-surface-variant);
+  padding: 4px 16px 4px 0;
+}
+
+.sosa-stats td {
+  padding: 6px 16px 6px 0;
+  border-top: 1px solid var(--md-outline-variant);
+}
+
+.sosa-bar {
+  display: inline-block;
+  vertical-align: middle;
+  width: 120px;
+  height: 8px;
+  border-radius: var(--md-shape-full);
+  background: var(--md-surface-container-highest);
+  overflow: hidden;
+}
+
+.sosa-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--md-primary);
+}
+
+.sosa-generation h3 {
+  margin: 8px 0;
+}
+
+.sosa-row {
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.sosa-number {
+  flex: none;
+  min-width: 56px;
+  padding: 4px 8px;
+  text-align: center;
+  font: var(--md-title-medium);
+  border-radius: var(--md-shape-sm);
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+.sosa-text {
+  display: grid;
+  gap: 2px;
+}
+
+.sosa-text strong {
+  font-weight: 600;
 }

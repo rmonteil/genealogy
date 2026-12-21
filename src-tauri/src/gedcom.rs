@@ -1,8 +1,10 @@
 //! Export et import GEDCOM 5.5.1 (UTF-8), le format d'échange des logiciels de généalogie.
-//! On garde l'essentiel : identité, naissance, décès, métier, notes, familles et unions.
+//! On garde l'essentiel : identité, naissance, décès, métier, notes, familles et unions,
+//! ainsi que les sources (`0 @S1@ SOUR`) et leurs citations (`SOUR @S1@` + `PAGE`, `QUAY`…).
 
 use crate::dates;
 use crate::db::{Document, ParentLink, Person, TreeData, Union};
+use crate::sources::{Citation, Source, Sources};
 use std::collections::{BTreeMap, HashMap};
 
 // ---------------------------------------------------------------------
@@ -65,7 +67,71 @@ struct Fam {
     children: Vec<String>,
 }
 
-pub fn export(data: &TreeData, with_files: bool) -> String {
+/// Qualité de la preuve ↔ QUAY de GEDCOM (3 = preuve directe … 0 = peu fiable).
+fn quay_of(quality: &str) -> &'static str {
+    match quality {
+        "original" => "3",
+        "copie" => "2",
+        "indirect" => "1",
+        _ => "0",
+    }
+}
+
+fn quality_of(quay: &str) -> &'static str {
+    match quay.trim() {
+        "3" => "original",
+        "2" => "copie",
+        "1" => "indirect",
+        "0" => "supposition",
+        _ => "copie",
+    }
+}
+
+/// Événement d'une citation ↔ balise GEDCOM.
+const EVENT_TAGS: &[(&str, &str)] = &[
+    ("naissance", "BIRT"),
+    ("bapteme", "BAPM"),
+    ("mariage", "MARR"),
+    ("deces", "DEAT"),
+    ("inhumation", "BURI"),
+    ("recensement", "CENS"),
+];
+
+fn event_tag(event: &str) -> Option<&'static str> {
+    EVENT_TAGS.iter().find(|(e, _)| *e == event).map(|(_, t)| *t)
+}
+
+fn event_of_tag(tag: &str) -> &'static str {
+    match tag {
+        "CHR" => "bapteme",
+        t => EVENT_TAGS.iter().find(|(_, x)| *x == t).map(|(e, _)| *e).unwrap_or("general"),
+    }
+}
+
+/// Citation sous un individu (niveau 1) ou sous un événement (niveau 2).
+fn push_citation(out: &mut Vec<String>, level: usize, c: &Citation, sref: &str, with_event: bool, doc_path: Option<&str>) {
+    out.push(format!("{level} SOUR {sref}"));
+    let l = level + 1;
+    if !c.page.trim().is_empty() {
+        out.push(format!("{l} PAGE {}", clean(&c.page)));
+    }
+    if with_event {
+        if let Some(t) = event_tag(&c.event) {
+            out.push(format!("{l} EVEN {t}"));
+        }
+    }
+    if !c.extract.trim().is_empty() {
+        out.push(format!("{l} DATA"));
+        push_text(out, l + 1, "TEXT", c.extract.trim());
+    }
+    out.push(format!("{l} QUAY {}", quay_of(&c.quality)));
+    if let Some(path) = doc_path {
+        out.push(format!("{l} OBJE"));
+        out.push(format!("{} FILE documents/{path}", l + 1));
+    }
+}
+
+pub fn export(data: &TreeData, sources: &Sources, with_files: bool) -> String {
     let mut out: Vec<String> = vec![
         "0 HEAD".into(),
         "1 SOUR ARBRE_DE_FAMILLE".into(),
@@ -108,6 +174,15 @@ pub fn export(data: &TreeData, with_files: bool) -> String {
     let fam_list: Vec<(String, Fam)> = fams.into_values().enumerate().map(|(i, f)| (format!("@F{}@", i + 1), f)).collect();
 
     let by_id: HashMap<&str, &Person> = data.persons.iter().map(|p| (p.id.as_str(), p)).collect();
+    let sref: HashMap<&str, String> = sources.sources.iter().enumerate().map(|(i, s)| (s.id.as_str(), format!("@S{}@", i + 1))).collect();
+    let mut cites_of: HashMap<&str, Vec<&Citation>> = HashMap::new();
+    for c in &sources.citations {
+        if sref.contains_key(c.source_id.as_str()) {
+            cites_of.entry(c.person_id.as_str()).or_default().push(c);
+        }
+    }
+    let doc_path: HashMap<&str, &str> = data.documents.iter().map(|d| (d.id.as_str(), d.storage_path.as_str())).collect();
+    let cite_doc = |c: &Citation| if with_files { c.document_id.as_deref().and_then(|d| doc_path.get(d).copied()) } else { None };
     let docs_of: HashMap<&str, Vec<&Document>> = {
         let docs: HashMap<&str, &Document> = data.documents.iter().map(|d| (d.id.as_str(), d)).collect();
         let mut m: HashMap<&str, Vec<&Document>> = HashMap::new();
@@ -141,13 +216,35 @@ pub fn export(data: &TreeData, with_files: bool) -> String {
             out.push("2 TYPE married".into());
         }
         out.push(format!("1 SEX {}", if p.sex == "M" || p.sex == "F" { &p.sex } else { "U" }));
-        push_event(&mut out, "BIRT", &p.birth_date, &p.birth_place, false);
-        push_event(&mut out, "DEAT", &p.death_date, &p.death_place, p.is_deceased);
+        let cites = cites_of.get(p.id.as_str()).cloned().unwrap_or_default();
+        let mut placed: Vec<&str> = Vec::new();
+        for (tag, event, date, place, force) in [
+            ("BIRT", "naissance", &p.birth_date, &p.birth_place, false),
+            ("DEAT", "deces", &p.death_date, &p.death_place, p.is_deceased),
+        ] {
+            let before = out.len();
+            let has_cites = cites.iter().any(|c| c.event == event);
+            push_event(&mut out, tag, date, place, force || has_cites);
+            if out.len() > before {
+                // « 1 BIRT Y » n'accepte pas de sous-niveaux : on l'écrit sans valeur
+                if out[before] == format!("1 {tag} Y") && has_cites && !force {
+                    out[before] = format!("1 {tag}");
+                }
+                for c in cites.iter().filter(|c| c.event == event) {
+                    push_citation(&mut out, 2, c, &sref[c.source_id.as_str()], false, cite_doc(c));
+                    placed.push(c.id.as_str());
+                }
+            }
+        }
         if !p.occupation.trim().is_empty() {
             out.push(format!("1 OCCU {}", clean(&p.occupation)));
         }
         if !p.notes.trim().is_empty() {
             push_text(&mut out, 1, "NOTE", p.notes.trim());
+        }
+        // sources citées pour toute la fiche ou un autre événement
+        for c in cites.iter().filter(|c| !placed.contains(&c.id.as_str())) {
+            push_citation(&mut out, 1, c, &sref[c.source_id.as_str()], true, cite_doc(c));
         }
         // page Wikipédia d'une personne connue (balise WWW, comme GEDCOM 5.5.1/7 pour les adresses web)
         if !p.wikipedia_url.trim().is_empty() {
@@ -224,6 +321,38 @@ pub fn export(data: &TreeData, with_files: bool) -> String {
                 out.push("1 DIV Y".into());
             }
         }
+    }
+    // dépôts (lieux de conservation) puis sources
+    let mut repos: Vec<&str> = Vec::new();
+    for src in &sources.sources {
+        let r = src.repository.trim();
+        if !r.is_empty() && !repos.contains(&r) {
+            repos.push(r);
+        }
+    }
+    for src in &sources.sources {
+        out.push(format!("0 {} SOUR", sref[src.id.as_str()]));
+        out.push(format!("1 TITL {}", clean(&src.title)));
+        if let Some(i) = repos.iter().position(|r| *r == src.repository.trim()) {
+            out.push(format!("1 REPO @R{}@", i + 1));
+            if !src.cote.trim().is_empty() {
+                out.push(format!("2 CALN {}", clean(&src.cote)));
+            }
+        } else if !src.cote.trim().is_empty() {
+            out.push("1 REPO".into());
+            out.push(format!("2 CALN {}", clean(&src.cote)));
+        }
+        if !src.url.trim().is_empty() {
+            out.push(format!("1 WWW {}", clean(&src.url)));
+        }
+        out.push(format!("1 _TYPE {}", src.kind));
+        if !src.notes.trim().is_empty() {
+            push_text(&mut out, 1, "NOTE", src.notes.trim());
+        }
+    }
+    for (i, r) in repos.iter().enumerate() {
+        out.push(format!("0 @R{}@ REPO", i + 1));
+        out.push(format!("1 NAME {}", clean(r)));
     }
     out.push("0 TRLR".into());
     let mut s = out.join("\r\n");
@@ -331,6 +460,62 @@ pub struct Imported {
     pub persons: Vec<Person>,
     pub parent_links: Vec<ParentLink>,
     pub unions: Vec<Union>,
+    /// sources (id = référence GEDCOM, ou référence inventée pour une source sans fiche)
+    pub sources: Vec<Source>,
+    /// citations (source_id et person_id = références GEDCOM)
+    pub citations: Vec<Citation>,
+}
+
+const SOURCE_KINDS: &[&str] = &["etat-civil", "paroisse", "recensement", "militaire", "notaire", "base", "livre", "temoignage", "autre"];
+
+/// Citations d'un individu ou d'une famille : `SOUR` directs et sous les événements.
+fn citations_in(node: &Node, people: &[String], inline: &mut Vec<Source>, out: &mut Vec<Citation>) {
+    let mut cite = |s: &Node, event: &'static str| {
+        let value = s.value.trim();
+        let source_id = if value.starts_with('@') {
+            value.to_string()
+        } else {
+            // source écrite directement dans la citation : on en fait une source
+            let title = s.text().trim().to_string();
+            if title.is_empty() {
+                return;
+            }
+            match inline.iter().find(|x| x.title == title) {
+                Some(x) => x.id.clone(),
+                None => {
+                    let id = format!("@_S{}@", inline.len() + 1);
+                    inline.push(Source { id: id.clone(), title, kind: "autre".into(), ..Default::default() });
+                    id
+                }
+            }
+        };
+        let event = match s.val("EVEN").to_ascii_uppercase().as_str() {
+            "" => event,
+            t => event_of_tag(t),
+        };
+        let extract = s.child("DATA").and_then(|d| d.child("TEXT")).map(|t| t.text()).unwrap_or_default();
+        for p in people {
+            out.push(Citation {
+                source_id: source_id.clone(),
+                person_id: p.clone(),
+                event: event.into(),
+                page: s.val("PAGE"),
+                quality: quality_of(&s.val("QUAY")).into(),
+                extract: extract.trim().to_string(),
+                ..Default::default()
+            });
+        }
+    };
+    for s in node.all("SOUR") {
+        cite(s, "general");
+    }
+    for ev in &node.children {
+        if matches!(ev.tag.as_str(), "BIRT" | "CHR" | "BAPM" | "DEAT" | "BURI" | "MARR" | "CENS") {
+            for s in ev.all("SOUR") {
+                cite(s, event_of_tag(&ev.tag));
+            }
+        }
+    }
 }
 
 pub fn import(text: &str) -> Result<Imported, String> {
@@ -402,6 +587,48 @@ pub fn import(text: &str) -> Result<Imported, String> {
     }
 
     let known: std::collections::HashSet<&str> = persons.iter().map(|p| p.id.as_str()).collect();
+
+    // sources et dépôts
+    let repos: HashMap<&str, String> = roots
+        .iter()
+        .filter(|n| n.tag == "REPO")
+        .filter_map(|n| n.xref.as_deref().map(|x| (x, n.val("NAME"))))
+        .collect();
+    let mut sources: Vec<Source> = Vec::new();
+    for n in roots.iter().filter(|n| n.tag == "SOUR") {
+        let Some(id) = n.xref.clone() else { continue };
+        let title = [n.child("TITL").map(|t| t.text()), n.child("ABBR").map(|t| t.text()), Some(n.text())]
+            .into_iter()
+            .flatten()
+            .map(|t| t.trim().to_string())
+            .find(|t| !t.is_empty())
+            .unwrap_or_else(|| "Source sans titre".into());
+        let repo = n.child("REPO");
+        let repository = repo
+            .map(|r| repos.get(r.value.trim()).cloned().unwrap_or_else(|| if r.value.trim().starts_with('@') { String::new() } else { r.value.trim().to_string() }))
+            .unwrap_or_default();
+        let kind = n.val("_TYPE");
+        sources.push(Source {
+            id,
+            title,
+            kind: if SOURCE_KINDS.contains(&kind.as_str()) { kind } else { "autre".into() },
+            repository,
+            cote: repo.map(|r| r.val("CALN")).unwrap_or_default(),
+            url: ["WWW", "_URL", "URL", "_WWW"].iter().map(|t| n.val(t)).find(|v| !v.is_empty()).unwrap_or_default(),
+            notes: n.all("NOTE").map(|x| x.text()).collect::<Vec<_>>().join("\n\n"),
+            ..Default::default()
+        });
+    }
+    let mut inline: Vec<Source> = Vec::new();
+    let mut citations: Vec<Citation> = Vec::new();
+    for n in roots.iter().filter(|n| n.tag == "INDI") {
+        if let Some(id) = &n.xref {
+            if known.contains(id.as_str()) {
+                citations_in(n, std::slice::from_ref(id), &mut inline, &mut citations);
+            }
+        }
+    }
+
     let mut parent_links = Vec::new();
     let mut unions = Vec::new();
     for f in roots.iter().filter(|n| n.tag == "FAM") {
@@ -426,6 +653,10 @@ pub fn import(text: &str) -> Result<Imported, String> {
                 }
             }
         }
+        // sources du mariage : citées pour les deux conjoints
+        let mut fam_cites = Vec::new();
+        citations_in(f, &spouses, &mut inline, &mut fam_cites);
+        citations.extend(fam_cites.into_iter().map(|c| Citation { event: if c.event == "general" { "mariage".into() } else { c.event }, ..c }));
         if spouses.len() == 2 && spouses[0] != spouses[1] {
             let marr = f.child("MARR");
             let even = f.all("EVEN").next();
@@ -447,10 +678,15 @@ pub fn import(text: &str) -> Result<Imported, String> {
             });
         }
     }
+    sources.extend(inline);
+    let known_sources: std::collections::HashSet<String> = sources.iter().map(|s| s.id.clone()).collect();
+    citations.retain(|c| known_sources.contains(&c.source_id));
     Ok(Imported {
         persons,
         parent_links,
         unions,
+        sources,
+        citations,
     })
 }
 
@@ -518,7 +754,7 @@ mod tests {
 
     #[test]
     fn aller_retour() {
-        let ged = export(&sample(), false);
+        let ged = export(&sample(), &Sources::default(), false);
         assert!(ged.contains("2 DATE ABT 1850"));
         assert!(ged.contains("1 NAME Marie /Martin/"));
         assert!(ged.contains("1 DEAT Y"));
@@ -537,6 +773,49 @@ mod tests {
         assert_eq!(back.unions.len(), 1);
         assert_eq!(back.unions[0].date, "12/05/1875");
         assert_eq!(back.unions[0].place, "Paris");
+    }
+
+    #[test]
+    fn sources_aller_retour() {
+        let data = sample();
+        let src = Sources {
+            sources: vec![
+                Source { id: "s1".into(), title: "État civil de Lyon, naissances 1850".into(), kind: "etat-civil".into(), repository: "Archives municipales de Lyon".into(), cote: "2 E 450".into(), url: "https://archives.lyon.fr".into(), ..Default::default() },
+                Source { id: "s2".into(), title: "Souvenirs de tante Lise".into(), kind: "temoignage".into(), ..Default::default() },
+            ],
+            citations: vec![
+                Citation { id: "c1".into(), source_id: "s1".into(), person_id: "a".into(), event: "naissance".into(), page: "acte n° 12".into(), quality: "original".into(), extract: "Né le 3 mars\nfils de Pierre".into(), ..Default::default() },
+                Citation { id: "c2".into(), source_id: "s2".into(), person_id: "c".into(), event: "general".into(), quality: "indirect".into(), ..Default::default() },
+                Citation { id: "c3".into(), source_id: "s1".into(), person_id: "c".into(), event: "recensement".into(), quality: "copie".into(), ..Default::default() },
+            ],
+        };
+        let ged = export(&data, &src, false);
+        assert!(ged.contains("1 BIRT\r\n2 DATE ABT 1850\r\n2 PLAC Lyon\r\n2 SOUR @S1@\r\n3 PAGE acte n° 12"));
+        assert!(ged.contains("0 @S1@ SOUR\r\n1 TITL État civil de Lyon, naissances 1850\r\n1 REPO @R1@\r\n2 CALN 2 E 450"));
+        assert!(ged.contains("0 @R1@ REPO\r\n1 NAME Archives municipales de Lyon"));
+        let back = import(&ged).unwrap();
+        assert_eq!(back.sources.len(), 2);
+        let s1 = back.sources.iter().find(|s| s.cote == "2 E 450").unwrap();
+        assert_eq!((s1.repository.as_str(), s1.url.as_str(), s1.kind.as_str()), ("Archives municipales de Lyon", "https://archives.lyon.fr", "etat-civil"));
+        assert_eq!(back.citations.len(), 3);
+        let jean = back.citations.iter().find(|c| c.page == "acte n° 12").unwrap();
+        assert_eq!((jean.event.as_str(), jean.quality.as_str(), jean.extract.as_str()), ("naissance", "original", "Né le 3 mars\nfils de Pierre"));
+        assert!(back.citations.iter().any(|c| c.event == "recensement" && c.quality == "copie"));
+        assert!(back.citations.iter().any(|c| c.event == "general" && c.quality == "indirect"));
+    }
+
+    #[test]
+    fn sources_d_autres_logiciels() {
+        let ged = "0 HEAD\n0 @I1@ INDI\n1 NAME Jean /Mas/\n1 SOUR Registre paroissial de Figeac\n2 PAGE f° 12\n\
+                   0 @I2@ INDI\n1 NAME Marie /Roux/\n0 @F1@ FAM\n1 HUSB @I1@\n1 WIFE @I2@\n1 MARR\n2 DATE 1750\n2 SOUR @S9@\n3 QUAY 3\n\
+                   0 @S9@ SOUR\n1 ABBR Mariages Figeac\n1 REPO\n2 CALN 3 E 12\n0 TRLR\n";
+        let back = import(ged).unwrap();
+        assert_eq!(back.sources.len(), 2);
+        assert!(back.sources.iter().any(|s| s.title == "Registre paroissial de Figeac"));
+        let marr: Vec<_> = back.citations.iter().filter(|c| c.event == "mariage").collect();
+        assert_eq!(marr.len(), 2);
+        assert_eq!(marr[0].quality, "original");
+        assert_eq!(back.sources.iter().find(|s| s.id == "@S9@").unwrap().cote, "3 E 12");
     }
 
     #[test]

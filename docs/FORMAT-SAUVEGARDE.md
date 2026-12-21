@@ -155,4 +155,6 @@ Correspondances propres à l’application, en plus des balises habituelles (`NA
 | Page Wikipédia | `1 WWW https://fr.wikipedia.org/wiki/…` sous l’individu | `WWW`, `_WWW`, `_URL` ou `URL` sous l’individu, ou `OBJE` dont le `FILE` est une page de `wikipedia.org` ; le premier lien Wikipédia trouvé est gardé |
 | Nom de naissance / d’usage | premier `NAME` = naissance, second `NAME` avec `2 TYPE married` | idem |
 | PACS, union libre | `1 EVEN` + `2 TYPE PACS` / `Union` dans la famille | idem |
+| Sources | `0 @S1@ SOUR` : `1 TITL`, `1 REPO @R1@` + `2 CALN` (cote), `1 WWW`, `1 _TYPE` (type de source), `1 NOTE` ; dépôts `0 @R1@ REPO` + `1 NAME` | idem ; `ABBR` si pas de `TITL` ; une source écrite en clair (`1 SOUR texte`) devient une source |
+| Citations | `2 SOUR @S1@` sous `BIRT` / `DEAT`, sinon `1 SOUR @S1@` sous l'individu avec `2 EVEN` ; `PAGE`, `DATA` + `TEXT` (extrait), `QUAY` (3 acte original, 2 copie, 1 arbre ou témoignage, 0 supposition) ; image de l'acte en `OBJE` dans la sauvegarde `.zip` | idem, plus `SOUR` sous `CHR`, `BAPM`, `BURI`, `CENS` et sous le `MARR` d'une famille (cité pour les deux conjoints) |
 | Documents (sauvegarde `.zip` seulement) | `1 OBJE` + `2 FILE documents/…` | non relus (le `.zip` passe par `arbre.json`) |

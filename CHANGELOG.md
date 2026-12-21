@@ -1,6 +1,6 @@
 # Nouveautés
 
-## À venir
+## 0.6.0
 
 L'arbre sur une échelle de temps
 - Dans l'écran **Arbre**, on choisit de ranger l'arbre par **Générations** (comme avant) ou par **Dates**. Par dates,

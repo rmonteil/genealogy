@@ -7,6 +7,7 @@
   la carte marche aussi sans connexion. Un lieu mal placé se corrige à la main.
 - **Zoom de l'arbre avec Ctrl + molette**, centré sur la souris (et Ctrl + « + », « - », 0 au clavier).
 - **Photos dans l'arbre** : sans photo de profil choisie, la première photo où la personne est seule s'affiche dans sa case.
+- **Découvrir** : les anniversaires de la famille du jour et de la semaine.
 
 ## 0.2.0
 

@@ -7,6 +7,7 @@ import Icon from '../components/Icon'
 import Menu from '../components/Menu'
 import Modal from '../components/Modal'
 import PersonForm, { toInput } from '../components/PersonForm'
+import { PersonSources } from '../components/sources'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
 import { useChangePreview } from '../components/ChangePreview'
@@ -198,6 +199,8 @@ export default function PersonPage() {
           </div>
           <DocumentGrid documents={docs} emptyText="Aucun document pour le moment. Ajoutez des photos, des actes ou des lettres." />
         </section>
+
+        <PersonSources person={person} />
 
         <section className="family-grid">
           <div>

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { DocumentGrid, kindLabels, UploadDialog } from '../components/documents'
 import Icon from '../components/Icon'
 import TopAppBar from '../components/TopAppBar'
@@ -10,6 +11,7 @@ export default function DocumentsPage() {
   const [kind, setKind] = useState<DocumentKind | 'tous'>('tous')
   const [q, setQ] = useState('')
   const [uploading, setUploading] = useState(false)
+  const navigate = useNavigate()
 
   const docs = useMemo(() => {
     const needle = q.trim().toLowerCase()
@@ -24,7 +26,14 @@ export default function DocumentsPage() {
 
   return (
     <>
-      <TopAppBar>
+      <TopAppBar
+        actions={
+          <button className="tonal" onClick={() => navigate(`/arbre/${data.tree.id}/sources`)} title="Registres, recensements, arbres en ligne… cités sur les fiches">
+            <Icon name="acte" />
+            Sources
+          </button>
+        }
+      >
         <label className="search-bar">
           <Icon name="search" />
           <input type="search" placeholder="Rechercher un document" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher un document" enterKeyHint="search" />

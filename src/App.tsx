@@ -21,6 +21,7 @@ import SettingsPage from './pages/SettingsPage'
 import BackupPage from './pages/BackupPage'
 import CheckPage from './pages/CheckPage'
 import MergePage from './pages/MergePage'
+import SourcesPage from './pages/SourcesPage'
 import TreePage from './pages/TreePage'
 import TreesPage from './pages/TreesPage'
 import WorkspacePage from './pages/WorkspacePage'
@@ -71,6 +72,7 @@ function AppRoutes() {
         <Route path="connues" element={<FamousPage />} />
         <Route path="verifier" element={<CheckPage />} />
         <Route path="fusionner" element={<MergePage />} />
+        <Route path="sources" element={<SourcesPage />} />
         <Route path="historique" element={<HistoryPage />} />
         <Route path="sauvegarde" element={<BackupPage />} />
         <Route path="reglages" element={<SettingsPage />} />

@@ -257,8 +257,26 @@ pub fn plan(conn: &Connection, tree_id: &str) -> Res<ImportPlan> {
     let mut cited: HashSet<(String, String, String)> =
         existing.citations.iter().map(|c| (c.source_id.clone(), c.person_id.clone(), c.page.clone())).collect();
     let ts = now();
+    // premier prénom de chaque personne : un acte « de naissance de Firmin » cité sur la fiche
+    // de son père ne prouve pas la naissance du père
+    let first_names: HashMap<String, String> = {
+        let mut stmt = conn.prepare("select id, first_names from persons where tree_id = ?1").map_err(err)?;
+        let rows = stmt
+            .query_map([tree_id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+            .map_err(err)?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(err)?;
+        rows.into_iter().map(|(id, f)| (id, f.split_whitespace().next().unwrap_or("").to_lowercase())).collect()
+    };
+    let about_someone_else = |title: &str, person: &str| -> bool {
+        let t = title.to_lowercase();
+        let named = t.contains(" de ") && (t.starts_with("acte") || t.starts_with("naissance") || t.starts_with("décès") || t.starts_with("baptême"));
+        let first = first_names.get(person).map(String::as_str).unwrap_or("");
+        named && !first.is_empty() && !t.contains(first)
+    };
 
     let mut add = |p: Parsed, person: &str, document: Option<String>, event: Option<&'static str>| {
+        let event = if about_someone_else(&p.title, person) { Some("general") } else { event };
         let key = source_key(&p);
         let i = *by_key.entry(key).or_insert_with(|| {
             planned.push(PlannedSource {
@@ -325,7 +343,7 @@ pub fn plan(conn: &Connection, tree_id: &str) -> Res<ImportPlan> {
                 p.quality = "original";
             }
             p.extract.clear();
-            let event = event_of(&title);
+            let event = if about_someone_else(&title, &person) { "general" } else { event_of(&title) };
             add(p, &person, Some(doc.clone()), Some(event));
         }
     }

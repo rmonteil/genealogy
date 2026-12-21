@@ -2387,3 +2387,184 @@ body:has(.update-banner) .snackbar {
   gap: 12px;
   flex-wrap: wrap;
 }
+
+/* ---------- Sources ---------- */
+.quality-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 2px 10px;
+  border-radius: var(--md-shape-full);
+  font: var(--md-label-medium);
+  white-space: nowrap;
+}
+.quality-badge.q-original {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+.quality-badge.q-copie {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+.quality-badge.q-indirect {
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+}
+.quality-badge.q-supposition {
+  border: 1px solid var(--md-outline);
+  color: var(--md-on-surface-variant);
+}
+.citation-list,
+.source-list,
+.source-citations,
+.plan-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.citation {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 8px 12px 16px;
+  border-radius: var(--md-shape-md);
+  background: var(--md-surface-container-low);
+}
+.citation-main {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.citation-title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.citation-title .headline {
+  font: var(--md-title-small);
+}
+.citation .supporting {
+  color: var(--md-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+.citation .extract {
+  font-style: italic;
+}
+.citation-actions {
+  display: flex;
+  flex: none;
+}
+.citation-form .source-choices {
+  display: grid;
+  gap: 6px;
+  max-height: 260px;
+  overflow: auto;
+  padding: 2px;
+}
+.new-source {
+  padding: 16px;
+  border-radius: var(--md-shape-md);
+  background: var(--md-surface-container);
+}
+.quality-picker {
+  border: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.quality-picker legend {
+  font: var(--md-body-medium);
+  margin-bottom: 6px;
+}
+.sources-page {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  padding-bottom: 96px;
+}
+.import-banner {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  color: var(--md-on-secondary-container);
+  background: var(--md-secondary-container);
+}
+.import-banner > div {
+  flex: 1;
+}
+.import-banner p {
+  margin: 4px 0 0;
+}
+.source-item {
+  border-radius: var(--md-shape-md);
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface);
+}
+.source-item.open {
+  border-color: var(--md-primary);
+}
+.source-head {
+  display: flex;
+  width: 100%;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  padding: 12px 16px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  border-radius: var(--md-shape-md);
+  cursor: pointer;
+}
+.source-head .text,
+.plan-list .text {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+.source-head .headline,
+.plan-list .headline {
+  font: var(--md-title-medium);
+}
+.source-head .supporting,
+.plan-list .supporting {
+  color: var(--md-on-surface-variant);
+}
+.source-count {
+  flex: none;
+  font: var(--md-label-large);
+  color: var(--md-on-surface-variant);
+}
+.source-body {
+  display: grid;
+  gap: 12px;
+  padding: 0 16px 16px;
+}
+.source-citations li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.source-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.plan-list {
+  max-height: 50vh;
+  overflow: auto;
+}
+.plan-list li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--md-outline-variant);
+}

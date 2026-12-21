@@ -11,6 +11,7 @@ import UpdateBanner from './components/UpdateBanner'
 import DiscoverPage from './pages/DiscoverPage'
 import DocumentsPage from './pages/DocumentsPage'
 import FamousPage from './pages/FamousPage'
+import LineagePage from './pages/LineagePage'
 import KinshipPage from './pages/KinshipPage'
 import PersonPage from './pages/PersonPage'
 import SettingsPage from './pages/SettingsPage'
@@ -53,6 +54,7 @@ function AppRoutes() {
         <Route index element={<TreePage />} />
         <Route path="personne/:personId" element={<PersonPage />} />
         <Route path="decouvrir" element={<DiscoverPage />} />
+        <Route path="lignees" element={<LineagePage />} />
         <Route path="parente" element={<KinshipPage />} />
         <Route path="documents" element={<DocumentsPage />} />
         <Route path="recherches" element={<WorkspacePage />} />
@@ -67,6 +69,7 @@ function AppRoutes() {
 
 const DESTINATIONS: Array<{ to: string; label: string; icon: IconName; iconOn: IconName; end?: boolean }> = [
   { to: '', label: 'Arbre', icon: 'tree', iconOn: 'tree-fill', end: true },
+  { to: 'lignees', label: 'Lignées', icon: 'fan', iconOn: 'fan' },
   { to: 'decouvrir', label: 'Découvrir', icon: 'explore', iconOn: 'explore-fill' },
   { to: 'documents', label: 'Documents', icon: 'folder', iconOn: 'folder-fill' },
   { to: 'recherches', label: 'Recherches', icon: 'lightbulb', iconOn: 'lightbulb-fill' },

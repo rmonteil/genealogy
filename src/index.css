@@ -1676,3 +1676,230 @@ body:has(.update-banner) .snackbar {
 .person-kin {
   margin: 4px 0 0;
 }
+
+/* ---------- Lignées : éventail, sablier, descendance, liste Sosa ---------- */
+
+.lineage-views {
+  display: grid;
+  gap: 4px;
+}
+
+.lineage-views .list-item {
+  min-height: 48px;
+  border-radius: var(--md-shape-full);
+  gap: 12px;
+}
+
+.fan-chart {
+  display: block;
+}
+
+.fan-slot path {
+  stroke: var(--md-surface-container-low);
+  stroke-width: 2;
+  transition: filter var(--md-dur-short) linear;
+}
+
+.fan-slot.side-root path {
+  fill: var(--md-secondary-container);
+}
+
+.fan-slot.side-father.gen-even path {
+  fill: var(--md-primary-container);
+}
+
+.fan-slot.side-father.gen-odd path {
+  fill: color-mix(in srgb, var(--md-primary-container) 70%, var(--md-surface));
+}
+
+.fan-slot.side-mother.gen-even path {
+  fill: var(--md-tertiary-container);
+}
+
+.fan-slot.side-mother.gen-odd path {
+  fill: color-mix(in srgb, var(--md-tertiary-container) 70%, var(--md-surface));
+}
+
+.fan-slot.empty path {
+  fill: var(--md-surface-container);
+  stroke-dasharray: 4 4;
+  stroke: var(--md-outline-variant);
+  stroke-width: 1;
+}
+
+.fan-slot[role='button'] {
+  cursor: pointer;
+  outline: none;
+}
+
+.fan-slot[role='button']:hover path,
+.fan-slot[role='button']:focus-visible path {
+  filter: brightness(0.93);
+  stroke: var(--md-primary);
+}
+
+.fan-text {
+  fill: var(--md-on-surface);
+  pointer-events: none;
+  font-family: inherit;
+}
+
+.fan-years {
+  fill: var(--md-on-surface-variant);
+}
+
+.chart-box {
+  position: absolute;
+  display: grid;
+  grid-template-columns: 100%;
+  align-content: center;
+  justify-content: stretch;
+  justify-items: start;
+  gap: 2px;
+  padding: 6px 12px;
+  border-radius: var(--md-shape-sm);
+  border: 1px solid var(--md-outline-variant);
+  border-left: 4px solid var(--md-outline);
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+  text-align: left;
+  white-space: nowrap;
+  font: var(--md-body-medium);
+}
+
+.chart-box.sex-M {
+  border-left-color: var(--md-primary);
+}
+
+.chart-box.sex-F {
+  border-left-color: var(--md-on-tertiary-container);
+}
+
+.chart-box.is-focus {
+  border-width: 2px 2px 2px 4px;
+  border-color: var(--md-primary);
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+@media (hover: hover) {
+  .chart-box:hover {
+    box-shadow: var(--md-elev-1);
+  }
+}
+
+.chart-box > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chart-box-name strong {
+  font-weight: 600;
+}
+
+.chart-box-meta,
+.chart-box-spouse {
+  font: var(--md-body-small);
+  color: var(--md-on-surface-variant);
+}
+
+.chart-box-tag {
+  font: var(--md-label-small);
+  padding: 0 6px;
+  margin-right: 6px;
+  border-radius: var(--md-shape-xs);
+  background: var(--md-surface-container-high);
+}
+
+.chart-more {
+  position: absolute;
+  top: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  border-radius: var(--md-shape-full);
+  background: var(--md-outline);
+}
+
+.chart-more.before {
+  left: -18px;
+}
+
+.chart-more.after {
+  right: -18px;
+}
+
+.sosa-scroll {
+  overflow-y: auto;
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding: 8px 16px 24px;
+}
+
+.sosa-summary {
+  display: grid;
+  gap: 8px;
+}
+
+.sosa-stats {
+  border-collapse: collapse;
+  font: var(--md-body-large);
+}
+
+.sosa-stats th {
+  text-align: left;
+  font: var(--md-label-large);
+  color: var(--md-on-surface-variant);
+  padding: 4px 16px 4px 0;
+}
+
+.sosa-stats td {
+  padding: 6px 16px 6px 0;
+  border-top: 1px solid var(--md-outline-variant);
+}
+
+.sosa-bar {
+  display: inline-block;
+  vertical-align: middle;
+  width: 120px;
+  height: 8px;
+  border-radius: var(--md-shape-full);
+  background: var(--md-surface-container-highest);
+  overflow: hidden;
+}
+
+.sosa-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--md-primary);
+}
+
+.sosa-generation h3 {
+  margin: 8px 0;
+}
+
+.sosa-row {
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.sosa-number {
+  flex: none;
+  min-width: 56px;
+  padding: 4px 8px;
+  text-align: center;
+  font: var(--md-title-medium);
+  border-radius: var(--md-shape-sm);
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+.sosa-text {
+  display: grid;
+  gap: 2px;
+}
+
+.sosa-text strong {
+  font-weight: 600;
+}

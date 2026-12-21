@@ -3,6 +3,7 @@
 // `donnees.js` (`window.ARBRE = {…}`, voir src-tauri/src/site.rs) et les documents.
 // Ici, les commandes de lecture répondent à partir de ces données ; toute écriture est refusée.
 import type { DocumentReading, Place } from './api'
+import { placeKey } from './places'
 import type { SourcesData, TreeData } from './types'
 
 /** Ce que les personnes vivantes laissent voir dans le site. */
@@ -46,7 +47,6 @@ export const isPrivate = (personId: string) => privateIds.has(personId)
 /** Adresse d'un document dans le dossier du site. */
 export const siteFileUrl = (storagePath: string) => `documents/${storagePath.split('/').map(encodeURIComponent).join('/')}`
 
-const placeKey = (name: string) => name.trim().split(/\s+/).join(' ').toLowerCase()
 
 /** Réponse aux commandes de l'application, à partir des données du site. */
 export async function siteCall<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {

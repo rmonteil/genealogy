@@ -28,7 +28,44 @@ create table if not exists places (
 "#;
 
 pub fn init(conn: &Connection) -> Res<()> {
-    conn.execute_batch(SCHEMA).map_err(err)
+    conn.execute_batch(SCHEMA).map_err(err)?;
+    rekey(conn)
+}
+
+/// Recalcule les clés du cache quand la façon de les calculer change :
+/// deux lieux qui tombent sur la même clé n'en font plus qu'un (la position corrigée à la main,
+/// sinon la plus récente, est gardée).
+fn rekey(conn: &Connection) -> Res<()> {
+    let rows: Vec<(String, String, String, String)> = {
+        let mut st = conn.prepare("select key, name, status, updated_at from places").map_err(err)?;
+        let it = st
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, Option<String>>(3)?.unwrap_or_default())))
+            .map_err(err)?;
+        it.collect::<rusqlite::Result<_>>().map_err(err)?
+    };
+    if rows.iter().all(|(k, n, ..)| *k == key(n)) {
+        return Ok(());
+    }
+    let mut best: std::collections::HashMap<String, (bool, String, String)> = std::collections::HashMap::new();
+    for (k, n, status, at) in &rows {
+        let cand = (status == "manuel", at.clone(), k.clone());
+        let e = best.entry(key(n)).or_insert(cand.clone());
+        if (cand.0, &cand.1) > (e.0, &e.1) {
+            *e = cand;
+        }
+    }
+    let tx = conn.unchecked_transaction().map_err(err)?;
+    for (k, ..) in &rows {
+        if !best.values().any(|(_, _, kept)| kept == k) {
+            tx.execute("delete from places where key = ?1", [k]).map_err(err)?;
+        }
+    }
+    for (new_key, (_, _, old_key)) in &best {
+        if new_key != old_key {
+            tx.execute("update places set key = ?1 where key = ?2", [new_key, old_key]).map_err(err)?;
+        }
+    }
+    tx.commit().map_err(err)
 }
 
 /// Un lieu tel qu'il est écrit dans l'arbre, et sa position s'il a été trouvé.
@@ -51,9 +88,21 @@ pub struct Suggestion {
     pub label: String,
 }
 
-/// Clé de cache : le lieu sans majuscules ni espaces en trop.
+/// Clé de cache : le lieu sans majuscules ni espaces en trop, les tirets comptant pour des espaces
+/// et les apostrophes typographiques pour des droites (« Meurthe-et-Moselle » = « meurthe et moselle »).
+/// Même calcul que `placeKey` dans src/lib/places.ts.
 pub fn key(name: &str) -> String {
-    name.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+    name.to_lowercase()
+        .chars()
+        .map(|c| match c {
+            '-' | '_' | '\u{2010}'..='\u{2015}' => ' ',
+            '\u{2018}' | '\u{2019}' | '\u{02bc}' | '`' | '\u{00b4}' => '\'',
+            c => c,
+        })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Recherches à essayer, de la plus précise à la plus large :
@@ -309,7 +358,31 @@ mod tests {
 
     #[test]
     fn cle_sans_majuscules_ni_espaces() {
-        assert_eq!(key("  Saint-Céré   (Lot) "), "saint-céré (lot)");
+        assert_eq!(key("  Saint-Céré   (Lot) "), "saint céré (lot)");
+        assert_eq!(key("Bettainvillers (Meurthe-et-Moselle)"), key("Bettainvillers (Meurthe et Moselle)"));
+        assert_eq!(key("L\u{2019}Isle-Jourdain"), "l'isle jourdain");
+    }
+
+    #[test]
+    fn anciennes_cles_recalculees() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(SCHEMA).unwrap();
+        // deux orthographes du même lieu, gardées sous les anciennes clés ; la position corrigée à la main l'emporte
+        conn.execute_batch(
+            "insert into places values ('bettainvillers (meurthe-et-moselle)', 'Bettainvillers (Meurthe-et-Moselle)', 'manuel', 49.3, 5.9, 'ici', '2026-12-01');
+             insert into places values ('bettainvillers (meurthe et moselle)', 'Bettainvillers (Meurthe et Moselle)', 'trouve', 1.0, 2.0, 'ailleurs', '2026-12-20');
+             insert into places values ('saint-céré (lot)', 'Saint-Céré (Lot)', 'trouve', 44.8, 1.9, 'Saint-Céré', '2026-12-20');",
+        )
+        .unwrap();
+        init(&conn).unwrap();
+        let n: i64 = conn.query_row("select count(*) from places", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 2);
+        let b = get(&conn, "Bettainvillers (Meurthe et Moselle)").unwrap().unwrap();
+        assert_eq!((b.status.as_str(), b.lat), ("manuel", Some(49.3)));
+        assert_eq!(get(&conn, "Saint-Céré (Lot)").unwrap().unwrap().lat, Some(44.8));
+        // une seconde ouverture ne change plus rien
+        init(&conn).unwrap();
+        assert_eq!(get(&conn, "saint cere (lot)").unwrap(), None);
     }
 
     #[test]

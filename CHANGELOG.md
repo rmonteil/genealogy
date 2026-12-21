@@ -12,6 +12,12 @@ Site familial
 - Personnes vivantes : au choix, seulement leur nom (conseillé, comme avant), « Personne vivante » sans nom, ou tout.
   Ce qui les concerne (dates, lieux, notes, sources, photos, documents) reste sur l'ordinateur.
 
+Carte des lieux
+- La **vraie carte** (villes, routes, relief) s'affiche de nouveau : la terre n'est plus un aplat gris. Le fond
+  simplifié des pays ne sert plus que sans Internet. En thème sombre, la carte reste lisible, mer et terre distinctes.
+- Un lieu écrit de deux façons (« Meurthe-et-Moselle » et « Meurthe et Moselle », apostrophes droites ou
+  courbes) n'apparaît plus qu'une fois, sous l'orthographe la plus fréquente.
+
 Mes arbres
 - On peut **supprimer un arbre** directement depuis la liste « Mes arbres » (menu ⋮ au bout de chaque arbre), avec
   la même confirmation que dans l'arbre (recopier son nom).

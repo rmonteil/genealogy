@@ -1,3 +1,5 @@
+import { useChangePreview } from '../components/ChangePreview'
+import { previewValidateHypothesis } from '../lib/changes'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon'
@@ -564,6 +566,7 @@ function HypothesisCard({
 }: Omit<HypothesisListProps, 'ws'> & { hypothesis: Hypothesis; candidates: Candidate[]; finds: Find[] }) {
   const { index } = useTree()
   const { confirm, snackbar } = useUi()
+  const { confirmChange } = useChangePreview()
   const navigate = useNavigate()
   const subject = h.person_id ? index.byId.get(h.person_id) : undefined
   const isOpen = h.status === 'ouverte'
@@ -585,9 +588,15 @@ function HypothesisCard({
     let text = added ? `${name} sera ajouté(e) à l’arbre` : `${name} est déjà dans l’arbre`
     text += phrase ? (added ? ` comme ${phrase}.` : ` et deviendra ${phrase}.`) : '.'
     if (finds.some((f) => f.document_id)) text += ' Les documents liés à cette hypothèse rejoindront sa fiche.'
-    const ok = await confirm({ title: `Retenir ${name} ?`, text, confirmLabel: 'Valider' })
-    if (!ok) return
-    await act(() => validateHypothesis(h.id, c.id), 'Hypothèse validée : l’arbre est à jour.')
+    const r = await confirmChange({
+      title: `Retenir ${name}`,
+      intro: text,
+      confirmLabel: 'Valider',
+      doneText: 'Hypothèse validée : l’arbre est à jour.',
+      preview: () => previewValidateHypothesis(h.id, c.id),
+      apply: () => validateHypothesis(h.id, c.id),
+    })
+    if (r !== null) await onChanged()
   }
 
   async function remove() {

@@ -8,6 +8,7 @@
 use crate::db::{self, err, new_id, now, Document, DocumentPerson, ParentLink, Person, Res, Tree, TreeData, Union};
 use crate::gedcom;
 use crate::storage;
+use crate::sources::{self, Sources};
 use crate::workspace::{self, Workspace};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
@@ -28,11 +29,15 @@ struct Manifest {
     /// espace de travail (trouvailles et hypothèses) ; absent des anciennes sauvegardes
     #[serde(default)]
     workspace: Workspace,
+    /// sources structurées et citations ; absentes des anciennes sauvegardes
+    #[serde(default)]
+    sources: Sources,
 }
 
 pub fn export_zip(conn: &Connection, docs_dir: &Path, tree_id: &str, dest: &Path) -> Res<()> {
     let data = db::load_tree(conn, tree_id)?;
     let ws = workspace::load(conn, tree_id)?;
+    let src = sources::load(conn, tree_id)?;
     let tmp = dest.with_extension("zip.partiel");
     let result = (|| -> Res<()> {
         let mut zip = zip::ZipWriter::new(File::create(&tmp).map_err(err)?);
@@ -55,6 +60,7 @@ pub fn export_zip(conn: &Connection, docs_dir: &Path, tree_id: &str, dest: &Path
             exported_at: now(),
             data,
             workspace: ws,
+            sources: src,
         };
         zip.start_file("arbre.json", opts).map_err(err)?;
         zip.write_all(serde_json::to_string_pretty(&manifest).map_err(err)?.as_bytes())
@@ -170,6 +176,7 @@ fn import_zip(conn: &mut Connection, docs_dir: &Path, path: &Path) -> Res<Tree> 
     }
     let data = manifest.data;
     let ws = manifest.workspace;
+    let src = manifest.sources;
 
     // Nouveaux identifiants partout : on peut importer deux fois la même sauvegarde.
     let tx = conn.transaction().map_err(err)?;
@@ -256,6 +263,7 @@ fn import_zip(conn: &mut Connection, docs_dir: &Path, path: &Path) -> Res<Tree> 
             db::set_root_person(&tx, &tree.id, Some(root))?;
         }
         workspace::import_into(&tx, &tree.id, &ws, &pid, &did)?;
+        sources::import_into(&tx, &tree.id, &src, &pid, &did)?;
         Ok(())
     })();
 

@@ -2296,3 +2296,94 @@ body:has(.update-banner) .snackbar {
   justify-self: start;
   margin-top: 8px;
 }
+
+/* ---------- Fusionner deux fiches ---------- */
+.merge-page {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  padding-bottom: 48px;
+}
+.merge-heads {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.merge-head {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border-radius: var(--md-shape-md);
+  border: 1px solid var(--md-outline-variant);
+}
+.merge-head:first-child {
+  border-color: var(--md-primary);
+  background: var(--md-surface-container-low);
+}
+.merge-role {
+  font: var(--md-label-large);
+  color: var(--md-on-surface-variant);
+  padding-left: 4px;
+}
+.merge-head .list-item {
+  border-radius: var(--md-shape-md);
+}
+.merge-page .swap {
+  justify-self: start;
+}
+.merge-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.merge-table th,
+.merge-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+.merge-table thead th {
+  font: var(--md-label-large);
+  color: var(--md-on-surface-variant);
+}
+.merge-table tbody th {
+  font: var(--md-title-small);
+  width: 28%;
+}
+.merge-table tr.conflict th {
+  color: var(--md-primary);
+}
+.merge-value {
+  white-space: pre-wrap;
+}
+.merge-choices {
+  display: grid;
+  gap: 8px;
+}
+.merge-choice {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: var(--md-shape-sm);
+  border: 1px solid var(--md-outline-variant);
+  cursor: pointer;
+  white-space: pre-wrap;
+}
+.merge-choice input {
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--md-primary);
+  flex: none;
+}
+.merge-choice.on {
+  border-color: var(--md-primary);
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+.merge-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}

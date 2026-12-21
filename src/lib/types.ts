@@ -132,3 +132,48 @@ export interface Workspace {
   hypotheses: Hypothesis[]
   candidates: Candidate[]
 }
+
+// ---------- Sources structurées ----------
+export type SourceKind = 'etat-civil' | 'paroisse' | 'recensement' | 'militaire' | 'notaire' | 'base' | 'livre' | 'temoignage' | 'autre'
+export type CitationEvent = 'general' | 'naissance' | 'bapteme' | 'mariage' | 'deces' | 'inhumation' | 'recensement' | 'autre'
+/** Qualité de la preuve, de la plus sûre à la plus fragile. */
+export type EvidenceQuality = 'original' | 'copie' | 'indirect' | 'supposition'
+
+/** Une source décrite une fois : registre, recensement, base en ligne, témoignage… */
+export interface Source {
+  id: string
+  tree_id: string
+  title: string
+  kind: SourceKind
+  repository: string
+  cote: string
+  url: string
+  notes: string
+  created_at: string
+  updated_at: string
+}
+
+/** Une source citée sur une fiche, avec la page et la qualité de la preuve. */
+export interface Citation {
+  id: string
+  tree_id: string
+  source_id: string
+  person_id: string
+  document_id: string | null
+  event: CitationEvent
+  page: string
+  quality: EvidenceQuality
+  extract: string
+  created_at: string
+}
+
+export interface SourcesData {
+  sources: Source[]
+  citations: Citation[]
+}
+
+export interface PlannedSource {
+  source: Source
+  existing: boolean
+  citations: Citation[]
+}

@@ -115,6 +115,36 @@ L’écran *Recherches* : ce qui n’est pas encore rangé dans l’arbre. Absen
 - `candidates` (pistes d’une hypothèse) : soit une personne de l’arbre (`person_id`), soit une personne décrite par ses
   champs (`first_names`, `last_name`, `sex`, dates et lieux) ; `arguments` = indices pour ou contre.
 
+### Sources structurées (`sources`, facultatif)
+
+Absent des anciennes sauvegardes (il est alors vide).
+
+```json
+"sources": {
+  "sources": [
+    {
+      "id": "s1", "tree_id": "t1", "title": "État civil de Cardaillac, naissances 1888", "kind": "etat-civil",
+      "repository": "Archives départementales du Lot", "cote": "4 E 870", "url": "https://archives.lot.fr/…", "notes": "",
+      "created_at": "2026-12-21T01:00:00.000Z", "updated_at": "2026-12-21T01:00:00.000Z"
+    }
+  ],
+  "citations": [
+    {
+      "id": "c1", "tree_id": "t1", "source_id": "s1", "person_id": "p1", "document_id": "d1", "event": "naissance",
+      "page": "acte n° 13, vue 2", "quality": "original", "extract": "", "created_at": "2026-12-21T01:00:00.000Z"
+    }
+  ]
+}
+```
+
+- `sources` : décrite une fois, citée autant de fois qu’il faut. `kind` vaut `etat-civil`, `paroisse`, `recensement`,
+  `militaire`, `notaire`, `base` (base ou arbre en ligne), `livre`, `temoignage` ou `autre` ; `repository` = lieu de
+  conservation ; `cote` = cote d’archives.
+- `citations` : la source citée sur une fiche. `event` : `general`, `naissance`, `bapteme`, `mariage`, `deces`,
+  `inhumation`, `recensement` ou `autre` ; `page` = page, vue ou numéro d’acte ; `quality` (qualité de la preuve) :
+  `original` (acte vu), `copie` (copie, relevé, index), `indirect` (arbre en ligne, témoignage) ou `supposition` ;
+  `extract` = ce que dit la source ; `document_id` = image de l’acte, ou `null`.
+
 ## GEDCOM
 
 Correspondances propres à l’application, en plus des balises habituelles (`NAME`, `SEX`, `BIRT`, `DEAT`, `OCCU`, `NOTE`,

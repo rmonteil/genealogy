@@ -10,7 +10,9 @@ texte réglable et de grands boutons. Règles d’interface : [`docs/DESIGN.md`]
 ## Fonctionnalités
 
 - **Vue « lignée »** centrée sur une personne : ancêtres en éventail au-dessus (jusqu’à 5 générations), conjoint(s) à côté,
-  enfants et petits-enfants en dessous. Un clic sur une personne recentre l’arbre sur sa famille. Zoom, déplacement à la souris, recherche par nom.
+  enfants et petits-enfants en dessous. Un clic sur une personne recentre l’arbre sur sa famille. Zoom (boutons, **Ctrl + molette** autour de la souris, Ctrl + « + » / « - » / 0),
+  déplacement à la souris, recherche par nom. La photo de chacun s’affiche dans sa case : celle choisie comme photo de profil,
+  sinon la première photo où la personne est seule.
 - **Cases « + Ajouter le père / la mère / un enfant / un conjoint »** directement dans l’arbre ; on peut créer une nouvelle personne ou relier quelqu’un déjà présent.
 - **Fiche personne** : photo, dates et lieux (dates libres : « vers 1850 », « 12/03/1921 »), métier, son histoire, famille proche, documents.
 - **Personnes connues** : sur la fiche, un lien vers la page Wikipédia de la personne (ouvert dans le navigateur) ; une étoile
@@ -21,6 +23,12 @@ texte réglable et de grands boutons. Règles d’interface : [`docs/DESIGN.md`]
   les **ranger sur la fiche** d’une personne, et on y note ses **hypothèses** (« qui est le père de Jean ? ») avec
   plusieurs pistes et leurs indices ; « C’est la bonne » fait entrer la piste dans l’arbre avec le bon lien. Le tout
   fait partie de la sauvegarde `.zip`.
+- **Carte des lieux** (onglet *Carte*) : les naissances, mariages et décès placés sur une carte ; plus un rond est
+  grand, plus il s’y est passé de choses. Filtres par type d’événement et « ancêtres de… » ; un clic sur un lieu liste
+  qui y est né, s’y est marié ou y est mort. Les lieux (texte libre, ex. « Ingria (Piémont) ») sont cherchés une fois sur
+  OpenStreetMap (Nominatim, une recherche par seconde) puis gardés sur l’ordinateur ; un lieu mal placé ou introuvable
+  se corrige à la main. Les morceaux de carte déjà vus sont gardés aussi : sans Internet, la carte reste utilisable
+  (fond simplifié du monde pour les zones jamais vues).
 - **Sauvegarde et partage** (onglet *Sauvegarde*) :
   - **Sauvegarde complète** en un fichier `.zip` : données, photos et documents. Elle se rouvre sur n’importe quel
     ordinateur avec *Importer un fichier* (écran « Mes arbres »), ce qui sert aussi à transmettre l’arbre à la famille.
@@ -38,7 +46,8 @@ Dans le dossier de données de l’application (*Réglages › Dossier des donn�
 | macOS | `~/Library/Application Support/fr.robinmonteil.genealogie/` |
 | Linux | `~/.local/share/fr.robinmonteil.genealogie/` |
 
-Il contient `genealogie.sqlite3` (la base) et `documents/<id de l’arbre>/…` (les fichiers).
+Il contient `genealogie.sqlite3` (la base, avec le cache des positions des lieux), `documents/<id de l’arbre>/…` (les fichiers)
+et `tuiles/` (morceaux de carte déjà vus, qu’on peut supprimer sans risque).
 
 Contenu d’une sauvegarde `.zip` : `arbre.json` (toutes les données, format de l’application), `arbre.ged` (les mêmes
 personnes en GEDCOM, avec les liens vers les documents) et `documents/…`. Format détaillé (pour fabriquer une
@@ -96,5 +105,5 @@ npm run tauri build          # installeur pour le système courant, dans src-tau
 
 - Sauvegarde automatique régulière (vers un dossier choisi, ex. clé USB ou dossier synchronisé).
 - Signature des installeurs (certificat Windows, compte développeur Apple) et mises à jour automatiques.
-- Vue « descendance complète », frise chronologique, carte des lieux.
+- Vue « descendance complète », frise chronologique, lieux de résidence sur la carte.
 - Version mobile.

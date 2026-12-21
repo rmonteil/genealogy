@@ -271,3 +271,44 @@ export function validateHypothesis(id: string, candidateId: string): Promise<str
 export function openLink(url: string): Promise<void> {
   return call('open_link', { url })
 }
+
+// ---------- Carte des lieux ----------
+export interface Place {
+  name: string
+  status: 'trouve' | 'introuvable' | 'manuel'
+  lat: number | null
+  lon: number | null
+  label: string
+}
+export interface PlaceSuggestion {
+  lat: number
+  lon: number
+  label: string
+}
+
+/** Positions déjà connues (gardées sur l'ordinateur) parmi ces lieux. */
+export function listPlaces(names: string[]): Promise<Place[]> {
+  return call('list_places', { names })
+}
+
+/** Cherche un lieu sur Internet (une recherche par seconde au plus) et garde le résultat. */
+export function locatePlace(name: string): Promise<Place> {
+  return call('locate_place', { name })
+}
+
+export function searchPlace(query: string): Promise<PlaceSuggestion[]> {
+  return call('search_place', { query })
+}
+
+export function setPlace(name: string, s: PlaceSuggestion): Promise<Place> {
+  return call('set_place', { name, lat: s.lat, lon: s.lon, label: s.label })
+}
+
+export function forgetPlace(name: string): Promise<void> {
+  return call('forget_place', { name })
+}
+
+/** Adresse des tuiles de carte, servies (et gardées en cache) par l'application. */
+export function tileUrlTemplate(): string {
+  return isDesktop ? convertFileSrc('', 'tuile') + '{z}/{x}/{y}.png' : ''
+}

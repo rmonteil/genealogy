@@ -1,5 +1,13 @@
 # Nouveautés
 
+## 0.3.0
+
+- **Carte des lieux** : nouvel onglet « Carte » avec les lieux de naissance, de mariage et de décès de la famille.
+  Un clic sur un lieu montre qui y a vécu. Les lieux sont cherchés une fois sur Internet puis gardés sur l'ordinateur :
+  la carte marche aussi sans connexion. Un lieu mal placé se corrige à la main.
+- **Zoom de l'arbre avec Ctrl + molette**, centré sur la souris (et Ctrl + « + », « - », 0 au clavier).
+- **Photos dans l'arbre** : sans photo de profil choisie, la première photo où la personne est seule s'affiche dans sa case.
+
 ## 0.2.0
 
 - **Mises à jour en un clic** : quand une nouvelle version est publiée, un bandeau l'annonce en bas de

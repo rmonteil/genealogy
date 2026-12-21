@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bestLevel, citationLevel, personProof } from './proof'
+import { bestLevel, citationLevel, isProbable, personProof, probableIds } from './proof'
 import { person } from './test-helpers'
 import type { Citation, Union } from './types'
 
@@ -43,5 +43,28 @@ describe('niveau de preuve', () => {
     ])
     // sans date ni lieu ni source, le fait n'est pas affiché
     expect(personProof(person('c', 'F'), [], [])).toEqual([])
+  })
+})
+
+describe('personnes probables', () => {
+  it('suit le statut écrit dans les notes', () => {
+    expect(isProbable({ notes: 'Statut : probable (non vérifié sur l’acte original).' }, [])).toBe(true)
+    expect(isProbable({ notes: 'Statut : PROUVÉ comme père de Christophe' }, [cite({ quality: 'indirect' })])).toBe(false)
+    expect(isProbable({ notes: 'Né à Cardaillac.\nStatut : probable' }, [cite({ quality: 'original' })])).toBe(true)
+  })
+
+  it('sinon, d’après les sources citées', () => {
+    expect(isProbable({ notes: '' }, [])).toBe(false)
+    expect(isProbable({ notes: '' }, [cite({ quality: 'indirect' }), cite({ quality: 'supposition' })])).toBe(true)
+    expect(isProbable({ notes: '' }, [cite({ quality: 'indirect' }), cite({ quality: 'copie' })])).toBe(false)
+    expect(isProbable({ notes: 'Statut : informations données par Robin.' }, [])).toBe(false)
+  })
+
+  it('liste les probables de l’arbre', () => {
+    const ids = probableIds(
+      [person('a', 'M'), person('b', 'F'), person('c', 'F', '', '', { notes: 'Statut : probable' })],
+      [cite({ person_id: 'a', quality: 'indirect' }), cite({ person_id: 'b', quality: 'original' })],
+    )
+    expect([...ids].sort()).toEqual(['a', 'c'])
   })
 })

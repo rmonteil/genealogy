@@ -100,7 +100,7 @@ export default function DiscoverPage() {
               <span className="list-icon"><Icon name="chart" /></span>
               <span className="text">
                 <span className="headline">Statistiques</span>
-                <span className="supporting">Prénoms, métiers, longévité, ancêtres retrouvés</span>
+                <span className="supporting">Prénoms, métiers, longévité, dates qui reviennent</span>
               </span>
             </button>
           </li>

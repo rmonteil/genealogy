@@ -7,6 +7,8 @@ import type { IconName } from '../components/icons'
 import PersonCard from '../components/PersonCard'
 import PersonForm, { emptyPerson } from '../components/PersonForm'
 import PersonSearch from '../components/PersonSearch'
+import ProbableLegend from '../components/ProbableLegend'
+import { useProbable } from '../components/sources'
 import TopAppBar from '../components/TopAppBar'
 import { useChangePreview } from '../components/ChangePreview'
 import { newId } from '../lib/changes'
@@ -15,6 +17,7 @@ import { CARD_H, CARD_W, computeLayout, type PlaceholderKind } from '../lib/layo
 import { useTree } from '../lib/TreeContext'
 import { listTrees } from '../lib/api'
 import { useZoomPan } from '../lib/useZoomPan'
+import { PROBABLE_HELP } from '../lib/proof'
 
 const placeholderText: Record<PlaceholderKind, string> = {
   father: 'Ajouter le père',
@@ -32,6 +35,7 @@ const placeholderIcon: Record<PlaceholderKind, IconName> = {
 export default function TreePage() {
   const { data, index, canEdit, documentsOf } = useTree()
   const { change } = useChangePreview()
+  const probable = useProbable()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const [ancestors, setAncestors] = useState(() => Number(localStorage.getItem('gen.up') ?? 3))
@@ -119,6 +123,7 @@ export default function TreePage() {
             <h2>{fullName(focus)}</h2>
             {lifeSpan(focus) && <p className="supporting-text">{lifeSpan(focus)}</p>}
             {focus.birth_place && <p className="supporting-text">Naissance : {focus.birth_place}</p>}
+            {probable.has(focus.id) && <span className="probable-tag" title={PROBABLE_HELP}>Probable</span>}
           </div>
           <Link className="button primary" to={`/arbre/${data.tree.id}/personne/${focus.id}`}>
             <Icon name="person" />
@@ -160,6 +165,7 @@ export default function TreePage() {
               </select>
             </label>
           </div>
+          <ProbableLegend count={probable.size} />
           <p className="supporting-text hint">
             Touchez une personne pour afficher sa famille. Faites glisser le fond pour vous déplacer, et Ctrl + molette pour zoomer.
           </p>
@@ -184,7 +190,7 @@ export default function TreePage() {
                 {layout.edges.map((e) => (
                   <polyline
                     key={e.key}
-                    className={e.kind === 'union' ? 'line-union' : 'line-parent'}
+                    className={`${e.kind === 'union' ? 'line-union' : 'line-parent'}${e.persons.some((id) => probable.has(id)) ? ' is-probable' : ''}`}
                     points={e.points.map((p) => p.join(',')).join(' ')}
                   />
                 ))}
@@ -206,6 +212,7 @@ export default function TreePage() {
                     key={n.key}
                     person={p}
                     focus={n.isFocus}
+                    probable={probable.has(p.id)}
                     style={style}
                     onClick={() => (n.isFocus ? openPerson(p.id) : setFocus(p.id))}
                   />

@@ -9,6 +9,15 @@ Synchroniser par Google Drive
 - **Rejoindre** un arbre partagé : l'écran des arbres propose les arbres de votre Google Drive, ou un dossier partagé.
 - L'application ne voit que son propre dossier « Arbre de famille » dans Google Drive, rien d'autre.
 
+Repérer les probables
+- Les personnes **probables** (trouvées dans un arbre en ligne ou déduites, pas encore vues sur un acte) ont une
+  bordure en pointillés et l'étiquette « Probable » dans l'arbre, le sablier, la descendance, l'éventail, la liste
+  Sosa et sur leur fiche. Les liens qui les relient sont aussi en pointillés, et une légende l'explique.
+
+Les dates qui reviennent
+- Dans Statistiques, une grille d'un carré par jour de l'année montre les jours où tombent le plus de naissances,
+  mariages et décès de l'arbre. Touchez un carré pour voir qui.
+
 ## 0.3.0
 
 Plus simple à parcourir

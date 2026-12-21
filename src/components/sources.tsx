@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { applySourceOps, loadSources, previewSourceOps, type SourceOp } from '../lib/api'
 import { newId } from '../lib/changes'
 import { fullName } from '../lib/family'
-import { FACT_LABELS, PROOF_LEVELS, personProof } from '../lib/proof'
+import { FACT_LABELS, PROOF_LEVELS, personProof, probableIds } from '../lib/proof'
 import { AI_READINGS, EVENTS, QUALITIES, SOURCE_KINDS } from '../lib/sources'
 import { useTree } from '../lib/TreeContext'
 import type { AiReading, Citation, CitationEvent, EvidenceQuality, Person, Source, SourceKind, SourcesData } from '../lib/types'
@@ -41,6 +41,13 @@ export function useSources(): SourcesData | null {
     // `data` change aussi après une annulation depuis l'historique : on relit les sources
   }, [data])
   return sources
+}
+
+/** Personnes probables de l'arbre (vide tant que les sources ne sont pas chargées). */
+export function useProbable(): Set<string> {
+  const { data } = useTree()
+  const sources = useSources()
+  return useMemo(() => probableIds(data.persons, sources?.citations ?? []), [data.persons, sources])
 }
 
 /** Aperçu puis enregistrement d'un lot d'opérations sur les sources. */

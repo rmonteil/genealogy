@@ -54,3 +54,31 @@ export function personProof(person: Person, citations: Citation[], unions: Union
     .filter((f) => known[f] || mine.some((c) => EVENTS_OF[f].includes(c.event)))
     .map((fact) => ({ fact, level: bestLevel(mine.filter((c) => EVENTS_OF[fact].includes(c.event))) }))
 }
+
+/**
+ * Personne « probable » : rattachée à l'arbre d'après un arbre en ligne, un témoignage ou une
+ * déduction, sans acte ni relevé qui la confirme encore.
+ *
+ * - Le statut écrit dans les notes (« Statut : probable », « Statut : prouvé… ») l'emporte :
+ *   c'est la conclusion de la personne qui fait la recherche.
+ * - Sinon, une personne dont toutes les sources citées sont des arbres, des témoignages ou des
+ *   suppositions est probable. Sans aucune source, on ne dit rien (ni probable, ni prouvée).
+ */
+export function isProbable(person: Pick<Person, 'notes'>, citations: Array<Pick<Citation, 'quality'>>): boolean {
+  const status = person.notes.match(/^\s*statut\s*:\s*(.+)$/im)?.[1].toLowerCase()
+  if (status) {
+    if (/prouv/.test(status)) return false
+    if (/probable/.test(status)) return true
+  }
+  return citations.length > 0 && citations.every((c) => c.quality === 'indirect' || c.quality === 'supposition')
+}
+
+/** Identifiants des personnes probables de l'arbre. */
+export function probableIds(persons: Array<Pick<Person, 'id' | 'notes'>>, citations: Array<Pick<Citation, 'person_id' | 'quality'>>): Set<string> {
+  const byPerson = new Map<string, Array<Pick<Citation, 'quality'>>>()
+  for (const c of citations) byPerson.set(c.person_id, [...(byPerson.get(c.person_id) ?? []), c])
+  return new Set(persons.filter((p) => isProbable(p, byPerson.get(p.id) ?? [])).map((p) => p.id))
+}
+
+export const PROBABLE_HELP =
+  'Probable : trouvé dans un arbre en ligne, un souvenir ou une déduction, pas encore confirmé par un acte.'

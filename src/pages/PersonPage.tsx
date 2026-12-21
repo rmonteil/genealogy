@@ -8,7 +8,8 @@ import InseeSearchDialog from '../components/InseeSearchDialog'
 import Menu, { type MenuItem } from '../components/Menu'
 import Modal from '../components/Modal'
 import PersonForm, { toInput } from '../components/PersonForm'
-import { PersonSources } from '../components/sources'
+import { PersonSources, useProbable } from '../components/sources'
+import { PROBABLE_HELP } from '../lib/proof'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
 import { useChangePreview } from '../components/ChangePreview'
@@ -27,6 +28,7 @@ const unionLabels: Record<UnionKind, string> = { mariage: 'Mariage', pacs: 'PACS
 
 export default function PersonPage() {
   const { personId } = useParams()
+  const probable = useProbable()
   const { data, index, canEdit, documentsOf } = useTree()
   const { snackbar } = useUi()
   const { change } = useChangePreview()
@@ -159,6 +161,11 @@ export default function PersonPage() {
           <div className="person-header-text">
             <h2 className="headline">{fullName(person)}</h2>
             {lifeSpan(person) && <p className="supporting-text big">{lifeSpan(person)}</p>}
+            {probable.has(person.id) && (
+              <p className="supporting-text">
+                <span className="probable-tag">Probable</span> {PROBABLE_HELP.replace(/^Probable : /, '').replace(/^./, (c) => c.toUpperCase())}
+              </p>
+            )}
             {root && kin?.label && (
               <button className="chip person-kin" onClick={() => navigate(kinUrl(root.id))} title="Voir le lien de parenté">
                 <Icon name="kinship" size={18} />

@@ -35,6 +35,8 @@ export interface ChartLink {
   key: string
   /** chemin SVG */
   d: string
+  /** les deux personnes reliées */
+  persons: [string, string]
 }
 
 export interface ChartLayout {
@@ -129,9 +131,9 @@ export function computeChart(
   const boxes: ChartBox[] = []
   const links: ChartLink[] = []
   const xOf = (generation: number) => MARGIN + (aDepth + generation) * COL
-  const link = (key: string, x1: number, y1: number, x2: number, y2: number) => {
+  const link = (key: string, persons: [string, string], x1: number, y1: number, x2: number, y2: number) => {
     const mid = (x1 + x2) / 2
-    links.push({ key, d: `M${x1},${y1} H${mid} V${y2} H${x2}` })
+    links.push({ key, persons, d: `M${x1},${y1} H${mid} V${y2} H${x2}` })
   }
 
   const walk = (n: TNode, generation: number, shift: number, dir: -1 | 1) => {
@@ -153,8 +155,8 @@ export function computeChart(
     for (const k of n.kids) {
       const kx = xOf(generation + dir)
       const ky = MARGIN + k.y + shift
-      if (dir === -1) link(`l${k.key}`, x, y + BOX_H / 2, kx + BOX_W, ky + BOX_H / 2)
-      else link(`l${k.key}`, x + BOX_W, y + BOX_H / 2, kx, ky + BOX_H / 2)
+      if (dir === -1) link(`l${k.key}`, [n.personId, k.personId], x, y + BOX_H / 2, kx + BOX_W, ky + BOX_H / 2)
+      else link(`l${k.key}`, [n.personId, k.personId], x + BOX_W, y + BOX_H / 2, kx, ky + BOX_H / 2)
       walk(k, generation + dir, shift, dir)
     }
   }

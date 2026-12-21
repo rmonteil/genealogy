@@ -108,3 +108,131 @@ button.stat-tile {
   text-align: right;
   min-width: 3ch;
 }
+
+/* ---------- Les dates qui reviennent (grille mois × jour) ---------- */
+
+.date-heatmap {
+  display: grid;
+  gap: 12px;
+}
+
+.date-heatmap > p {
+  margin: 0;
+}
+
+.heatmap-filter {
+  max-width: 40rem;
+}
+
+.heatmap-scroll {
+  overflow-x: auto;
+}
+
+.heatmap {
+  display: grid;
+  grid-template-columns: 4rem repeat(31, minmax(18px, 1fr)) 3.5rem;
+  gap: 3px;
+  align-items: center;
+  min-width: 46rem;
+}
+
+.heatmap-row {
+  display: contents;
+}
+
+.heatmap-month,
+.heatmap-day,
+.heatmap-total,
+.heatmap-total-head {
+  font: var(--md-label-large);
+  color: var(--md-on-surface-variant);
+}
+
+.heatmap-day {
+  text-align: center;
+}
+
+.heatmap-total,
+.heatmap-total-head {
+  text-align: right;
+  color: var(--md-on-surface);
+}
+
+.heatmap-month::first-letter {
+  text-transform: uppercase;
+}
+
+.heatmap .heatmap-cell,
+.heatmap-none {
+  aspect-ratio: 1;
+  width: 100%;
+  min-height: 0;
+  max-height: 34px;
+}
+
+.heatmap-cell {
+  display: block;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: var(--md-surface-container-highest);
+  cursor: pointer;
+}
+
+/* une seule teinte, du clair au foncé (en sombre : du foncé au clair, sur la même teinte) */
+.heatmap-cell.level-1 {
+  background: color-mix(in srgb, var(--md-primary) 30%, var(--md-surface-container-highest));
+}
+
+.heatmap-cell.level-2 {
+  background: color-mix(in srgb, var(--md-primary) 52%, var(--md-surface-container-highest));
+}
+
+.heatmap-cell.level-3 {
+  background: color-mix(in srgb, var(--md-primary) 76%, var(--md-surface-container-highest));
+}
+
+.heatmap-cell.level-4 {
+  background: var(--md-primary);
+}
+
+.heatmap-cell.on {
+  outline: 3px solid var(--md-on-surface);
+  outline-offset: 1px;
+}
+
+.heatmap-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  font: var(--md-label-large);
+  color: var(--md-on-surface-variant);
+}
+
+.heatmap-legend .heatmap-cell {
+  width: 20px;
+  height: 20px;
+  cursor: default;
+}
+
+.heatmap-legend span:first-child {
+  margin-right: 4px;
+}
+
+.heatmap-legend span:last-child {
+  margin-left: 4px;
+}
+
+.heatmap-summary {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 4px;
+  font: var(--md-body-large);
+  color: var(--md-on-surface);
+}
+
+.heatmap-detail .title {
+  margin: 0 0 4px;
+}

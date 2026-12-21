@@ -151,7 +151,7 @@ fn user_agent() -> String {
     )
 }
 
-fn client() -> &'static reqwest::Client {
+pub(crate) fn client() -> &'static reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
     CLIENT.get_or_init(|| {
         // même fournisseur de chiffrement que le module de mises à jour (tauri-plugin-updater)

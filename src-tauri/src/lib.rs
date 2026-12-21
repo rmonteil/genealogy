@@ -7,6 +7,7 @@ mod archive;
 mod dates;
 mod db;
 mod gedcom;
+mod online;
 mod history;
 mod places;
 mod storage;
@@ -92,6 +93,35 @@ fn delete_tree(state: S, id: String) -> Res<()> {
 #[tauri::command(rename_all = "snake_case")]
 fn load_tree(state: S, tree_id: String) -> Res<TreeData> {
     db::load_tree(&*state.db()?, &tree_id)
+}
+
+// ---------- Bases en ligne ----------
+/// Cherche une personne dans le fichier des décès de l'INSEE (rien n'est écrit dans l'arbre).
+#[tauri::command(rename_all = "snake_case")]
+async fn search_insee_deaths(state: S<'_>, query: online::InseeQuery) -> Res<Vec<online::InseeDeath>> {
+    online::search_insee(&state.data_dir, &query).await
+}
+
+/// Inscription facultative au fichier des décès : envoi d'un code par e-mail…
+#[tauri::command(rename_all = "snake_case")]
+async fn insee_request_code(email: String) -> Res<String> {
+    online::request_code(&email).await
+}
+
+/// … puis échange du code contre un accès gardé sur l'ordinateur.
+#[tauri::command(rename_all = "snake_case")]
+async fn insee_confirm_code(state: S<'_>, email: String, code: String) -> Res<online::InseeAccountInfo> {
+    online::confirm_code(&state.data_dir, &email, &code).await
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn insee_account(state: S) -> Option<online::InseeAccountInfo> {
+    online::load_account(&state.data_dir).as_ref().map(Into::into)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn insee_forget_account(state: S) {
+    online::forget_account(&state.data_dir)
 }
 
 // ---------- Personnes et liens ----------
@@ -517,6 +547,11 @@ pub fn run() {
             undo_changes,
             revert_targets,
             open_link,
+            search_insee_deaths,
+            insee_request_code,
+            insee_confirm_code,
+            insee_account,
+            insee_forget_account,
             list_places,
             locate_place,
             search_place,

@@ -4,16 +4,19 @@ import AddRelativeDialog from '../components/AddRelativeDialog'
 import Avatar from '../components/Avatar'
 import { DocumentGrid, UploadDialog } from '../components/documents'
 import Icon from '../components/Icon'
+import InseeSearchDialog from '../components/InseeSearchDialog'
 import Menu from '../components/Menu'
 import Modal from '../components/Modal'
 import PersonForm, { toInput } from '../components/PersonForm'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
 import { useChangePreview } from '../components/ChangePreview'
-import { openWikipedia } from '../lib/api'
+import { openLink, openWikipedia } from '../lib/api'
 import type { Op } from '../lib/changes'
 import { childrenSorted, fullName, lifeSpan, orderedParents, partners, siblings, unionBetween } from '../lib/family'
 import type { PlaceholderKind } from '../lib/layout'
+import { worthSearching } from '../lib/insee'
+import { searchLinks } from '../lib/searchLinks'
 import { kinship } from '../lib/kinship'
 import { useTree } from '../lib/TreeContext'
 import type { Person, Union, UnionKind } from '../lib/types'
@@ -38,6 +41,7 @@ export default function PersonPage() {
   const [adding, setAdding] = useState<PlaceholderKind | null>(null)
   const [editUnion, setEditUnion] = useState<Union | null>(null)
   const [storyOpen, setStoryOpen] = useState(false)
+  const [insee, setInsee] = useState(false)
   const person = personId ? index.byId.get(personId) : undefined
   const treeUrl = `/arbre/${data.tree.id}`
 
@@ -136,6 +140,9 @@ export default function PersonPage() {
                 { label: 'Voir dans l’arbre', icon: 'tree', onSelect: back },
                 { label: 'Lien de parenté avec…', icon: 'kinship', onSelect: () => navigate(kinUrl()) },
                 ...(canEdit ? [{ label: 'Ajouter des documents', icon: 'upload' as const, onSelect: () => setUploading(true) }] : []),
+                ...(canEdit && worthSearching(person)
+                  ? [{ label: 'Chercher son décès (INSEE)', icon: 'search' as const, onSelect: () => setInsee(true) }]
+                  : []),
                 ...(canEdit ? [{ label: 'Supprimer de l’arbre', icon: 'delete' as const, danger: true, onSelect: remove }] : []),
               ]}
             />
@@ -198,6 +205,31 @@ export default function PersonPage() {
           </div>
           <DocumentGrid documents={docs} emptyText="Aucun document pour le moment. Ajoutez des photos, des actes ou des lettres." />
         </section>
+
+        {searchLinks(person).length > 0 && (
+          <section>
+            <h3 className="section-title">Chercher sur Internet</h3>
+            <p className="supporting-text">La recherche s’ouvre dans votre navigateur, déjà remplie avec son nom et ses dates.</p>
+            <div className="chip-row search-links">
+              {canEdit && worthSearching(person) && (
+                <button className="tonal" onClick={() => setInsee(true)}>
+                  <Icon name="search" />
+                  Fichier des décès (INSEE)
+                </button>
+              )}
+              {searchLinks(person).map((l) => (
+                <button
+                  key={l.site}
+                  className="tonal"
+                  onClick={() => openLink(l.url).catch((err: Error) => snackbar(err.message))}
+                >
+                  <Icon name="open" />
+                  {l.site}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
 
         <section className="family-grid">
           <div>
@@ -264,6 +296,20 @@ export default function PersonPage() {
           onClose={() => setEditUnion(null)}
           onSave={async (v) => {
             if (await change('Modification de l’union', [{ op: 'update_union', id: editUnion.id, values: v }])) setEditUnion(null)
+          }}
+        />
+      )}
+      {insee && (
+        <InseeSearchDialog
+          person={person}
+          onClose={() => setInsee(false)}
+          onApply={async (values, label) => {
+            // l'aperçu habituel, puis l'enregistrement dans l'historique (annulable)
+            setInsee(false)
+            await change(label, [{ op: 'update_person', id: person.id, values }], {
+              intro: 'Informations reprises du fichier des décès de l’INSEE.',
+              doneText: 'Fiche complétée avec le fichier des décès.',
+            })
           }}
         />
       )}

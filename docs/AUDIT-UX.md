@@ -10,7 +10,7 @@ Statistiques et Synchronisation, arrivés dans `main` pendant l'audit, ont été
 les règles. Pas encore dans `main`, donc non vus : Histoire de sa vie, Impression de l'arbre. Les règles ci-dessous
 s'appliquent aussi à eux.
 
-Statut : **fait** = corrigé dans la PR de l'audit ; **plus tard** = recommandé, pas encore fait.
+Statut : **fait** = corrigé (P0 et P1 dans la PR #26, finitions P2 dans la PR suivante).
 
 ## Ce qui va bien
 
@@ -112,17 +112,18 @@ que les textes qu'ils annoncent. Recommandation : aligner textes et boutons de s
 
 11. Panneau de l'arbre : « né en 1987 » puis « Né à Montmorency » (majuscule incohérente, l'année répétée). — fait
 12. Réglages : la ligne « version » n'est pas alignée sur le reste. — fait
-13. Fiche : l'icône « délier » (maillon cassé) à côté de chaque parent, conjoint et enfant est peu parlante
-    et très exposée. L'aperçu protège du clic par erreur, mais une action rare devrait passer par un menu ⋮
-    par ligne. — plus tard
+13. Fiche : l'icône « délier » (maillon cassé) à côté de chaque parent, conjoint et enfant était peu parlante
+    et très exposée. Elle passe dans un menu ⋮ par ligne (« Retirer ce lien », et « Modifier l'union » pour
+    un conjoint). — fait
 14. Documents : titres des vignettes coupés à deux lignes (« Mariage d'André Victor Leroy et… »).
-    Trois lignes, ou le titre complet en info-bulle. — plus tard
-15. Largeurs de contenu différentes d'un écran à l'autre (Découvrir, Recherches, Réglages ne commencent pas
-    au même endroit). Une seule largeur de lecture pour tous les écrans « liste ». — plus tard
-16. Écran d'accueil (« Mes arbres ») : il n'est atteignable que depuis Réglages. Ajouter le nom de l'arbre
-    et un retour vers « Mes arbres » en haut de l'écran Arbre quand il y a plusieurs arbres. — plus tard
-17. Carte : les noms de pays s'affichent dans leur langue (fond OpenStreetMap standard). Un fond en français
-    serait plus lisible. — plus tard
+    Trois lignes, titre complet en info-bulle, vignettes d'une rangée à la même hauteur. — fait
+15. Largeurs de contenu différentes d'un écran à l'autre (Recherches, Vérifier, filtres de Documents ne commençaient
+    pas au même endroit que Découvrir). Règle unique : textes et commandes à `--gutter` du bord, seules les cartes
+    et bandeaux vont au bord. — fait
+16. Écran d'accueil (« Mes arbres ») atteignable seulement depuis Réglages. Quand il y a plusieurs arbres, le panneau
+    de l'écran Arbre montre le nom de l'arbre ouvert et un bouton « Changer ». — fait
+17. Carte : les noms de pays s'affichaient dans leur langue. Fond « OSM France » (noms en français) ; les tuiles
+    sont gardées dans un nouveau dossier `tuiles-fr/`, l'ancien `tuiles/` peut être supprimé. — fait
 
 ## Règles à garder pour les prochains écrans
 

@@ -614,7 +614,8 @@ pub fn run() {
             let conn = db::open(&data_dir.join("genealogie.sqlite3"))?;
             app.manage(AppState {
                 conn: Mutex::new(conn),
-                tiles_dir: data_dir.join("tuiles"),
+                // fond OSM France (noms en français) ; l'ancien dossier « tuiles » (fond international) n'est plus lu
+                tiles_dir: data_dir.join("tuiles-fr"),
                 data_dir,
                 docs_dir,
             });

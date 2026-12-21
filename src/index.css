@@ -1551,3 +1551,90 @@ body:has(.update-banner) .snackbar {
 .list-item .anniversary-day::first-letter {
   text-transform: uppercase;
 }
+
+/* ---------- Vérifier l'arbre ---------- */
+.check-page {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.check-page > .segmented {
+  justify-self: start;
+}
+.check-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.check-item {
+  display: grid;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: var(--md-shape-md);
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface);
+}
+.check-item.hidden {
+  opacity: 0.6;
+}
+.check-head {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+.check-head .text {
+  display: grid;
+  gap: 4px;
+}
+.check-head .headline {
+  font: var(--md-title-medium);
+}
+.check-head .supporting {
+  color: var(--md-on-surface-variant);
+}
+.check-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--md-shape-full);
+}
+.check-item.erreur .check-icon {
+  color: var(--md-on-error-container);
+  background: var(--md-error-container);
+}
+.check-item.attention .check-icon {
+  color: var(--md-on-tertiary-container);
+  background: var(--md-tertiary-container);
+}
+.check-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-left: 56px;
+}
+.duplicate .check-actions,
+.duplicate .duplicate-reasons {
+  padding-left: 0;
+}
+.duplicate-people {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.duplicate-people .list-item {
+  border-radius: var(--md-shape-md);
+}
+.duplicate-reasons {
+  margin: 0;
+}
+.duplicate-reasons strong::first-letter {
+  text-transform: uppercase;
+}
+.show-hidden {
+  justify-self: start;
+  margin-top: 8px;
+}

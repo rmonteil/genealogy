@@ -178,6 +178,10 @@ export default function PersonPage() {
                 <Icon name="timeline" />
                 Frise de sa vie
               </button>
+              <button className="tonal" onClick={() => navigate(`${treeUrl}/personne/${person.id}/histoire`)}>
+                <Icon name="story" />
+                Histoire de sa vie
+              </button>
               {person.wikipedia_url && (
                 <button className="tonal wiki-button" onClick={() => showWiki(person.wikipedia_url)}>
                   <Icon name="public" />

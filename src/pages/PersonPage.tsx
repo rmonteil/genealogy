@@ -8,6 +8,7 @@ import InseeSearchDialog from '../components/InseeSearchDialog'
 import Menu from '../components/Menu'
 import Modal from '../components/Modal'
 import PersonForm, { toInput } from '../components/PersonForm'
+import { PersonSources } from '../components/sources'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
 import { useChangePreview } from '../components/ChangePreview'
@@ -213,6 +214,7 @@ export default function PersonPage() {
           <DocumentGrid documents={docs} emptyText="Aucun document pour le moment. Ajoutez des photos, des actes ou des lettres." />
         </section>
 
+        <PersonSources person={person} />
         {searchLinks(person).length > 0 && (
           <section>
             <h3 className="section-title">Chercher sur Internet</h3>

@@ -25,7 +25,8 @@ export default function TopAppBar({
     return () => removeEventListener('scroll', update)
   }, [])
   return (
-    <header className={scrolled ? 'app-bar scrolled' : 'app-bar'}>
+    // recherche + boutons : sur téléphone, la recherche passe sur une seconde ligne et le titre réapparaît
+    <header className={['app-bar', scrolled && 'scrolled', children && actions && 'split'].filter(Boolean).join(' ')}>
       <div className="app-bar-row">
         {onBack && (
           <button className="icon-button nav-icon" onClick={onBack} aria-label="Retour" title="Retour">
@@ -35,7 +36,7 @@ export default function TopAppBar({
         {children ? (
           <>
             {/* écran sans titre visible (barre de recherche) : titre lu par les lecteurs d'écran */}
-            {title && <h1 className="visually-hidden">{title}</h1>}
+            {title && <h1 className="app-bar-hidden-title">{title}</h1>}
             <div className="app-bar-slot">{children}</div>
           </>
         ) : (

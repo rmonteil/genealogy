@@ -1,0 +1,331 @@
+/*
+ * Les écrans qui chargent leur propre feuille (frise.css, statistiques.css…) la chargent après celle-ci :
+ * les règles qui les modifient sont préfixées par .content pour passer devant.
+ *
+ * Adaptations aux écrans étroits (téléphone, tablette en portrait) et aux écrans tactiles.
+ * Chargé après index.css. Audit et règles : docs/AUDIT-RESPONSIVE.md.
+ *
+ * Paliers : < 600 px téléphone (barre en bas), 600–899 px tablette en portrait (rail, panneaux empilés),
+ * ≥ 900 px tablette en paysage et ordinateur (panneau latéral à gauche).
+ */
+
+/* ---------- Pour toutes les tailles ---------- */
+
+/* Les grilles d'écran ne s'élargissent jamais au-delà de la fenêtre (un long titre dans un bouton
+   faisait déborder toute la page vers la droite). */
+.sources-page,
+.check-page,
+.workspace,
+.modal-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Boutons qui contiennent des phrases : le texte passe à la ligne au lieu de sortir du cadre. */
+.segmented button,
+.source-head,
+button.timeline-card,
+.kin-chip,
+button.list-item,
+.check-head,
+.import-banner button {
+  white-space: normal;
+}
+
+.segmented button {
+  text-align: center;
+  line-height: 1.25;
+  padding-block: 4px;
+  min-height: 48px;
+}
+
+/* Bouton d'action de la barre d'app : libellé visible sur grand écran, icône seule sur téléphone. */
+.app-bar-hidden-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Écran tactile : des cibles d'au moins 48 px ---------- */
+
+@media (pointer: coarse) {
+  .chip {
+    min-height: 48px;
+  }
+
+  button.text,
+  .button.text {
+    min-height: 48px;
+  }
+}
+
+/* ---------- Tablette en portrait et téléphone (< 900 px) ---------- */
+
+@media (max-width: 899px) {
+  /* Arbre et carte : le dessin en haut, le panneau dessous, chacun avec sa propre zone qui défile.
+     Avant, la carte n'avait aucune hauteur (invisible) et le panneau de l'arbre poussait la page. */
+  .tree-screen {
+    height: calc(100dvh - var(--navbar-h) - var(--inset-bottom));
+  }
+
+  .tree-page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+    padding: 0 8px 8px;
+  }
+
+  .tree-canvas,
+  .map-canvas {
+    height: auto;
+    order: -1;
+    min-height: 0;
+  }
+
+  .side-pane {
+    padding: 12px 8px 16px;
+  }
+
+  /* Rapports : pas de dessin à faire glisser, toute la page défile (réglages puis aperçu du papier) */
+  .tree-screen:has(.report-preview) {
+    height: auto;
+  }
+
+  .tree-page:has(.report-preview) {
+    grid-template-rows: none;
+  }
+
+  .tree-page:has(.report-preview) .side-pane {
+    overflow: visible;
+  }
+
+  .report-preview {
+    overflow: visible;
+    padding: 12px;
+  }
+
+  .side-pane .focus-summary .avatar {
+    display: none;
+  }
+
+  .focus-summary h2 {
+    margin-top: 0;
+  }
+
+  /* Parenté : les chemins des deux personnes tiennent côte à côte en rétrécissant leurs cartes */
+  .kin-columns {
+    gap: 12px;
+  }
+
+  .kin-column {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .kin-chip {
+    width: min(16rem, 100%);
+  }
+
+  /* Imprimer l'arbre : réglages puis aperçu, l'un sous l'autre (l'aperçu était écrasé à 48 px de large) */
+  .content .print-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .content .print-preview {
+    position: static;
+    min-height: 0;
+    padding: 16px;
+  }
+
+  .content .print-preview img.portrait {
+    height: auto;
+    width: 100%;
+    max-height: none;
+  }
+
+  .content .stats-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
+  }
+}
+
+@media (min-width: 600px) and (max-width: 899px) {
+  .tree-screen {
+    height: 100dvh;
+  }
+}
+
+/* ---------- Téléphone (< 600 px) ---------- */
+
+@media (max-width: 599px) {
+  /* Barre d'app avec une recherche ET des boutons : titre et boutons en haut, recherche pleine largeur dessous. */
+  .app-bar.split .app-bar-row {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: var(--appbar-h);
+    padding-bottom: 8px;
+  }
+
+  .app-bar.split .app-bar-hidden-title {
+    position: static;
+    width: auto;
+    height: var(--appbar-h);
+    line-height: var(--appbar-h);
+    clip-path: none;
+    flex: 1;
+    min-width: 0;
+    text-overflow: ellipsis;
+    font: var(--md-title-large);
+    line-height: var(--appbar-h);
+    color: var(--md-on-surface);
+  }
+
+  .app-bar.split .app-bar-slot {
+    order: 3;
+    flex-basis: 100%;
+    padding-right: 12px;
+  }
+
+  .app-bar .zoom-level {
+    display: none;
+  }
+
+  /* bouton à libellé de la barre d'app : icône seule (le libellé reste pour les lecteurs d'écran) */
+  .app-bar-actions .wide-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .app-bar-actions button:has(.wide-label),
+  .app-bar-actions .button:has(.wide-label) {
+    width: 48px;
+    padding: 0;
+    margin-right: 4px;
+  }
+
+  .app-bar-actions > :not(.icon-button):last-child:has(.wide-label) {
+    margin-right: 4px;
+  }
+
+  /* Dialogues en plein écran : toute la largeur pour saisir, boutons toujours visibles en bas. */
+  dialog.modal,
+  dialog.modal-wide {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border-radius: 0;
+    padding-top: var(--inset-top);
+    padding-bottom: var(--inset-bottom);
+  }
+
+  .modal-body {
+    padding: 8px var(--gutter) 24px;
+  }
+
+  .modal-body .form-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin: 8px calc(-1 * var(--gutter)) -24px;
+    padding: 12px var(--gutter);
+    background: var(--md-surface-container-high);
+    border-top: 1px solid var(--md-outline-variant);
+  }
+
+  .basic-dialog {
+    width: calc(100vw - 32px);
+    padding: 20px;
+  }
+
+  .dialog-actions {
+    flex-wrap: wrap;
+  }
+
+  /* Choix exclusifs (segmented) : la coche prend trop de place, la couleur suffit à montrer le choix */
+  .segmented button .icon {
+    display: none;
+  }
+
+  .segmented button {
+    padding-inline: 8px;
+  }
+
+  /* Frise : colonne des années plus étroite pour laisser la place aux cartes */
+  .content .timeline-head {
+    flex-wrap: wrap;
+  }
+
+  .content .timeline-head .chip {
+    margin-left: auto;
+  }
+
+  .content .timeline-item {
+    grid-template-columns: 3.75rem minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+
+  .content .timeline::before {
+    left: calc(var(--gutter) + 4.375rem);
+  }
+
+  .content .timeline-card {
+    padding: 10px 12px;
+  }
+
+  /* Parenté : les deux personnes l'une sous l'autre */
+  .kin-slots {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kin-swap {
+    justify-self: center;
+    transform: rotate(90deg);
+  }
+
+  .kin-sentence {
+    font: var(--md-title-large);
+  }
+
+  /* Statistiques : barres avec libellé et valeur plus étroits */
+  .content .bar-row,
+  .content .generations .bar-row {
+    grid-template-columns: minmax(5rem, 1.2fr) minmax(3rem, 1fr) auto;
+    gap: 8px;
+  }
+
+  .report-preview .report-paper {
+    min-height: 0;
+    padding: 24px 16px;
+  }
+
+  /* Créer un arbre : le champ du nom prend toute la largeur, le bouton dessous */
+  .inline-form {
+    flex-wrap: wrap;
+  }
+
+  .inline-form > .field,
+  .inline-form > input,
+  .inline-form > label {
+    flex: 1 1 100%;
+  }
+
+  /* Sources : le nombre de fiches passe sous le titre */
+  .source-head {
+    flex-wrap: wrap;
+  }
+
+  .import-banner {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 599px) {
+  .inline-form .field input {
+    width: 100%;
+  }
+}

@@ -47,7 +47,7 @@ export default function StoryPage() {
         actions={
           <button className="tonal" onClick={copy} title="Pour le coller dans un courrier ou un document">
             <Icon name="copy" />
-            Copier le texte
+            <span className="wide-label">Copier le texte</span>
           </button>
         }
       />

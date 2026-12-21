@@ -8,6 +8,7 @@ import { isDesktop } from './lib/api'
 import { TreeProvider } from './lib/TreeContext'
 import { UpdateProvider } from './lib/updates'
 import UpdateBanner from './components/UpdateBanner'
+import DiscoverPage from './pages/DiscoverPage'
 import DocumentsPage from './pages/DocumentsPage'
 import FamousPage from './pages/FamousPage'
 import PersonPage from './pages/PersonPage'
@@ -50,6 +51,7 @@ function AppRoutes() {
       <Route path="arbre/:treeId" element={<TreeRoute />}>
         <Route index element={<TreePage />} />
         <Route path="personne/:personId" element={<PersonPage />} />
+        <Route path="decouvrir" element={<DiscoverPage />} />
         <Route path="documents" element={<DocumentsPage />} />
         <Route path="recherches" element={<WorkspacePage />} />
         <Route path="connues" element={<FamousPage />} />
@@ -63,6 +65,7 @@ function AppRoutes() {
 
 const DESTINATIONS: Array<{ to: string; label: string; icon: IconName; iconOn: IconName; end?: boolean }> = [
   { to: '', label: 'Arbre', icon: 'tree', iconOn: 'tree-fill', end: true },
+  { to: 'decouvrir', label: 'Découvrir', icon: 'explore', iconOn: 'explore-fill' },
   { to: 'documents', label: 'Documents', icon: 'folder', iconOn: 'folder-fill' },
   { to: 'recherches', label: 'Recherches', icon: 'lightbulb', iconOn: 'lightbulb-fill' },
   { to: 'connues', label: 'Célébrités', icon: 'star', iconOn: 'star-fill' },

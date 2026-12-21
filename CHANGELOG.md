@@ -1,25 +1,53 @@
 # Nouveautés
 
-## Prochaine version
-
-- **Aperçu avant d'enregistrer** : chaque modification de l'arbre (fiche, lien, union, document,
-  hypothèse validée…) est d'abord montrée « avant / après » ; rien ne change tant qu'on n'a pas validé.
-- **Historique des modifications** : nouvel écran « Historique » pour annuler une modification,
-  la rétablir, ou faire revenir l'arbre à son état d'avant. Un bouton « Annuler » apparaît aussi
-  juste après chaque enregistrement.
-- **Qui a lu l'acte ?** : une source citée dit si l'acte a été lu par une personne, par une IA
-  (à vérifier) ou par une IA puis relu. L'écran Sources montre d'un coup les lectures à relire.
-- **Niveau de preuve** : sur la fiche, la naissance, le mariage et le décès disent s'ils sont
-  vus sur l'acte, d'après un relevé, à vérifier ou sans source.
-
 ## 0.3.0
 
-- **Carte des lieux** : nouvel onglet « Carte » avec les lieux de naissance, de mariage et de décès de la famille.
-  Un clic sur un lieu montre qui y a vécu. Les lieux sont cherchés une fois sur Internet puis gardés sur l'ordinateur :
-  la carte marche aussi sans connexion. Un lieu mal placé se corrige à la main.
+Plus simple à parcourir
+- **Huit onglets seulement** (Arbre, Lignées, Découvrir, Documents, Carte, Recherches, Vérifier,
+  Réglages), avec des libellés plus lisibles. La sauvegarde et l'historique sont dans Réglages › Cet arbre.
+- **Changer d'arbre** directement depuis l'écran Arbre quand il y en a plusieurs.
+- Sur la fiche, « Retirer ce lien » et « Modifier l'union » sont rangés dans un menu ⋮ ; les titres de
+  documents tiennent sur trois lignes ; les marges sont les mêmes partout.
+
+Rien ne change sans votre accord
+- **Aperçu avant d'enregistrer** : chaque modification de l'arbre (fiche, lien, union, document,
+  hypothèse validée…) est d'abord montrée « avant / après » ; rien ne change tant qu'on n'a pas validé.
+- **Historique des modifications** : écran « Historique » pour annuler une modification, la rétablir,
+  ou faire revenir l'arbre à son état d'avant. Un bouton « Annuler » apparaît juste après chaque enregistrement.
+
+Voir l'arbre autrement
+- **Lignées** : éventail des ancêtres, sablier, descendance et liste Sosa.
+- **Carte des lieux** : les lieux de naissance, de mariage et de décès de la famille, avec les noms en
+  français. Un clic sur un lieu montre qui y a vécu. Les lieux sont gardés sur l'ordinateur : la carte
+  marche aussi sans connexion. Un lieu mal placé se corrige à la main.
 - **Zoom de l'arbre avec Ctrl + molette**, centré sur la souris (et Ctrl + « + », « - », 0 au clavier).
-- **Photos dans l'arbre** : sans photo de profil choisie, la première photo où la personne est seule s'affiche dans sa case.
-- **Découvrir** : les anniversaires de la famille du jour et de la semaine.
+- **Photos dans l'arbre** : sans photo de profil choisie, la première photo où la personne est seule
+  s'affiche dans sa case.
+
+Découvrir
+- **Anniversaires** de la famille du jour et de la semaine.
+- **Lien de parenté** : on choisit deux personnes et l'app dit leur lien (cousin germain, grand-oncle,
+  cousin issu de germain, à la mode de Bretagne, par alliance…) avec le chemin dessiné.
+- **Frise de sa vie** : sur la fiche, la vie d'une personne année par année, avec ses âges et, si on veut,
+  les grands événements de l'histoire de France de son vivant.
+- **Histoire de sa vie** : un petit récit écrit à partir de la fiche (sans IA ni Internet), à relire et copier.
+- **Statistiques** : prénoms et métiers les plus fréquents, communes, longévité, ancêtres retrouvés par génération.
+- **Imprimer l'arbre** : l'arbre d'une personne en PDF, du A4 à la grande affiche A0, prêt pour l'imprimeur.
+- **Rapports à imprimer** : livre de famille, fiches individuelles, liste des éclairs.
+
+Chercher et prouver
+- **Vérifier** : les incohérences de dates et les doublons possibles, avec **fusion de deux fiches**.
+- **Sources** : chaque fait peut citer sa source (dépôt, registre, cote, vue…) et sa qualité ; les sources
+  sont aussi dans le GEDCOM. Sur la fiche, la naissance, le mariage et le décès disent s'ils sont vus sur
+  l'acte, d'après un relevé, à vérifier ou sans source.
+- **Qui a lu l'acte ?** : une source dit si l'acte a été lu par une personne, par une IA (à vérifier) ou
+  par une IA puis relu. L'écran Sources montre d'un coup les lectures à relire.
+- **Aide à la lecture des actes** par Claude Code installé sur l'ordinateur (avec votre abonnement, sans clé).
+- **Chercher un décès** dans le fichier INSEE, et ouvrir Geneanet ou FamilySearch depuis une fiche.
+
+Partager
+- **Site familial** en lecture seule à envoyer à la famille (les vivants n'y montrent que leur nom).
+- **Synchroniser un arbre** entre plusieurs ordinateurs par un dossier partagé, avec aperçu de ce qui arrive.
 
 ## 0.2.0
 

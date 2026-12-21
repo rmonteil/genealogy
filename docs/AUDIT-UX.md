@@ -1,0 +1,136 @@
+# Audit UX/UI avant la 0.3.0
+
+21 décembre 2026. Audit fait sur la vraie application (Tauri, version de développement à jour de `main`),
+avec l'arbre réel de la famille (583 personnes, 15 actes), fenêtre de 1280 × 860, en clair et en sombre,
+puis en texte « Énorme » et dans la fenêtre minimale (800 × 600). Contrôles complétés par axe-core
+(WCAG 2.1 A/AA et bonnes pratiques) sur 17 écrans × 2 thèmes, par un parcours au clavier (Tab) et par une
+mesure des tailles de texte et de cibles.
+
+Statistiques et Synchronisation, arrivés dans `main` pendant l'audit, ont été vérifiés ensuite : ils suivent déjà
+les règles. Pas encore dans `main`, donc non vus : Histoire de sa vie, Impression de l'arbre. Les règles ci-dessous
+s'appliquent aussi à eux.
+
+Statut : **fait** = corrigé dans la PR de l'audit ; **plus tard** = recommandé, pas encore fait.
+
+## Ce qui va bien
+
+- Le style est cohérent d'un écran à l'autre : mêmes jetons M3, même barre d'app, mêmes listes, même bleu.
+  Le thème sombre est soigné, aucun écran n'a été oublié.
+- Aucun problème de contraste ni de libellé manquant relevé par axe-core sur les écrans standards.
+- Texte de base à 18 px par défaut, réglable jusqu'à 23 px ; boutons de 48 px ; anneau de focus visible.
+- Les modifications passent par un aperçu puis l'historique : les gestes risqués (délier un parent,
+  supprimer une fiche) sont rattrapables.
+- Les états vides expliquent quoi faire (« Si quelqu'un de la famille a une page Wikipédia, ouvrez sa fiche… »).
+- Le vocabulaire est simple et en français courant, sans jargon technique.
+
+## P0 : bloquant pour un public âgé
+
+### 1. Trop d'onglets dans la barre de gauche (11) — fait
+
+Arbre, Lignées, Découvrir, Documents, Carte, Recherches, Célébrités, Vérifier, Historique, Sauvegarde, Réglages :
+au-delà de 7 entrées, une personne âgée ne lit plus la liste, elle cherche. Plusieurs entrées sont rares
+(Célébrités, Historique) ou du même ordre (Sauvegarde, Réglages).
+
+Recommandation : 8 entrées, rangées par fréquence d'usage.
+
+| Avant | Après |
+| --- | --- |
+| Célébrités | carte « Personnes connues » dans **Découvrir**, à côté de Lien de parenté et Livre de famille |
+| Historique | section « Cet arbre » de **Réglages** (et toujours « Annuler » dans le message après chaque modification) |
+| Sauvegarde | section « Cet arbre » de **Réglages**, en premier |
+
+La barre garde : Arbre, Lignées, Découvrir, Documents, Carte, Recherches, Vérifier, Réglages.
+Les écrans enfants allument l'onglet parent (une fiche allume « Arbre », Sources allume « Documents »,
+Fusionner allume « Vérifier », Sauvegarde et Historique allument « Réglages ») : on sait toujours où l'on est.
+
+### 2. La barre de gauche déborde — fait
+
+- Fenêtre minimale (800 × 600) : Vérifier, Historique, Sauvegarde et Réglages sont coupés et
+  **inaccessibles** (la barre est fixe et ne défile pas).
+- Texte « Énorme » : les libellés sont rognés des deux côtés (« ocuments », « echerches », « auvegarde »),
+  la barre faisant 88 px quelle que soit la taille du texte.
+
+Recommandation : barre qui défile si besoin, largeur qui suit la taille du texte, entrées plus serrées
+quand la fenêtre est basse.
+
+### 3. L'éventail est illisible au-delà de 4 générations — fait
+
+À 5 générations (réglage par défaut) l'éventail est réduit à 83 % pour tenir : les noms des arrière-arrière-grands-parents
+s'affichent en 10 px environ, 12 px pour la génération d'avant. C'est le texte le plus petit de l'application,
+sur l'écran le plus « affectif ».
+
+Recommandation : 4 générations par défaut (le choix de l'utilisateur reste mémorisé), et des caractères
+plus grands à chaque génération.
+
+### 4. Boutons de zoom de la carte minuscules — fait
+
+Les boutons + et − de la carte font 30 × 30 px (la règle du projet est 48 px) et restent blancs en thème sombre :
+la règle CSS prévue était écrasée par celle de Leaflet.
+
+## P1 : gêne réelle, à corriger avant la version
+
+### 5. Le nom de l'onglet ne correspond pas au titre de l'écran — fait
+
+| Onglet | Titre affiché |
+| --- | --- |
+| Recherches | Espace de travail |
+| Célébrités | Personnes connues |
+| Carte | Carte des lieux |
+| Vérifier | Vérifier l'arbre |
+
+On clique sur « Recherches » et l'on arrive sur « Espace de travail » : on doute d'être au bon endroit.
+Recommandation : même mot dans l'onglet et dans le titre (« Recherches », « Personnes connues » partout,
+« Carte des lieux » et « Vérifier l'arbre » restent compréhensibles et commencent par le mot de l'onglet).
+
+### 6. Écrans sans titre — fait
+
+Arbre, Lignées, Documents et Sources remplacent le titre par la barre de recherche : un lecteur d'écran
+n'annonce pas l'écran (axe : `page-has-heading-one`), et l'écran Arbre n'a pas de zone principale
+(`landmark-one-main`). Recommandation : un titre caché pour les aides techniques, une zone `main` partout.
+
+### 7. Onze arrêts au clavier avant le contenu — fait
+
+Chaque écran commence par les onglets : il faut appuyer 11 fois sur Tab pour atteindre la recherche.
+Recommandation : un lien « Aller au contenu » qui apparaît au premier Tab.
+
+### 8. Documents : bouton « Sources » collé au bord, bouton flottant sur les vignettes — fait
+
+Le bouton « Sources » touche le bord droit de la fenêtre ; le bouton « Ajouter des documents » cache le bas
+de la dernière rangée de vignettes. Recommandation : marge à droite, espace sous la grille.
+
+### 9. Fiche : titres de section et textes décalés — fait
+
+Sur la fiche, les titres (« Documents et photos », « Sources », « Chercher sur Internet ») sont 16 px plus à droite
+que les textes qu'ils annoncent. Recommandation : aligner textes et boutons de section sur leur titre.
+
+### 10. Listes déroulantes coupées dans l'écran Arbre — fait
+
+« Jusqu'aux arrière-grands-pare… » : le choix est coupé dès le texte « Grand ». Recommandation : libellés courts
+(« 3 générations », « Arrière-grands-parents »…).
+
+## P2 : finitions
+
+11. Panneau de l'arbre : « né en 1987 » puis « Né à Montmorency » (majuscule incohérente, l'année répétée). — fait
+12. Réglages : la ligne « version » n'est pas alignée sur le reste. — fait
+13. Fiche : l'icône « délier » (maillon cassé) à côté de chaque parent, conjoint et enfant est peu parlante
+    et très exposée. L'aperçu protège du clic par erreur, mais une action rare devrait passer par un menu ⋮
+    par ligne. — plus tard
+14. Documents : titres des vignettes coupés à deux lignes (« Mariage d'André Victor Leroy et… »).
+    Trois lignes, ou le titre complet en info-bulle. — plus tard
+15. Largeurs de contenu différentes d'un écran à l'autre (Découvrir, Recherches, Réglages ne commencent pas
+    au même endroit). Une seule largeur de lecture pour tous les écrans « liste ». — plus tard
+16. Écran d'accueil (« Mes arbres ») : il n'est atteignable que depuis Réglages. Ajouter le nom de l'arbre
+    et un retour vers « Mes arbres » en haut de l'écran Arbre quand il y a plusieurs arbres. — plus tard
+17. Carte : les noms de pays s'affichent dans leur langue (fond OpenStreetMap standard). Un fond en français
+    serait plus lisible. — plus tard
+
+## Règles à garder pour les prochains écrans
+
+Ajoutées à `docs/DESIGN.md` :
+
+- Pas de nouvel onglet : un nouvel outil va dans l'écran qui lui correspond (souvent Découvrir), sous forme de carte.
+  La barre est limitée à 8 entrées.
+- Le titre de l'écran reprend le mot de l'onglet.
+- Aucun texte sous 14 px à l'écran, y compris dans les dessins (éventail, sablier, frise).
+- Tout écran sans titre visible a un titre caché (`<TopAppBar title>` avec une barre de recherche le fait seul).
+- Vérifier chaque écran en texte « Énorme » et dans la fenêtre minimale (800 × 600).

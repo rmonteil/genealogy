@@ -91,7 +91,7 @@ export default function ReportsPage() {
   const current = REPORTS.find((r) => r.id === report)!
 
   return (
-    <div className="tree-screen">
+    <main className="tree-screen">
       <TopAppBar
         title="Rapports à imprimer"
         onBack={back}
@@ -191,6 +191,6 @@ export default function ReportsPage() {
         <div className="report-preview">{doc}</div>
       </div>
       <PrintPortal>{doc}</PrintPortal>
-    </div>
+    </main>
   )
 }

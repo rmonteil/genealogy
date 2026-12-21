@@ -74,7 +74,7 @@ export default function SourcesPage() {
 
   return (
     <>
-      <TopAppBar onBack={() => navigate(`/arbre/${data.tree.id}/documents`)}>
+      <TopAppBar title="Sources" onBack={() => navigate(`/arbre/${data.tree.id}/documents`)}>
         <label className="search-bar">
           <Icon name="search" />
           <input type="search" placeholder="Rechercher une source" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher une source" />

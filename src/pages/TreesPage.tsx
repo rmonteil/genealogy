@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon'
+import Menu from '../components/Menu'
 import TopAppBar from '../components/TopAppBar'
 import { createTree, importFile, listTrees } from '../lib/api'
 import { JoinTreeDialog } from '../components/GoogleDrive'
 import { syncAvailable } from '../lib/sync'
+import { useDeleteTree } from '../lib/useDeleteTree'
 import type { Tree } from '../lib/types'
 
 type Row = Tree & { person_count: number }
@@ -17,6 +19,7 @@ export default function TreesPage() {
   const [joining, setJoining] = useState(false)
   const navigate = useNavigate()
   const autoOpened = useRef(false)
+  const removeTree = useDeleteTree()
 
   useEffect(() => {
     ;(async () => {
@@ -34,6 +37,15 @@ export default function TreesPage() {
       }
     })()
   }, [navigate])
+
+  async function remove(t: Row) {
+    setError(null)
+    try {
+      if (await removeTree(t)) setTrees((list) => list?.filter((x) => x.id !== t.id) ?? null)
+    } catch (err) {
+      setError((err as Error).message)
+    }
+  }
 
   async function importTree() {
     setImporting(true)
@@ -79,7 +91,7 @@ export default function TreesPage() {
         {error && <p className="error-text">{error}</p>}
         <ul className="list">
           {trees?.map((t) => (
-            <li key={t.id}>
+            <li key={t.id} className="tree-row">
               <Link to={`/arbre/${t.id}`} className="list-item ripple">
                 <span className="list-icon"><Icon name="tree" /></span>
                 <span className="text">
@@ -89,6 +101,10 @@ export default function TreesPage() {
                   </span>
                 </span>
               </Link>
+              <Menu
+                label={`Actions pour l’arbre ${t.name}`}
+                items={[{ label: 'Supprimer l’arbre', icon: 'delete', danger: true, onSelect: () => void remove(t) }]}
+              />
             </li>
           ))}
         </ul>

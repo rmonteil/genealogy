@@ -8,6 +8,10 @@ Carte des lieux
 - Un lieu écrit de deux façons (« Meurthe-et-Moselle » et « Meurthe et Moselle », apostrophes droites ou
   courbes) n'apparaît plus qu'une fois, sous l'orthographe la plus fréquente.
 
+Mes arbres
+- On peut **supprimer un arbre** directement depuis la liste « Mes arbres » (menu ⋮ au bout de chaque arbre), avec
+  la même confirmation que dans l'arbre (recopier son nom).
+
 Sur téléphone et tablette
 - La **carte des lieux** s'affiche enfin sur téléphone et sur tablette tenue en hauteur (elle était invisible) :
   la carte en haut, la liste des lieux dessous.

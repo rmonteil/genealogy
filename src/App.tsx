@@ -19,6 +19,7 @@ import PersonPage from './pages/PersonPage'
 import ReportsPage from './pages/ReportsPage'
 import SettingsPage from './pages/SettingsPage'
 import StatsPage from './pages/StatsPage'
+import StoryPage from './pages/StoryPage'
 import BackupPage from './pages/BackupPage'
 import TimelinePage from './pages/TimelinePage'
 import CheckPage from './pages/CheckPage'
@@ -65,6 +66,7 @@ function AppRoutes() {
         <Route index element={<TreePage />} />
         <Route path="personne/:personId" element={<PersonPage />} />
         <Route path="personne/:personId/frise" element={<TimelinePage />} />
+        <Route path="personne/:personId/histoire" element={<StoryPage />} />
         <Route path="decouvrir" element={<DiscoverPage />} />
         <Route path="lignees" element={<LineagePage />} />
         <Route path="parente" element={<KinshipPage />} />

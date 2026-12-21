@@ -1,14 +1,9 @@
 import { useMemo, useRef, useState, type DragEvent } from 'react'
 import {
-  deleteDocument,
   guessKind,
-  linkDocument,
   MAX_FILE_MB,
   openDocument,
   saveDocumentCopy,
-  unlinkDocument,
-  updateDocument,
-  updatePerson,
   uploadDocument,
 } from '../lib/api'
 import { fullName } from '../lib/family'
@@ -17,6 +12,7 @@ import type { DocumentKind, DocumentRow } from '../lib/types'
 import Icon from './Icon'
 import type { IconName } from './icons'
 import Modal from './Modal'
+import { useChangePreview } from './ChangePreview'
 import { personLabel } from './PersonCard'
 import { useUi } from './ui'
 
@@ -73,8 +69,9 @@ export function DocumentGrid({ documents, emptyText }: { documents: DocumentRow[
 // Visionneuse
 // ---------------------------------------------------------------------
 function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => void }) {
-  const { data, index, canEdit, reload } = useTree()
-  const { confirm, snackbar } = useUi()
+  const { data, index, canEdit } = useTree()
+  const { snackbar } = useUi()
+  const { change } = useChangePreview()
   const urls = useDocumentUrls([doc.storage_path])
   const url = urls[doc.storage_path]
   const [editing, setEditing] = useState(false)
@@ -90,23 +87,16 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
     .sort((a, b) => fullName(a).localeCompare(fullName(b), 'fr'))
 
   async function save() {
-    await updateDocument(doc.id, { title, kind, doc_date: docDate, description })
-    setEditing(false)
-    await reload()
+    if (await change(`Document « ${doc.title || 'Sans titre'} »`, [{ op: 'update_document', id: doc.id, values: { title, kind, doc_date: docDate, description } }])) setEditing(false)
   }
 
   async function remove() {
-    const ok = await confirm({
-      title: 'Supprimer ce document ?',
-      text: `« ${doc.title || 'Sans titre'} » sera définitivement supprimé de l’ordinateur.`,
+    const done = await change(`Suppression du document « ${doc.title || 'Sans titre'} »`, [{ op: 'delete_document', id: doc.id }], {
+      intro: 'Le document sera retiré de l’arbre. Vous pourrez le faire revenir depuis l’historique.',
       confirmLabel: 'Supprimer',
-      danger: true,
+      doneText: 'Document supprimé.',
     })
-    if (!ok) return
-    await deleteDocument(doc)
-    onClose()
-    await reload()
-    snackbar('Document supprimé.')
+    if (done) onClose()
   }
 
   return (
@@ -183,11 +173,11 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
                     className="icon-button small"
                     title="Utiliser comme photo de profil"
                     aria-label={`Utiliser comme photo de profil de ${fullName(index.byId.get(id))}`}
-                    onClick={async () => {
-                      await updatePerson(id, { photo_document_id: doc.id })
-                      await reload()
-                      snackbar(`Photo de profil de ${fullName(index.byId.get(id))} mise à jour.`)
-                    }}
+                    onClick={() =>
+                      change(`Photo de profil de ${fullName(index.byId.get(id))}`, [{ op: 'update_person', id, values: { photo_document_id: doc.id } }], {
+                        doneText: `Photo de profil de ${fullName(index.byId.get(id))} mise à jour.`,
+                      })
+                    }
                   >
                     <Icon name="camera" size={18} />
                   </button>
@@ -197,10 +187,9 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
                     className="icon-button small"
                     aria-label={`Retirer ${fullName(index.byId.get(id))}`}
                     title="Retirer"
-                    onClick={async () => {
-                      await unlinkDocument(doc.id, id)
-                      await reload()
-                    }}
+                    onClick={() =>
+                      change(`Document « ${doc.title || 'Sans titre'} » détaché de ${fullName(index.byId.get(id))}`, [{ op: 'unlink_document', document_id: doc.id, person_id: id }])
+                    }
                   >
                     <Icon name="close" size={18} />
                   </button>
@@ -218,7 +207,9 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
                   {others.map((p) => <option key={p.id} value={p.id}>{personLabel(p)}</option>)}
                 </select>
               </label>
-              <button className="tonal" disabled={!addId} onClick={async () => { await linkDocument(data.tree.id, doc.id, addId); setAddId(''); await reload() }}>
+              <button className="tonal" disabled={!addId} onClick={async () => {
+                  if (await change(`Document « ${doc.title || 'Sans titre'} » rattaché à ${fullName(index.byId.get(addId))}`, [{ op: 'link_document', document_id: doc.id, person_id: addId }])) setAddId('')
+                }}>
                 Ajouter
               </button>
             </div>

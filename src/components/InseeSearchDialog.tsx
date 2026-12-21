@@ -10,8 +10,8 @@ import Modal from './Modal'
 interface Props {
   person: Person
   onClose: () => void
-  /** enregistre les valeurs retenues (après l'aperçu validé) */
-  onApply: (values: Partial<PersonInput>, summary: string) => Promise<void>
+  /** passe les valeurs retenues à l'aperçu de l'historique, qui les enregistre si on valide */
+  onApply: (values: Partial<PersonInput>, label: string) => Promise<void>
 }
 
 /**
@@ -188,8 +188,7 @@ function ReviewChanges({
     setError(null)
     try {
       const picked = changes.filter((_, i) => kept.has(i))
-      await onApply(valuesFor(person, picked), `Décès INSEE pour ${fullName(person)}`)
-      onClose()
+      await onApply(valuesFor(person, picked), `Fichier des décès INSEE : ${fullName(person)}`)
     } catch (e) {
       setError((e as Error).message)
       setBusy(false)
@@ -197,10 +196,10 @@ function ReviewChanges({
   }
 
   return (
-    <Modal title="Aperçu des changements" onClose={onClose} wide>
+    <Modal title="Choisir ce qu’il faut reprendre" onClose={onClose} wide>
       <p className="supporting-text">
         Voici ce que l’acte de décès de {record.first_names} {record.last_name} changerait sur la fiche de {fullName(person)}. Décochez ce
-        que vous ne voulez pas garder. Rien n’est enregistré avant d’appuyer sur « Enregistrer ».
+        que vous ne voulez pas garder. Vous verrez ensuite l’aperçu final avant d’enregistrer, et vous pourrez toujours annuler.
       </p>
       <button className="text" onClick={() => openLink(record.url)}>
         <Icon name="open" size={18} />
@@ -209,7 +208,7 @@ function ReviewChanges({
       {changes.length === 0 ? (
         <p className="notice">La fiche contient déjà toutes ces informations.</p>
       ) : (
-        <ul className="change-list">
+        <ul className="insee-changes">
           {changes.map((c, i) => (
             <li key={c.field}>
               <label className="change-row">
@@ -247,7 +246,7 @@ function ReviewChanges({
           Autre résultat
         </button>
         <button className="primary" onClick={apply} disabled={busy || kept.size === 0}>
-          {busy ? 'Enregistrement…' : 'Enregistrer'}
+          Continuer
         </button>
       </div>
     </Modal>

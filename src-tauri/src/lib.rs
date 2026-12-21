@@ -8,6 +8,7 @@ mod dates;
 mod db;
 mod gedcom;
 mod online;
+mod history;
 mod places;
 mod storage;
 mod workspace;
@@ -37,6 +38,23 @@ impl AppState {
 
 type S<'a> = State<'a, AppState>;
 
+/// Écriture gardée dans l'historique des modifications (annulable).
+fn rec<T>(state: &AppState, label: &str, f: impl FnOnce(&Connection) -> Res<T>) -> Res<T> {
+    Ok(history::record(&mut *state.db()?, label, "local", f)?.0)
+}
+
+/// « Jean Monteil », pour les libellés de l'historique.
+fn person_name(conn: &Connection, id: &str) -> String {
+    conn.query_row(
+        "select trim(first_names || ' ' || last_name) from persons where id = ?1",
+        [id],
+        |r| r.get::<_, String>(0),
+    )
+    .ok()
+    .filter(|s| !s.is_empty())
+    .unwrap_or_else(|| "une personne".into())
+}
+
 // ---------- Arbres ----------
 #[tauri::command(rename_all = "snake_case")]
 fn list_trees(state: S) -> Res<Vec<TreeSummary>> {
@@ -50,17 +68,21 @@ fn create_tree(state: S, name: String) -> Res<Tree> {
 
 #[tauri::command(rename_all = "snake_case")]
 fn rename_tree(state: S, id: String, name: String) -> Res<()> {
-    db::rename_tree(&*state.db()?, &id, &name)
+    rec(&state, "Nouveau nom de l’arbre", |c| db::rename_tree(c, &id, &name))
 }
 
 #[tauri::command(rename_all = "snake_case")]
 fn set_root_person(state: S, tree_id: String, person_id: Option<String>) -> Res<()> {
-    db::set_root_person(&*state.db()?, &tree_id, person_id.as_deref())
+    rec(&state, "Changement de la personne centrale", |c| db::set_root_person(c, &tree_id, person_id.as_deref()))
 }
 
 #[tauri::command(rename_all = "snake_case")]
 fn delete_tree(state: S, id: String) -> Res<()> {
-    db::delete_tree(&*state.db()?, &id)?;
+    {
+        let conn = state.db()?;
+        db::delete_tree(&conn, &id)?;
+        history::forget_tree(&conn, &id)?;
+    }
     // le dossier de l'arbre contient tous ses fichiers
     if let Some(dir) = storage::resolve(&state.docs_dir, &id) {
         let _ = std::fs::remove_dir_all(dir);
@@ -105,27 +127,30 @@ fn insee_forget_account(state: S) {
 // ---------- Personnes et liens ----------
 #[tauri::command(rename_all = "snake_case")]
 fn create_person(state: S, tree_id: String, input: Person) -> Res<Person> {
-    db::create_person(&*state.db()?, &tree_id, input)
+    let label = format!("Ajout de {} {}", input.first_names.trim(), input.last_name.trim());
+    rec(&state, label.trim(), |c| db::create_person(c, &tree_id, input))
 }
 
 #[tauri::command(rename_all = "snake_case")]
 fn update_person(state: S, id: String, values: Map<String, Value>) -> Res<()> {
-    db::update_person(&*state.db()?, &id, &values)
+    let label = format!("Fiche de {}", person_name(&*state.db()?, &id));
+    rec(&state, &label, |c| db::update_person(c, &id, &values))
 }
 
 #[tauri::command(rename_all = "snake_case")]
 fn delete_person(state: S, id: String) -> Res<()> {
-    db::delete_person(&*state.db()?, &id)
+    let label = format!("Suppression de {}", person_name(&*state.db()?, &id));
+    rec(&state, &label, |c| db::delete_person(c, &id))
 }
 
 #[tauri::command(rename_all = "snake_case")]
 fn add_parent_link(state: S, tree_id: String, parent_id: String, child_id: String) -> Res<()> {
-    db::add_parent_link(&*state.db()?, &tree_id, &parent_id, &child_id)
+    rec(&state, "Ajout d’un lien parent-enfant", |c| db::add_parent_link(c, &tree_id, &parent_id, &child_id))
 }
 
 #[tauri::command(rename_all = "snake_case")]
 fn remove_parent_link(state: S, parent_id: String, child_id: String) -> Res<()> {
-    db::remove_parent_link(&*state.db()?, &parent_id, &child_id)
+    rec(&state, "Suppression d’un lien parent-enfant", |c| db::remove_parent_link(c, &parent_id, &child_id))
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -140,18 +165,18 @@ fn add_union(state: S, tree_id: String, person1_id: String, person2_id: String, 
         place,
         ended: false,
     };
-    db::insert_union(&*state.db()?, &u)?;
+    rec(&state, "Ajout d’une union", |c| db::insert_union(c, &u))?;
     Ok(u)
 }
 
 #[tauri::command(rename_all = "snake_case")]
 fn update_union(state: S, id: String, values: Map<String, Value>) -> Res<()> {
-    db::update_union(&*state.db()?, &id, &values)
+    rec(&state, "Modification d’une union", |c| db::update_union(c, &id, &values))
 }
 
 #[tauri::command(rename_all = "snake_case")]
 fn remove_union(state: S, id: String) -> Res<()> {
-    db::remove_union(&*state.db()?, &id)
+    rec(&state, "Suppression d’une union", |c| db::remove_union(c, &id))
 }
 
 // ---------- Documents ----------
@@ -169,29 +194,29 @@ async fn add_document(state: S<'_>, request: Request<'_>) -> Res<Document> {
         .ok_or("Informations du document manquantes.")?;
     let meta = percent_decode_str(meta).decode_utf8().map_err(err)?;
     let meta: storage::NewDocument = serde_json::from_str(&meta).map_err(err)?;
-    storage::add_document(&*state.db()?, &state.docs_dir, meta, bytes)
+    let label = format!("Ajout du document « {} »", if meta.title.trim().is_empty() { &meta.file_name } else { meta.title.trim() });
+    rec(&state, &label, |c| storage::add_document(c, &state.docs_dir, meta, bytes))
 }
 
 #[tauri::command(rename_all = "snake_case")]
 fn update_document(state: S, id: String, values: Map<String, Value>) -> Res<()> {
-    db::update_document(&*state.db()?, &id, &values)
+    rec(&state, "Modification d’un document", |c| db::update_document(c, &id, &values))
 }
 
 #[tauri::command(rename_all = "snake_case")]
 fn delete_document(state: S, id: String) -> Res<()> {
-    let path = db::delete_document(&*state.db()?, &id)?;
-    storage::remove_file(&state.docs_dir, &path);
-    Ok(())
+    // le fichier reste sur le disque : la suppression peut être annulée depuis l'historique
+    rec(&state, "Suppression d’un document", |c| db::delete_document(c, &id).map(|_| ()))
 }
 
 #[tauri::command(rename_all = "snake_case")]
 fn link_document(state: S, tree_id: String, document_id: String, person_id: String) -> Res<()> {
-    db::link_document(&*state.db()?, &tree_id, &document_id, &person_id)
+    rec(&state, "Document rattaché à une personne", |c| db::link_document(c, &tree_id, &document_id, &person_id))
 }
 
 #[tauri::command(rename_all = "snake_case")]
 fn unlink_document(state: S, document_id: String, person_id: String) -> Res<()> {
-    db::unlink_document(&*state.db()?, &document_id, &person_id)
+    rec(&state, "Document détaché d’une personne", |c| db::unlink_document(c, &document_id, &person_id))
 }
 
 fn document_file(state: &AppState, id: &str) -> Res<(Document, PathBuf)> {
@@ -235,55 +260,54 @@ fn load_workspace(state: S, tree_id: String) -> Res<workspace::Workspace> {
 
 #[tauri::command(rename_all = "snake_case")]
 fn create_find(state: S, tree_id: String, input: workspace::Find) -> Res<workspace::Find> {
-    workspace::create_find(&*state.db()?, &tree_id, input)
+    rec(&state, "Nouvelle trouvaille", |c| workspace::create_find(c, &tree_id, input))
 }
 
 #[tauri::command(rename_all = "snake_case")]
 fn update_find(state: S, id: String, values: Map<String, Value>) -> Res<()> {
-    workspace::update_find(&*state.db()?, &id, &values)
+    rec(&state, "Modification d’une trouvaille", |c| workspace::update_find(c, &id, &values))
 }
 
 #[tauri::command(rename_all = "snake_case")]
 fn delete_find(state: S, id: String) -> Res<()> {
-    if let Some(path) = workspace::delete_find(&*state.db()?, &id)? {
-        storage::remove_file(&state.docs_dir, &path);
-    }
-    Ok(())
+    // comme pour les documents, le fichier reste pour pouvoir annuler
+    rec(&state, "Suppression d’une trouvaille", |c| workspace::delete_find(c, &id).map(|_| ()))
 }
 
 #[tauri::command(rename_all = "snake_case")]
 fn attach_find(state: S, id: String, person_id: String) -> Res<()> {
-    workspace::attach_find(&*state.db()?, &id, &person_id)
+    let label = format!("Trouvaille rattachée à {}", person_name(&*state.db()?, &person_id));
+    rec(&state, &label, |c| workspace::attach_find(c, &id, &person_id))
 }
 
 #[tauri::command(rename_all = "snake_case")]
 fn create_hypothesis(state: S, tree_id: String, input: workspace::Hypothesis) -> Res<workspace::Hypothesis> {
-    workspace::create_hypothesis(&*state.db()?, &tree_id, input)
+    rec(&state, "Nouvelle hypothèse", |c| workspace::create_hypothesis(c, &tree_id, input))
 }
 
 #[tauri::command(rename_all = "snake_case")]
 fn update_hypothesis(state: S, id: String, values: Map<String, Value>) -> Res<()> {
-    workspace::update_hypothesis(&*state.db()?, &id, &values)
+    rec(&state, "Modification d’une hypothèse", |c| workspace::update_hypothesis(c, &id, &values))
 }
 
 #[tauri::command(rename_all = "snake_case")]
 fn delete_hypothesis(state: S, id: String) -> Res<()> {
-    workspace::delete_hypothesis(&*state.db()?, &id)
+    rec(&state, "Suppression d’une hypothèse", |c| workspace::delete_hypothesis(c, &id))
 }
 
 #[tauri::command(rename_all = "snake_case")]
 fn add_candidate(state: S, hypothesis_id: String, input: workspace::Candidate) -> Res<workspace::Candidate> {
-    workspace::add_candidate(&*state.db()?, &hypothesis_id, input)
+    rec(&state, "Nouvelle piste", |c| workspace::add_candidate(c, &hypothesis_id, input))
 }
 
 #[tauri::command(rename_all = "snake_case")]
 fn update_candidate(state: S, id: String, values: Map<String, Value>) -> Res<()> {
-    workspace::update_candidate(&*state.db()?, &id, &values)
+    rec(&state, "Modification d’une piste", |c| workspace::update_candidate(c, &id, &values))
 }
 
 #[tauri::command(rename_all = "snake_case")]
 fn delete_candidate(state: S, id: String) -> Res<()> {
-    workspace::delete_candidate(&*state.db()?, &id)
+    rec(&state, "Suppression d’une piste", |c| workspace::delete_candidate(c, &id))
 }
 
 /// Ouvre un lien de trouvaille dans le navigateur de l'ordinateur (http et https seulement).
@@ -298,7 +322,49 @@ fn open_link(app: tauri::AppHandle, url: String) -> Res<()> {
 
 #[tauri::command(rename_all = "snake_case")]
 fn validate_hypothesis(state: S, id: String, candidate_id: String) -> Res<String> {
-    workspace::validate(&mut *state.db()?, &id, &candidate_id)
+    rec(&state, "Hypothèse validée", |c| workspace::validate(c, &id, &candidate_id))
+}
+
+/// Aperçu de la validation : ce qui entrera dans l'arbre, sans rien changer.
+#[tauri::command(rename_all = "snake_case")]
+fn preview_validate_hypothesis(state: S, id: String, candidate_id: String) -> Res<Vec<history::RowChange>> {
+    Ok(history::preview(&mut *state.db()?, |c| workspace::validate(c, &id, &candidate_id))?.1)
+}
+
+// ---------- Aperçu et historique des modifications (voir docs/HISTORIQUE.md) ----------
+#[tauri::command(rename_all = "snake_case")]
+fn preview_ops(state: S, tree_id: String, ops: Vec<history::Op>) -> Res<Vec<history::RowChange>> {
+    history::preview_ops(&mut *state.db()?, &tree_id, &ops)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn apply_ops(state: S, tree_id: String, label: String, ops: Vec<history::Op>) -> Res<history::Applied> {
+    history::apply_ops(&mut *state.db()?, &tree_id, &label, "local", &ops)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn list_history(state: S, tree_id: String, limit: Option<i64>, offset: Option<i64>) -> Res<Vec<history::ChangeSummary>> {
+    history::list(&*state.db()?, &tree_id, limit.unwrap_or(100), offset.unwrap_or(0))
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn history_change(state: S, id: i64) -> Res<history::ChangeDetail> {
+    history::detail(&*state.db()?, id)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn preview_undo(state: S, tree_id: String, ids: Vec<i64>) -> Res<history::UndoPreview> {
+    history::preview_undo(&mut *state.db()?, &tree_id, &ids)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn undo_changes(state: S, tree_id: String, ids: Vec<i64>, label: String) -> Res<history::ChangeSummary> {
+    history::undo(&mut *state.db()?, &tree_id, &ids, &label)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn revert_targets(state: S, tree_id: String, id: i64) -> Res<Vec<i64>> {
+    history::revert_targets(&*state.db()?, &tree_id, id)
 }
 
 // ---------- Carte des lieux ----------
@@ -472,6 +538,14 @@ pub fn run() {
             update_candidate,
             delete_candidate,
             validate_hypothesis,
+            preview_validate_hypothesis,
+            preview_ops,
+            apply_ops,
+            list_history,
+            history_change,
+            preview_undo,
+            undo_changes,
+            revert_targets,
             open_link,
             search_insee_deaths,
             insee_request_code,

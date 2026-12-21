@@ -516,9 +516,9 @@ fn is_descendant(conn: &Connection, id: &str, candidate: &str) -> Res<bool> {
 /// Valide l'hypothèse avec la piste choisie : la personne entre dans l'arbre (si elle n'y
 /// est pas encore), reçoit le lien prévu et les documents des trouvailles liées.
 /// Renvoie l'identifiant de la personne.
-pub fn validate(conn: &mut Connection, hypothesis_id: &str, candidate_id: &str) -> Res<String> {
-    let tx = conn.transaction().map_err(err)?;
-    let h = get_hypothesis(&tx, hypothesis_id)?;
+/// Pas de transaction ici : l'appel passe par history::record, qui annule tout en cas d'erreur.
+pub fn validate(tx: &Connection, hypothesis_id: &str, candidate_id: &str) -> Res<String> {
+    let h = get_hypothesis(tx, hypothesis_id)?;
     let c = tx
         .query_row(
             "select * from hypothesis_candidates where id = ?1 and hypothesis_id = ?2",
@@ -537,7 +537,7 @@ pub fn validate(conn: &mut Connection, hypothesis_id: &str, candidate_id: &str) 
                 notes.push_str(&format!("\n{}", c.arguments.trim()));
             }
             let p = db::create_person(
-                &tx,
+                tx,
                 &h.tree_id,
                 Person {
                     first_names: c.first_names.trim().into(),
@@ -564,7 +564,7 @@ pub fn validate(conn: &mut Connection, hypothesis_id: &str, candidate_id: &str) 
         }
         match h.relation.as_str() {
             "pere" | "mere" => {
-                if is_descendant(&tx, subject, &person_id)? {
+                if is_descendant(tx, subject, &person_id)? {
                     return Err("Cette personne est déjà un descendant : elle ne peut pas être aussi son parent.".into());
                 }
                 // l'autre parent déjà connu : on crée l'union, comme quand on ajoute un parent à la main
@@ -575,18 +575,18 @@ pub fn validate(conn: &mut Connection, hypothesis_id: &str, candidate_id: &str) 
                     let it = st.query_map(params![subject, person_id], |r| r.get(0)).map_err(err)?;
                     it.collect::<rusqlite::Result<_>>().map_err(err)?
                 };
-                db::add_parent_link(&tx, &h.tree_id, &person_id, subject)?;
+                db::add_parent_link(tx, &h.tree_id, &person_id, subject)?;
                 if let [other] = others.as_slice() {
-                    add_union_if_missing(&tx, &h.tree_id, other, &person_id)?;
+                    add_union_if_missing(tx, &h.tree_id, other, &person_id)?;
                 }
             }
             "enfant" => {
-                if is_descendant(&tx, &person_id, subject)? {
+                if is_descendant(tx, &person_id, subject)? {
                     return Err("Cette personne est déjà un ancêtre : elle ne peut pas être aussi son enfant.".into());
                 }
-                db::add_parent_link(&tx, &h.tree_id, subject, &person_id)?;
+                db::add_parent_link(tx, &h.tree_id, subject, &person_id)?;
             }
-            "conjoint" => add_union_if_missing(&tx, &h.tree_id, subject, &person_id)?,
+            "conjoint" => add_union_if_missing(tx, &h.tree_id, subject, &person_id)?,
             _ => {}
         }
     }
@@ -603,7 +603,6 @@ pub fn validate(conn: &mut Connection, hypothesis_id: &str, candidate_id: &str) 
         params![hypothesis_id, candidate_id, now()],
     )
     .map_err(err)?;
-    tx.commit().map_err(err)?;
     Ok(person_id)
 }
 
@@ -747,7 +746,7 @@ mod tests {
 
     #[test]
     fn valider_une_hypothese() {
-        let (mut c, t, jean) = setup();
+        let (c, t, jean) = setup();
         let mere = db::create_person(
             &c,
             &t,
@@ -822,7 +821,7 @@ mod tests {
         )
         .unwrap();
 
-        let pid = validate(&mut c, &h.id, &pierre.id).unwrap();
+        let pid = validate(&c, &h.id, &pierre.id).unwrap();
         let data = db::load_tree(&c, &t).unwrap();
         let p = data.persons.iter().find(|p| p.id == pid).unwrap();
         assert_eq!(p.first_names, "Pierre");
@@ -863,7 +862,7 @@ mod tests {
             },
         )
         .unwrap();
-        assert!(validate(&mut c, &h2.id, &k.id).is_err());
+        assert!(validate(&c, &h2.id, &k.id).is_err());
         assert_eq!(db::load_tree(&c, &t).unwrap().parent_links.len(), 2);
 
         // supprimer une trouvaille document inutilisée efface aussi le document

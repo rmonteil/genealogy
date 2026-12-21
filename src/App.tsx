@@ -14,6 +14,7 @@ import FamousPage from './pages/FamousPage'
 import LineagePage from './pages/LineagePage'
 import KinshipPage from './pages/KinshipPage'
 import PersonPage from './pages/PersonPage'
+import ReportsPage from './pages/ReportsPage'
 import SettingsPage from './pages/SettingsPage'
 import BackupPage from './pages/BackupPage'
 import CheckPage from './pages/CheckPage'
@@ -60,6 +61,7 @@ function AppRoutes() {
         <Route path="decouvrir" element={<DiscoverPage />} />
         <Route path="lignees" element={<LineagePage />} />
         <Route path="parente" element={<KinshipPage />} />
+        <Route path="rapports" element={<ReportsPage />} />
         <Route path="documents" element={<DocumentsPage />} />
         <Route path="carte" element={<Suspense fallback={<div className="page loading">Chargement de la carte…</div>}><MapPage /></Suspense>} />
         <Route path="recherches" element={<WorkspacePage />} />

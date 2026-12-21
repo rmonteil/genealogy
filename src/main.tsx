@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './styles/m3.css'
 import './index.css'
+import './styles/responsive.css'
 import App from './App.tsx'
 import { applyPreferences } from './lib/preferences'
 

@@ -2,6 +2,16 @@
 
 ## Prochaine version
 
+Sur téléphone et tablette
+- La **carte des lieux** s'affiche enfin sur téléphone et sur tablette tenue en hauteur (elle était invisible) :
+  la carte en haut, la liste des lieux dessous.
+- L'**arbre** occupe le haut de l'écran et la personne choisie le bas, sans que la page entière défile.
+- Les fenêtres de saisie (modifier une fiche, ajouter un parent…) prennent tout l'écran du téléphone, avec
+  « Enregistrer » toujours visible en bas.
+- Plus aucun écran ne dépasse sur le côté : Vérifier, Sources, Statistiques, Frise, Réglages, Imprimer l'arbre.
+- Lien de parenté : les deux personnes l'une sous l'autre ; la recherche a toute la largeur dans Arbre, Lignées et
+  Documents ; les boutons et filtres font 48 px de haut au doigt.
+
 Synchroniser par Google Drive
 - **Partager sur Google Drive** : on se connecte une fois à son compte Google (la page de Google s'ouvre dans le
   navigateur), puis l'arbre est synchronisé tout seul entre ses ordinateurs, sans installer Google Drive. Comme avant,

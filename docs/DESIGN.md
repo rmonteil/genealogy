@@ -29,8 +29,10 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
   toute l'échelle typographique M3 est en `rem`, elle suit ce réglage.
 - Boutons et boutons icônes de 48 px de haut (au lieu de 40 px) pour viser plus facilement à la souris.
 - Les fenêtres de saisie ne se ferment pas par un clic sur le voile, pour ne pas perdre une saisie par erreur.
-- Application de bureau d'abord (fenêtre de 1280 × 860, au minimum 800 × 600) ; la mise en page téléphone reste correcte
-  mais n'est plus une cible tant qu'il n'y a pas de version mobile. C'est l'inverse de Robliv.
+- Application de bureau d'abord (fenêtre de 1280 × 860, au minimum 800 × 600), mais aussi publiée pour Android :
+  chaque écran doit rester utilisable de 360 px de large à 1920 px. Règles par palier dans `src/styles/responsive.css`
+  et `docs/AUDIT-RESPONSIVE.md` (dessin en haut et panneau dessous sous 900 px, dialogues plein écran et recherche sur
+  sa propre ligne sous 600 px, cibles de 48 px au doigt).
 - Pas de compte ni de connexion : on ouvre l'application et on retrouve ses arbres.
 - Impression : un dessin SVG converti en PDF vectoriel par le cœur Rust (`src/lib/pdf.ts` → `save_svg_pdf`), pas `window.print()` ; le papier reste blanc en thème sombre.
 - Fichiers : les actions sur l’ordinateur passent par les fenêtres du système (choisir un fichier, enregistrer sous) ;
@@ -41,4 +43,4 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
 Aucun texte sous 14 px à l'écran, y compris dans les dessins (éventail, sablier, frise). Audit complet et règles
 qui en découlent : `docs/AUDIT-UX.md`.
 
-Captures en clair et en sombre à 1280 px, plus un passage en texte « Énorme » et dans la fenêtre minimale (800 × 600) ; `npm test`, `npm run build` et `cargo test` (dans `src-tauri`) passent.
+Captures en clair et en sombre à 1280 px et à 360 px (téléphone), plus un passage en texte « Énorme » et dans la fenêtre minimale (800 × 600) ; `npm test`, `npm run build` et `cargo test` (dans `src-tauri`) passent.

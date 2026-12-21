@@ -98,7 +98,7 @@ export default function ReportsPage() {
         actions={
           <button className="primary" onClick={print} title="Imprimer ou enregistrer en PDF">
             <Icon name="print" />
-            Imprimer
+            <span className="wide-label">Imprimer</span>
           </button>
         }
       />

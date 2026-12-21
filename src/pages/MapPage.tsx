@@ -98,7 +98,10 @@ export default function MapPage() {
     L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(m)
     m.attributionControl.setPrefix(false)
     // fond simplifié du monde, toujours disponible sans Internet
+    let gone = false
     void import('world-atlas/countries-50m.json').then((mod) => {
+      // l'écran a pu être quitté avant la fin du chargement
+      if (gone) return
       const topo = (mod as { default?: unknown }).default ?? mod
       const t = topo as Parameters<typeof feature>[0] & { objects: { countries: Parameters<typeof feature>[1] } }
       L.geoJSON(feature(t, t.objects.countries) as GeoJSON.FeatureCollection, {
@@ -114,7 +117,12 @@ export default function MapPage() {
     }).addTo(m)
     markers.current = L.layerGroup().addTo(m)
     map.current = m
+    // fenêtre redimensionnée, tablette tournée, panneau qui change de place : la carte reprend toute sa place
+    const resized = new ResizeObserver(() => m.invalidateSize())
+    resized.observe(mapEl.current!)
     return () => {
+      gone = true
+      resized.disconnect()
       m.remove()
       map.current = null
     }

@@ -1,5 +1,13 @@
 # Nouveautés
 
+## Prochaine version
+
+- **Aperçu avant d'enregistrer** : chaque modification de l'arbre (fiche, lien, union, document,
+  hypothèse validée…) est d'abord montrée « avant / après » ; rien ne change tant qu'on n'a pas validé.
+- **Historique des modifications** : nouvel écran « Historique » pour annuler une modification,
+  la rétablir, ou faire revenir l'arbre à son état d'avant. Un bouton « Annuler » apparaît aussi
+  juste après chaque enregistrement.
+
 ## 0.3.0
 
 - **Carte des lieux** : nouvel onglet « Carte » avec les lieux de naissance, de mariage et de décès de la famille.

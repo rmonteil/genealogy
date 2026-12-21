@@ -160,12 +160,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-@media print {
-  @page {
-    size: A4;
-    margin: 16mm 15mm 18mm;
-  }
+/* @page ne s'imbrique pas dans @media (refusé par lightningcss au build) ; il ne sert qu'à l'impression */
+@page {
+  size: A4;
+  margin: 16mm 15mm 18mm;
+}
 
+@media print {
   html,
   body {
     background: #fff !important;

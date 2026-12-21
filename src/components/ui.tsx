@@ -15,9 +15,15 @@ interface ConfirmOptions {
   typeToConfirm?: string
 }
 
+export interface SnackAction {
+  label: string
+  run: () => void | Promise<void>
+}
+
 interface UiApi {
   confirm: (o: ConfirmOptions) => Promise<boolean>
-  snackbar: (text: string) => void
+  /** message en bas de l'écran, avec éventuellement un bouton (« Annuler ») */
+  snackbar: (text: string, action?: SnackAction) => void
 }
 
 const UiContext = createContext<UiApi>({ confirm: async () => false, snackbar: () => {} })
@@ -25,17 +31,18 @@ export const useUi = () => useContext(UiContext)
 
 export function UiProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<(ConfirmOptions & { resolve: (v: boolean) => void }) | null>(null)
-  const [snack, setSnack] = useState<{ text: string; id: number } | null>(null)
+  const [snack, setSnack] = useState<{ text: string; id: number; action?: SnackAction } | null>(null)
 
   const confirm = useCallback(
     (o: ConfirmOptions) => new Promise<boolean>((resolve) => setPending({ ...o, resolve })),
     [],
   )
-  const snackbar = useCallback((text: string) => setSnack({ text, id: Date.now() }), [])
+  const snackbar = useCallback((text: string, action?: SnackAction) => setSnack({ text, action, id: Date.now() }), [])
 
   useEffect(() => {
     if (!snack) return
-    const t = setTimeout(() => setSnack(null), 6000)
+    // plus long quand il y a un bouton : le temps de lire et de réagir
+    const t = setTimeout(() => setSnack(null), snack.action ? 10000 : 6000)
     return () => clearTimeout(t)
   }, [snack])
 
@@ -54,6 +61,18 @@ export function UiProvider({ children }: { children: ReactNode }) {
       {snack && (
         <div className="snackbar" role="status" key={snack.id}>
           <span>{snack.text}</span>
+          {snack.action && (
+            <button
+              className="text"
+              onClick={() => {
+                const run = snack.action!.run
+                setSnack(null)
+                void run()
+              }}
+            >
+              {snack.action.label}
+            </button>
+          )}
           <button className="text" onClick={() => setSnack(null)}>
             Fermer
           </button>

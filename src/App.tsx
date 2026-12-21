@@ -8,9 +8,11 @@ import { isDesktop } from './lib/api'
 import { TreeProvider } from './lib/TreeContext'
 import { UpdateProvider } from './lib/updates'
 import UpdateBanner from './components/UpdateBanner'
+import { ChangePreviewProvider } from './components/ChangePreview'
 import DiscoverPage from './pages/DiscoverPage'
 import DocumentsPage from './pages/DocumentsPage'
 import FamousPage from './pages/FamousPage'
+import HistoryPage from './pages/HistoryPage'
 import LineagePage from './pages/LineagePage'
 import KinshipPage from './pages/KinshipPage'
 import PersonPage from './pages/PersonPage'
@@ -67,6 +69,7 @@ function AppRoutes() {
         <Route path="recherches" element={<WorkspacePage />} />
         <Route path="connues" element={<FamousPage />} />
         <Route path="verifier" element={<CheckPage />} />
+        <Route path="historique" element={<HistoryPage />} />
         <Route path="sauvegarde" element={<BackupPage />} />
         <Route path="reglages" element={<SettingsPage />} />
       </Route>
@@ -84,6 +87,7 @@ const DESTINATIONS: Array<{ to: string; label: string; icon: IconName; iconOn: I
   { to: 'recherches', label: 'Recherches', icon: 'lightbulb', iconOn: 'lightbulb-fill' },
   { to: 'connues', label: 'Célébrités', icon: 'star', iconOn: 'star-fill' },
   { to: 'verifier', label: 'Vérifier', icon: 'fact-check', iconOn: 'fact-check-fill' },
+  { to: 'historique', label: 'Historique', icon: 'history', iconOn: 'history' },
   { to: 'sauvegarde', label: 'Sauvegarde', icon: 'save', iconOn: 'save-fill' },
   { to: 'reglages', label: 'Réglages', icon: 'settings', iconOn: 'settings-fill' },
 ]
@@ -93,6 +97,7 @@ function TreeRoute() {
   const base = `/arbre/${treeId}`
   return (
     <TreeProvider treeId={treeId!}>
+      <ChangePreviewProvider>
       <div className="shell">
         <nav className="nav" aria-label="Navigation principale">
           {DESTINATIONS.map((d) => (
@@ -112,6 +117,7 @@ function TreeRoute() {
           <Outlet />
         </div>
       </div>
+      </ChangePreviewProvider>
     </TreeProvider>
   )
 }

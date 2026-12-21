@@ -1521,6 +1521,133 @@ body:has(.update-banner) .snackbar {
   }
 }
 
+.zoom-level {
+  min-width: 4.5ch;
+  text-align: center;
+  font: var(--md-label-large);
+  color: var(--md-on-surface-variant);
+}
+
+/* ---------- Carte des lieux ---------- */
+
+.map-canvas {
+  min-height: 0;
+  border-radius: var(--md-shape-xl);
+  overflow: hidden;
+  background: var(--md-surface-container-low);
+  z-index: 0;
+  font: var(--md-body-medium);
+}
+
+.map-canvas .leaflet-container,
+.map-canvas.leaflet-container {
+  background: color-mix(in srgb, var(--md-primary) 12%, var(--md-surface-container-low));
+  font: var(--md-body-medium);
+}
+
+.map-canvas .leaflet-control-zoom a {
+  width: 48px;
+  height: 48px;
+  line-height: 48px;
+  font-size: 24px;
+}
+
+.map-canvas .leaflet-tooltip {
+  font: var(--md-body-large);
+  padding: 6px 12px;
+  border-radius: var(--md-shape-sm);
+}
+
+/* en thème sombre, la carte détaillée est assombrie pour ne pas éblouir */
+:root[data-theme='dark'] .osm-tiles {
+  filter: brightness(0.7) invert(1) contrast(0.9) hue-rotate(200deg) saturate(0.4) brightness(0.8);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .osm-tiles {
+    filter: brightness(0.7) invert(1) contrast(0.9) hue-rotate(200deg) saturate(0.4) brightness(0.8);
+  }
+}
+
+.map-pane .field select {
+  width: 100%;
+}
+
+.map-status {
+  display: grid;
+  gap: 6px;
+  padding: 12px 16px;
+  border-radius: var(--md-shape-md);
+  background: var(--md-surface-container);
+  font: var(--md-body-medium);
+}
+
+.map-status.warn {
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+}
+
+.map-status progress {
+  width: 100%;
+  accent-color: var(--md-primary);
+}
+
+.place-list,
+.place-events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.place-list .list-item,
+.place-events .list-item {
+  width: 100%;
+}
+
+.place-title {
+  font: var(--md-title-large);
+  margin: 4px 0 0;
+}
+
+.place-details {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.place-details > button.text {
+  align-self: flex-start;
+}
+
+.place-events {
+  gap: 12px;
+}
+
+.event-kind {
+  display: block;
+  font: var(--md-label-large);
+  color: var(--md-on-surface-variant);
+  padding: 0 4px 2px;
+}
+
+.event-kind.kind-mariage {
+  color: var(--md-tertiary);
+}
+
+.fix-place {
+  display: grid;
+  gap: 12px;
+}
+
+.fix-place .search-row {
+  display: flex;
+  gap: 8px;
+  align-items: end;
+}
+
+.fix-place .grow {
+  flex: 1;
 /* ---------- Découvrir ---------- */
 
 .padded {

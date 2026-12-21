@@ -1,0 +1,110 @@
+/* Styles de l'écran (jetons --md-* de styles/m3.css). */
+/* ---------- Statistiques ---------- */
+
+.stats-page {
+  max-width: 72rem;
+  margin: 0 auto;
+}
+
+.stats-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 12px;
+  padding: 8px var(--gutter) 16px;
+}
+
+.stat-tile {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 16px;
+  border: none;
+  border-radius: var(--md-shape-lg);
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  text-align: left;
+  font: inherit;
+  white-space: normal;
+  justify-content: stretch;
+  justify-items: start;
+  height: auto;
+}
+
+button.stat-tile {
+  cursor: pointer;
+}
+
+.stat-number {
+  font: var(--md-headline-medium);
+}
+
+.stat-label {
+  font: var(--md-body-medium);
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+  gap: 16px;
+  padding: 0 var(--gutter) 32px;
+}
+
+.stats-card.wide {
+  grid-column: 1 / -1;
+}
+
+.stats-card .section-title {
+  padding-top: 0;
+}
+
+.bars {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: minmax(7rem, 11rem) 1fr auto;
+  align-items: center;
+  gap: 12px;
+  font: var(--md-body-large);
+  color: var(--md-on-surface);
+}
+
+.generations .bar-row {
+  grid-template-columns: minmax(7rem, 14rem) 1fr 7rem;
+}
+
+.bar-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar-label::first-letter {
+  text-transform: uppercase;
+}
+
+.bar-track {
+  height: 16px;
+  border-radius: 4px;
+  background: var(--md-surface-container-highest);
+  overflow: hidden;
+}
+
+.bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--md-primary);
+}
+
+.bar-value {
+  font: var(--md-title-small);
+  color: var(--md-on-surface);
+  text-align: right;
+  min-width: 3ch;
+}

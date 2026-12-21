@@ -142,15 +142,31 @@ async fn claude_status() -> Option<reading::ClaudeInfo> {
     reading::claude_info().await
 }
 
-/// Fait lire un document (image ou PDF) par Claude Code ; rien n'est écrit dans l'arbre.
+/// Fait lire un document (image ou PDF) par Claude Code. La lecture est gardée avec le
+/// document (historique, sauvegardes, synchronisation) pour ne pas avoir à la redemander.
 #[tauri::command(rename_all = "snake_case")]
-async fn read_document_with_claude(state: S<'_>, id: String) -> Res<String> {
+async fn read_document_with_claude(state: S<'_>, id: String) -> Res<reading::Reading> {
     let (doc, path) = document_file(&state, &id)?;
     if !(doc.mime_type.starts_with("image/") || doc.mime_type == "application/pdf") {
         return Err("Seuls les photos, images et PDF peuvent être lus.".into());
     }
     let ext = path.extension().and_then(|e| e.to_str()).map(storage::clean_ext).unwrap_or_default();
-    reading::read_document(&path, &ext, &doc.title, &doc.kind).await
+    let text = reading::read_document(&path, &ext, &doc.title, &doc.kind).await?;
+    let label = format!("Lecture par Claude de « {} »", if doc.title.is_empty() { "Sans titre" } else { &doc.title });
+    Ok(history::record(&mut *state.db()?, &label, "ia", |c| reading::save(c, &doc.tree_id, &doc.id, "Claude", &text))?.0)
+}
+
+/// Lectures déjà faites pour ce document, la plus récente d'abord.
+#[tauri::command(rename_all = "snake_case")]
+fn list_document_readings(state: S, document_id: String) -> Res<Vec<reading::Reading>> {
+    reading::list(&*state.db()?, &document_id)
+}
+
+/// « Je l'ai relue sur l'original » (ou retour à « à vérifier »).
+#[tauri::command(rename_all = "snake_case")]
+fn set_reading_status(state: S, id: String, status: String) -> Res<()> {
+    let label = if status == "verifiee" { "Lecture relue sur l’original" } else { "Lecture remise à vérifier" };
+    rec(&state, label, |c| reading::set_status(c, &id, &status))
 }
 
 // ---------- Personnes et liens ----------
@@ -871,6 +887,8 @@ pub fn run() {
             search_insee_deaths,
             claude_status,
             read_document_with_claude,
+            list_document_readings,
+            set_reading_status,
             insee_request_code,
             insee_confirm_code,
             insee_account,

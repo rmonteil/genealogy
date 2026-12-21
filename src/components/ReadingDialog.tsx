@@ -1,78 +1,144 @@
 import { useEffect, useState } from 'react'
-import { readDocumentWithClaude } from '../lib/api'
+import { claudeStatus, listDocumentReadings, readDocumentWithClaude, setReadingStatus, type DocumentReading } from '../lib/api'
+import { formatWhen } from '../lib/changes'
+import { useTree } from '../lib/TreeContext'
 import type { DocumentRow } from '../lib/types'
 import { useChangePreview } from './ChangePreview'
 import Icon from './Icon'
 import Modal from './Modal'
 import { useUi } from './ui'
 
-/** Ajoute la lecture à la description existante du document. */
-export function withReading(description: string, reading: string): string {
-  const block = `Lecture proposée par Claude :\n${reading.trim()}`
+/** Ajoute la lecture à la description existante du document (convention de docs/RECHERCHE.md). */
+export function withReading(description: string, reading: string, verified = false): string {
+  const block = `${verified ? 'Lu par Claude, relu sur l’original' : 'Lu par Claude, à vérifier'} :\n${reading.trim()}`
   return description.trim() ? `${description.trimEnd()}\n\n${block}` : block
 }
 
 /**
  * « Aide à la lecture » : Claude Code, installé et connecté par la personne à son propre
- * abonnement, lit l'acte. La lecture n'est gardée que si on le demande (aperçu, historique).
+ * abonnement, lit l'acte. Chaque lecture est gardée avec le document (historique,
+ * sauvegardes, synchronisation) : on la retrouve sans redemander.
  */
 export default function ReadingDialog({ doc, canEdit, onClose }: { doc: DocumentRow; canEdit: boolean; onClose: () => void }) {
   const { snackbar } = useUi()
   const { change } = useChangePreview()
-  const [text, setText] = useState<string | null>(null)
+  const { reload } = useTree()
+  const [readings, setReadings] = useState<DocumentReading[] | null>(null)
+  const [shown, setShown] = useState(0)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [attempt, setAttempt] = useState(0)
+  const [claude, setClaude] = useState(false)
+
+  async function read() {
+    setBusy(true)
+    setError(null)
+    try {
+      const r = await readDocumentWithClaude(doc.id)
+      setReadings((old) => [r, ...(old ?? [])])
+      setShown(0)
+      await reload()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
 
   useEffect(() => {
     let live = true
-    setText(null)
-    setError(null)
-    readDocumentWithClaude(doc.id)
-      .then((t) => live && setText(t))
+    claudeStatus().then((c) => live && setClaude(!!c))
+    listDocumentReadings(doc.id)
+      .then((l) => {
+        if (!live) return
+        setReadings(l)
+        // pas encore lu : on lance la lecture tout de suite
+        if (l.length === 0) void read()
+      })
       .catch((e: Error) => live && setError(e.message))
     return () => {
       live = false
     }
-  }, [doc.id, attempt])
+  }, [doc.id])
+
+  const current = readings?.[shown] ?? null
 
   async function keep() {
-    if (!text) return
-    const done = await change(`Lecture de « ${doc.title || 'Sans titre'} »`, [{ op: 'update_document', id: doc.id, values: { description: withReading(doc.description, text) } }], {
-      intro: 'La lecture est ajoutée à la description du document.',
-      doneText: 'Lecture gardée dans la description.',
-    })
+    if (!current) return
+    const done = await change(
+      `Lecture de « ${doc.title || 'Sans titre'} »`,
+      [{ op: 'update_document', id: doc.id, values: { description: withReading(doc.description, current.text, current.status === 'verifiee') } }],
+      { intro: 'La lecture est ajoutée à la description du document.', doneText: 'Lecture ajoutée à la description.' },
+    )
     if (done) onClose()
+  }
+
+  async function toggleVerified() {
+    if (!current) return
+    const status = current.status === 'verifiee' ? 'a-verifier' : 'verifiee'
+    try {
+      await setReadingStatus(current.id, status)
+      setReadings((l) => l && l.map((r) => (r.id === current.id ? { ...r, status } : r)))
+      snackbar(status === 'verifiee' ? 'Lecture marquée comme relue.' : 'Lecture remise à vérifier.')
+      await reload()
+    } catch (e) {
+      snackbar((e as Error).message)
+    }
   }
 
   return (
     <Modal title="Aide à la lecture" onClose={onClose} wide>
       <p className="supporting-text">
-        Claude Code, installé sur cet ordinateur avec votre abonnement Claude, lit le document. C’est une aide : relisez toujours avec
-        l’original, surtout les noms et les dates.
+        Claude Code, installé sur cet ordinateur avec votre abonnement Claude, lit le document. Chaque lecture est gardée avec le
+        document : vous la retrouvez ici sans la redemander. C’est une aide : relisez toujours avec l’original, surtout les noms et
+        les dates.
       </p>
-      {!text && !error && (
+      {busy && (
         <p className="reading-wait" role="status">
           <span className="spinner" aria-hidden="true" />
           Lecture en cours… cela peut prendre une minute.
         </p>
       )}
-      {error && (
+      {error && <p className="error-text" role="alert">{error}</p>}
+      {current && !busy && (
         <>
-          <p className="error-text" role="alert">{error}</p>
-          <div className="form-actions">
-            <button className="tonal" onClick={() => setAttempt(attempt + 1)}>Réessayer</button>
-          </div>
+          <p className="reading-meta">
+            <span className={current.status === 'verifiee' ? 'reading-badge ok' : 'reading-badge'}>
+              {current.status === 'verifiee' ? 'Relu sur l’original' : 'À vérifier'}
+            </span>
+            Lu par {current.tool} {formatWhen(current.created_at)}
+            {readings && readings.length > 1 && (
+              <>
+                {' · '}
+                <label className="reading-pick">
+                  <span className="visually-hidden">Lecture affichée</span>
+                  <select value={shown} onChange={(e) => setShown(Number(e.target.value))}>
+                    {readings.map((r, i) => (
+                      <option key={r.id} value={i}>
+                        {i === 0 ? 'Dernière lecture' : `Lecture ${formatWhen(r.created_at)}`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            )}
+          </p>
+          <pre className="reading-text">{current.text}</pre>
         </>
       )}
-      {text && (
-        <>
-          <pre className="reading-text">{text}</pre>
-          <div className="form-actions">
+      {!busy && (
+        <div className="form-actions">
+          {claude && (
+            <button className="text" onClick={read}>
+              <Icon name="undo" />
+              {readings && readings.length > 0 ? 'Relire avec Claude' : 'Réessayer'}
+            </button>
+          )}
+          {current && (
             <button
               className="text"
               onClick={() =>
                 navigator.clipboard
-                  .writeText(text)
+                  .writeText(current.text)
                   .then(() => snackbar('Lecture copiée.'))
                   .catch(() => snackbar('Copie impossible.'))
               }
@@ -80,14 +146,20 @@ export default function ReadingDialog({ doc, canEdit, onClose }: { doc: Document
               <Icon name="copy" />
               Copier
             </button>
-            {canEdit && (
-              <button className="primary" onClick={keep}>
-                <Icon name="save" />
-                Garder dans la description
-              </button>
-            )}
-          </div>
-        </>
+          )}
+          {current && canEdit && (
+            <button className="tonal" onClick={toggleVerified}>
+              <Icon name="check" />
+              {current.status === 'verifiee' ? 'Remettre à vérifier' : 'Je l’ai relue sur l’original'}
+            </button>
+          )}
+          {current && canEdit && (
+            <button className="primary" onClick={keep}>
+              <Icon name="save" />
+              Ajouter à la description
+            </button>
+          )}
+        </div>
       )}
     </Modal>
   )

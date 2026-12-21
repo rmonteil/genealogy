@@ -269,6 +269,15 @@ export function describeRows(rows: RowChange[], data?: TreeData): ChangeLine[] {
         const t = `« ${n.source(v.source_id)} » pour ${n.person(v.person_id)}`
         return { kind, title: add ? `Source ${t}` : del ? `Source retirée : ${t}` : `Source ${t}`, fields: del || add ? [] : fieldsOf(r, n, ['person_id']) }
       }
+      case 'document_readings': {
+        const t = `« ${n.doc(v.document_id)} »`
+        const who = v.tool ? String(v.tool) : 'un outil d’IA'
+        return {
+          kind,
+          title: add ? `Lecture par ${who} de ${t} (à vérifier)` : del ? `Lecture de ${t} retirée` : `Lecture de ${t}`,
+          fields: [],
+        }
+      }
       default:
         return { kind, title: `${add ? 'Ajout' : del ? 'Suppression' : 'Modification'} (${r.tbl})`, fields: del ? [] : fieldsOf(r, n) }
     }

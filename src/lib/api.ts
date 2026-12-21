@@ -383,9 +383,29 @@ export function claudeStatus(): Promise<ClaudeInfo | null> {
   return claudeCheck
 }
 
-/** Transcription d'un acte par Claude Code (abonnement de la personne) ; rien n'est écrit. */
-export function readDocumentWithClaude(id: string): Promise<string> {
+/** Lecture d'un acte faite par un outil d'IA, gardée avec le document. */
+export interface DocumentReading {
+  id: string
+  tree_id: string
+  document_id: string
+  tool: string
+  text: string
+  status: 'a-verifier' | 'verifiee'
+  created_at: string
+}
+
+/** Fait lire un acte par Claude Code (abonnement de la personne) ; la lecture est gardée. */
+export function readDocumentWithClaude(id: string): Promise<DocumentReading> {
   return call('read_document_with_claude', { id })
+}
+
+/** Lectures déjà faites pour ce document, la plus récente d'abord. */
+export function listDocumentReadings(documentId: string): Promise<DocumentReading[]> {
+  return isDesktop ? call('list_document_readings', { document_id: documentId }) : Promise.resolve([])
+}
+
+export function setReadingStatus(id: string, status: DocumentReading['status']): Promise<void> {
+  return call('set_reading_status', { id, status })
 }
 
 // ---------- Fusion de deux fiches ----------

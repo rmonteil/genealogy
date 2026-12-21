@@ -2879,3 +2879,89 @@ main.page:has(~ button.fab) {
   background: var(--md-surface);
   color: var(--md-primary);
 }
+
+/* ---------- Personnes probables (pas encore confirmées par un acte) ---------- */
+
+.probable-tag {
+  display: inline-block;
+  font: var(--md-label-large);
+  padding: 0 8px;
+  margin-right: 6px;
+  border: 1.5px dashed var(--md-outline);
+  border-radius: var(--md-shape-xs);
+  color: var(--md-on-surface-variant);
+  background: var(--md-surface-container-low);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.person-card.is-probable,
+.chart-box.is-probable {
+  border-style: dashed;
+  border-color: var(--md-outline);
+}
+
+.person-card.is-probable {
+  border-width: 2px;
+}
+
+.person-card.is-probable .person-card-name {
+  -webkit-line-clamp: 2;
+}
+
+.person-card.is-probable .probable-tag {
+  margin-top: 4px;
+}
+
+.person-card.is-probable.is-focus,
+.chart-box.is-probable.is-focus {
+  border-color: var(--md-primary);
+}
+
+.chart-box.is-probable {
+  border-width: 2px 2px 2px 4px;
+}
+
+.line-parent.is-probable {
+  stroke-dasharray: 8 6;
+}
+
+.line-union.is-probable {
+  stroke-dasharray: 2 10;
+}
+
+.fan-slot.is-probable path {
+  stroke: var(--md-outline);
+  stroke-dasharray: 6 4;
+}
+
+.probable-legend {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--md-shape-md);
+  background: var(--md-surface-container-low);
+}
+
+.probable-legend p {
+  margin: 0;
+}
+
+.probable-legend-row {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  gap: 10px;
+  align-items: center;
+  font: var(--md-body-medium);
+  color: var(--md-on-surface);
+}
+
+.legend-swatch {
+  display: block;
+  height: 0;
+  border-top: 3px solid var(--md-outline);
+}
+
+.legend-swatch.dashed {
+  border-top-style: dashed;
+}

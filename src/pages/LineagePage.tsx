@@ -4,10 +4,13 @@ import Avatar from '../components/Avatar'
 import Icon from '../components/Icon'
 import type { IconName } from '../components/icons'
 import PersonSearch from '../components/PersonSearch'
+import ProbableLegend from '../components/ProbableLegend'
+import { useProbable } from '../components/sources'
 import TopAppBar from '../components/TopAppBar'
 import { BOX_H, BOX_W, computeChart, computeFan, fanRadii, FAN_SPAN, polar, sectorPath, type ChartLayout, type FanSlot } from '../lib/chartLayout'
 import { fullName, lifeSpan, partners, yearOf, type FamilyIndex } from '../lib/family'
 import { completeness, generationName, implexes, sosaList, sosaRelation, type SosaEntry } from '../lib/sosa'
+import { PROBABLE_HELP } from '../lib/proof'
 import { useTree } from '../lib/TreeContext'
 import type { Person } from '../lib/types'
 import { useZoomPan } from '../lib/useZoomPan'
@@ -26,6 +29,7 @@ const num = (key: string, fallback: number) => Number(localStorage.getItem(key) 
 /** Écran « Lignées » : vues en éventail, sablier, descendance et liste d'ascendance numérotée. */
 export default function LineagePage() {
   const { data, index } = useTree()
+  const probable = useProbable()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const view = (VIEWS.find((v) => v.id === params.get('v'))?.id ?? 'eventail') as View
@@ -78,6 +82,7 @@ export default function LineagePage() {
         hgUp={hgUp}
         hgDown={hgDown}
         descGens={descGens}
+        probable={probable}
         onPick={pick}
         onSearch={(id) => go({ p: id })}
       >
@@ -102,6 +107,7 @@ export default function LineagePage() {
             <Avatar person={focus} size={88} />
             <h2>{fullName(focus)}</h2>
             {lifeSpan(focus) && <p className="supporting-text">{lifeSpan(focus)}</p>}
+            {probable.has(focus.id) && <span className="probable-tag" title={PROBABLE_HELP}>Probable</span>}
           </div>
           <Link className="button tonal" to={`/arbre/${data.tree.id}/personne/${focus.id}`}>
             <Icon name="person" />
@@ -124,6 +130,7 @@ export default function LineagePage() {
             )}
           </div>
           )}
+          <ProbableLegend count={probable.size} />
           {view !== 'sosa' && (
             <p className="supporting-text hint">
               Touchez une personne pour la mettre au centre, touchez-la encore pour ouvrir sa fiche. Ctrl + molette pour zoomer.
@@ -162,6 +169,7 @@ function Drawing({
   hgUp,
   hgDown,
   descGens,
+  probable,
   onPick,
   onSearch,
   children,
@@ -172,6 +180,7 @@ function Drawing({
   hgUp: number
   hgDown: number
   descGens: number
+  probable: Set<string>
   onPick: (id: string) => void
   onSearch: (id: string) => void
   children: ReactNode
@@ -260,13 +269,13 @@ function Drawing({
                 className="tree-inner"
                 style={{ width: size.width, height: size.height, transform: `scale(${zoom})`, left: `max(0px, calc(50% - ${(size.width * zoom) / 2}px))` }}
               >
-                {fan && <FanView fan={fan} onPick={onPick} />}
-                {chart && <ChartView chart={chart} onPick={onPick} />}
+                {fan && <FanView fan={fan} probable={probable} onPick={onPick} />}
+                {chart && <ChartView chart={chart} probable={probable} onPick={onPick} />}
               </div>
             </div>
           </div>
         ) : (
-          <SosaView rootId={focusId} />
+          <SosaView rootId={focusId} probable={probable} />
         )}
       </div>
     </>
@@ -302,24 +311,26 @@ function fanDrawing(index: FamilyIndex, rootId: string, generations: number) {
   return { slots, cx, cy, width: 2 * cx, height: cy + below + margin, focusX: cx, focusY: (cy - R + cy + below) / 2 }
 }
 
-function FanView({ fan, onPick }: { fan: ReturnType<typeof fanDrawing>; onPick: (id: string) => void }) {
+function FanView({ fan, probable, onPick }: { fan: ReturnType<typeof fanDrawing>; probable: Set<string>; onPick: (id: string) => void }) {
   const { index } = useTree()
   return (
     <svg className="fan-chart" width={fan.width} height={fan.height} role="img" aria-label="Éventail des ancêtres">
       <g transform={`translate(${fan.cx},${fan.cy})`}>
         {fan.slots.map((s) => (
-          <FanSector key={s.sosa} slot={s} person={s.personId ? index.byId.get(s.personId) : undefined} onPick={onPick} />
+          <FanSector key={s.sosa} slot={s} person={s.personId ? index.byId.get(s.personId) : undefined} probable={Boolean(s.personId && probable.has(s.personId))} onPick={onPick} />
         ))}
       </g>
     </svg>
   )
 }
 
-function FanSector({ slot, person, onPick }: { slot: FanSlot; person?: Person; onPick: (id: string) => void }) {
+function FanSector({ slot, person, probable, onPick }: { slot: FanSlot; person?: Person; probable: boolean; onPick: (id: string) => void }) {
   const g = slot.generation
   const side = g === 1 ? 'root' : slot.sosa >> (g - 2) === 2 ? 'father' : 'mother'
-  const cls = `fan-slot ${person ? `side-${side} gen-${g % 2 ? 'odd' : 'even'}` : 'empty'}`
-  const title = person ? `${fullName(person)}${lifeSpan(person) ? ` (${lifeSpan(person)})` : ''} · Sosa ${slot.sosa}` : `Sosa ${slot.sosa} : inconnu`
+  const cls = `fan-slot ${person ? `side-${side} gen-${g % 2 ? 'odd' : 'even'}` : 'empty'}${probable ? ' is-probable' : ''}`
+  const title = person
+    ? `${fullName(person)}${lifeSpan(person) ? ` (${lifeSpan(person)})` : ''} · Sosa ${slot.sosa}${probable ? ' · Probable' : ''}`
+    : `Sosa ${slot.sosa} : inconnu`
   const font = FAN_FONT[g] ?? 9
   const mid = (slot.start + slot.end) / 2
   const rMid = (slot.inner + slot.outer) / 2
@@ -381,32 +392,34 @@ function FanSector({ slot, person, onPick }: { slot: FanSlot; person?: Person; o
 
 // ---------- Sablier et descendance ----------
 
-function ChartView({ chart, onPick }: { chart: ChartLayout; onPick: (id: string) => void }) {
+function ChartView({ chart, probable, onPick }: { chart: ChartLayout; probable: Set<string>; onPick: (id: string) => void }) {
   const { index } = useTree()
   return (
     <>
       <svg className="tree-lines" width={chart.width} height={chart.height} aria-hidden>
         {chart.links.map((l) => (
-          <path key={l.key} className="line-parent" d={l.d} fill="none" />
+          <path key={l.key} className={`line-parent${l.persons.some((id) => probable.has(id)) ? ' is-probable' : ''}`} d={l.d} fill="none" />
         ))}
       </svg>
       {chart.boxes.map((b) => {
         const p = index.byId.get(b.personId)!
         const spouses = b.generation >= 0 ? partners(index, p.id).map((id) => index.byId.get(id)!) : []
         const tag = b.generation < 0 ? `Sosa ${b.sosa}` : b.generation > 0 ? b.aboville : null
+        const isProbable = probable.has(p.id)
         return (
           <button
             key={b.key}
-            className={`chart-box sex-${p.sex}${b.generation === 0 ? ' is-focus' : ''}`}
+            className={`chart-box sex-${p.sex}${b.generation === 0 ? ' is-focus' : ''}${isProbable ? ' is-probable' : ''}`}
             style={{ left: b.x, top: b.y, width: BOX_W, height: BOX_H }}
             onClick={() => onPick(p.id)}
-            title={b.generation === 0 ? 'Ouvrir la fiche' : 'Mettre au centre'}
+            title={`${b.generation === 0 ? 'Ouvrir la fiche' : 'Mettre au centre'}${isProbable ? `\n${PROBABLE_HELP}` : ''}`}
           >
             <span className="chart-box-name">
               {p.first_names || 'Sans prénom'} <strong>{p.last_name}</strong>
             </span>
             <span className="chart-box-meta">
               {tag && <span className="chart-box-tag">{tag}</span>}
+              {isProbable && <span className="probable-tag">Probable</span>}
               {lifeSpan(p)}
             </span>
             {spouses.length > 0 && (
@@ -431,7 +444,7 @@ function eventText(date: string, place: string) {
   return [date, place && `à ${place}`].filter(Boolean).join(' ')
 }
 
-function SosaView({ rootId }: { rootId: string }) {
+function SosaView({ rootId, probable }: { rootId: string; probable: Set<string> }) {
   const { data, index } = useTree()
   const entries = useMemo(() => sosaList(index, rootId), [index, rootId])
   const stats = useMemo(() => completeness(entries), [entries])
@@ -513,6 +526,12 @@ function SosaView({ rootId }: { rootId: string }) {
                         <span className="headline">
                           {p.first_names} <strong>{p.last_name}</strong>
                           {e.sosa > 1 && <span className="supporting-text"> · {sosaRelation(e.sosa)}</span>}
+                          {probable.has(p.id) && (
+                            <>
+                              {' '}
+                              <span className="probable-tag" title={PROBABLE_HELP}>Probable</span>
+                            </>
+                          )}
                         </span>
                         {again ? (
                           <span className="supporting-text">Déjà présent(e) sous le numéro {again.sosas[0]}</span>

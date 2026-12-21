@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Avatar from '../components/Avatar'
+import DateHeatmap from '../components/DateHeatmap'
 import TopAppBar from '../components/TopAppBar'
 import { fullName } from '../lib/family'
 import { computeStats, type Count } from '../lib/stats'
@@ -100,6 +101,7 @@ export default function StatsPage() {
               <p className="supporting-text">Chaque génération double le nombre d’ancêtres possibles : 2 parents, 4 grands-parents, 8 arrière-grands-parents…</p>
             </section>
           )}
+          <DateHeatmap />
           {section('Prénoms masculins les plus portés', s.firstNamesM, 'Aucun prénom masculin.')}
           {section('Prénoms féminins les plus portés', s.firstNamesF, 'Aucun prénom féminin.')}
           {section('Métiers les plus fréquents', s.occupations, 'Aucun métier renseigné.')}

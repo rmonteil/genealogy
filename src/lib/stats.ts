@@ -138,3 +138,63 @@ export function computeStats(data: TreeData, index: FamilyIndex, rootId: string 
     generations: rootId ? ancestorsPerGeneration(index, rootId) : [],
   }
 }
+
+// ---------- Dates qui reviennent (grille mois × jour) ----------
+
+export type DateEvent = 'naissance' | 'mariage' | 'deces'
+
+export interface DatedEvent {
+  event: DateEvent
+  month: number
+  day: number
+  year: number | null
+  /** les personnes concernées (deux pour un mariage) */
+  personIds: string[]
+}
+
+/** Jours de chaque mois dans une année bissextile (le 29 février existe). */
+export const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+
+/** Naissances, mariages et décès dont on connaît le jour et le mois (dates approximatives écartées). */
+export function datedEvents(data: Pick<TreeData, 'persons' | 'unions'>): DatedEvent[] {
+  const out: DatedEvent[] = []
+  const add = (event: DateEvent, raw: string, personIds: string[]) => {
+    const d = parseDate(raw)
+    if (!d.day || !d.month || d.approx || d.day > DAYS_IN_MONTH[d.month - 1]) return
+    out.push({ event, month: d.month, day: d.day, year: d.year, personIds })
+  }
+  for (const p of data.persons) {
+    add('naissance', p.birth_date, [p.id])
+    add('deces', p.death_date, [p.id])
+  }
+  for (const u of data.unions) if (u.kind === 'mariage') add('mariage', u.date, [u.person1_id, u.person2_id])
+  return out
+}
+
+export interface DateGrid {
+  /** counts[mois - 1][jour - 1] */
+  counts: number[][]
+  total: number
+  max: number
+  /** seuils des 4 niveaux de couleur (quartiles des cases non vides) */
+  thresholds: number[]
+  months: number[]
+}
+
+export function dateGrid(events: DatedEvent[]): DateGrid {
+  const counts = DAYS_IN_MONTH.map((n) => Array<number>(n).fill(0))
+  const months = Array<number>(12).fill(0)
+  for (const e of events) {
+    counts[e.month - 1][e.day - 1] += 1
+    months[e.month - 1] += 1
+  }
+  const filled = counts.flat().filter((c) => c > 0).sort((a, b) => a - b)
+  const q = (f: number) => filled[Math.min(filled.length - 1, Math.floor(f * filled.length))] ?? 0
+  return { counts, total: events.length, max: filled.at(-1) ?? 0, thresholds: [q(0.25), q(0.5), q(0.75)], months }
+}
+
+/** Niveau de couleur d'une case : 0 (vide) à 4 (les plus fréquentes). */
+export function gridLevel(count: number, thresholds: number[]): number {
+  if (count === 0) return 0
+  return 1 + thresholds.filter((t) => count > t).length
+}

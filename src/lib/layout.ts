@@ -27,6 +27,8 @@ export interface LayoutEdge {
   /** polyligne en coordonnées absolues */
   points: Array<[number, number]>
   kind: 'parent' | 'union'
+  /** les deux personnes reliées (pour tracer en pointillés un lien probable) */
+  persons: string[]
 }
 
 export interface TreeLayout {
@@ -208,6 +210,7 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
         edges.push({
           key: `e${p.key}`,
           kind: 'parent',
+          persons: [n.personId, p.personId].filter((id): id is string => Boolean(id)),
           points: [
             [n.x + aShift, childTop],
             [n.x + aShift, midY],
@@ -238,6 +241,7 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
         edges.push({
           key: `u${p.key}`,
           kind: 'union',
+          persons: [n.personId, p.personId].filter((id): id is string => Boolean(id)),
           points: [
             [n.x + dShift + CARD_W / 2, y + CARD_H / 2],
             [p.x + dShift - CARD_W / 2, y + CARD_H / 2],
@@ -262,6 +266,7 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
         edges.push({
           key: `e${c.key}`,
           kind: 'parent',
+          persons: [n.personId, c.personId].filter((id): id is string => Boolean(id)),
           points: [
             [fromX + dShift, fromY],
             [fromX + dShift, midY],

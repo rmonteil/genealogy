@@ -96,3 +96,111 @@ describe('computeLayout', () => {
     expect(l.nodes.filter((n) => n.personId)).toHaveLength(1)
   })
 })
+
+/** Arbre synthétique : `gens` générations d'ancêtres, dont une partie manque (branches courtes). */
+function syntheticAncestors(gens: number, keep = (sosa: number) => sosa < 4 || Math.imul(sosa, 2654435761) >>> 0 >= 0x40000000) {
+  const ps: Person[] = []
+  const ls: ParentLink[] = []
+  const add = (sosa: number, g: number) => {
+    ps.push(person(`s${sosa}`, sosa % 2 === 0 ? 'M' : 'F'))
+    if (g + 1 >= gens) return
+    for (const parent of [2 * sosa, 2 * sosa + 1]) {
+      if (!keep(parent)) continue
+      add(parent, g + 1)
+      ls.push(link(`s${parent}`, `s${sosa}`))
+    }
+  }
+  add(1, 0)
+  return buildIndex({ persons: ps, parentLinks: ls, unions: [] })
+}
+
+function expectNoOverlap(l: ReturnType<typeof computeLayout>) {
+  const rows = new Map<number, number[]>()
+  for (const n of l.nodes) rows.set(n.y, [...(rows.get(n.y) ?? []), n.x])
+  for (const xs of rows.values()) {
+    xs.sort((a, b) => a - b)
+    for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeGreaterThanOrEqual(210)
+  }
+}
+
+describe('computeLayout sur toutes les générations', () => {
+  it('affiche tous les ancêtres sans limite et sans chevauchement', () => {
+    const big = syntheticAncestors(12)
+    const l = computeLayout(big, 's1', { ancestors: Infinity, descendants: Infinity, placeholders: false })
+    expect(l.persons).toBe(big.byId.size)
+    expect(l.generations).toBe(12)
+    expectNoOverlap(l)
+  })
+  it('glisse une branche longue sous une branche courte', () => {
+    // le père n'a pas de parents connus, la mère a 4 grands-parents connus : la ligne des
+    // arrière-grands-parents peut passer au-dessus du père, l'arbre tient sur 4 colonnes au lieu de 5
+    const ids = ['A', 'F', 'M', 'MF', 'MM', 'MFF', 'MFM', 'MMF', 'MMM']
+    const ps = ids.map((id) => person(id, id === 'M' || (id.length > 1 && id.endsWith('M')) ? 'F' : 'M'))
+    const ls = [link('F', 'A'), link('M', 'A'), link('MF', 'M'), link('MM', 'M')]
+    for (const id of ['MF', 'MM']) ls.push(link(`${id}F`, id), link(`${id}M`, id))
+    const l = computeLayout(buildIndex({ persons: ps, parentLinks: ls, unions: [] }), 'A', {
+      ancestors: Infinity,
+      descendants: 0,
+      placeholders: false,
+    })
+    expect(l.width).toBeLessThan(5 * 238)
+    expectNoOverlap(l)
+  })
+  it('reste rapide sur un très grand arbre (plus de 15 000 personnes)', () => {
+    const huge = syntheticAncestors(14, () => true)
+    expect(huge.byId.size).toBeGreaterThan(15000)
+    const t = performance.now()
+    const l = computeLayout(huge, 's1', { ancestors: Infinity, descendants: Infinity, placeholders: true })
+    expect(performance.now() - t).toBeLessThan(1500)
+    expect(l.persons).toBe(huge.byId.size)
+  })
+  it('place les descendants sur toutes les générations sans chevauchement', () => {
+    // 4 générations de descendants, 3 enfants chacun, avec conjoints
+    const ps: Person[] = [person('R', 'M')]
+    const ls: ParentLink[] = []
+    const us: Union[] = []
+    const grow = (id: string, g: number) => {
+      if (g === 5) return
+      ps.push(person(`${id}c`, 'F'))
+      us.push(union(id, `${id}c`))
+      for (let k = 0; k < 3; k++) {
+        const kid = `${id}${k}`
+        ps.push(person(kid, k % 2 ? 'F' : 'M'))
+        ls.push(link(id, kid), link(`${id}c`, kid))
+        grow(kid, g + 1)
+      }
+    }
+    grow('R', 0)
+    const idx = buildIndex({ persons: ps, parentLinks: ls, unions: us })
+    const l = computeLayout(idx, 'R', { ancestors: Infinity, descendants: Infinity, placeholders: false })
+    expect(l.persons).toBe(ps.length)
+    expectNoOverlap(l)
+    // chaque enfant est sous la rangée de ses parents
+    const y = (id: string) => l.nodes.find((n) => n.personId === id)!.y
+    expect(y('R0')).toBeGreaterThan(y('R'))
+  })
+})
+
+describe('branches repliées', () => {
+  const big = syntheticAncestors(8, () => true)
+  const opts = { ancestors: 3, descendants: 0, placeholders: false }
+  it('signale combien d’ancêtres sont cachés au bord de l’arbre', () => {
+    const l = computeLayout(big, 's1', opts)
+    const edge = l.nodes.filter((n) => n.moreUp)
+    expect(edge).toHaveLength(8) // les 8 arrière-grands-parents, dernière génération affichée
+    const total = edge.reduce((s, n) => s + n.moreUp!, 0)
+    expect(total + l.persons).toBe(big.byId.size)
+  })
+  it('déplie une branche de UNFOLD_STEP générations sans toucher aux autres', () => {
+    const l = computeLayout(big, 's1', opts)
+    const first = l.nodes.find((n) => n.moreUp)!
+    const l2 = computeLayout(big, 's1', { ...opts, expanded: new Set([first.personId!]) })
+    expect(l2.persons).toBe(l.persons + 2 + 4 + 8)
+    expect(l2.nodes.find((n) => n.personId === first.personId)!.moreUp).toBeUndefined()
+    expectNoOverlap(l2)
+  })
+  it('garde la place du bouton « déplier » au-dessus d’une branche repliée', () => {
+    const l = computeLayout(big, 's1', opts)
+    for (const n of l.nodes.filter((m) => m.moreUp)) expect(n.y).toBeGreaterThanOrEqual(208)
+  })
+})

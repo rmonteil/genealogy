@@ -35,6 +35,8 @@ export interface ChartLink {
   key: string
   /** chemin SVG */
   d: string
+  /** rectangle englobant [x, y, largeur, hauteur], pour ne dessiner que les traits visibles */
+  box: [number, number, number, number]
   /** les deux personnes reliées */
   persons: [string, string]
 }
@@ -133,7 +135,8 @@ export function computeChart(
   const xOf = (generation: number) => MARGIN + (aDepth + generation) * COL
   const link = (key: string, persons: [string, string], x1: number, y1: number, x2: number, y2: number) => {
     const mid = (x1 + x2) / 2
-    links.push({ key, persons, d: `M${x1},${y1} H${mid} V${y2} H${x2}` })
+    const box: ChartLink['box'] = [Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1)]
+    links.push({ key, persons, d: `M${x1},${y1} H${mid} V${y2} H${x2}`, box })
   }
 
   const walk = (n: TNode, generation: number, shift: number, dir: -1 | 1) => {

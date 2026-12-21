@@ -744,6 +744,42 @@ dialog[open] {
   margin: 0;
 }
 
+/* Déplier l'arbre : texte d'aide et boutons du panneau */
+.tree-unfold {
+  display: grid;
+  gap: 8px;
+}
+
+.tree-unfold p {
+  margin: 0;
+}
+
+/* Bouton rond au bord d'une branche repliée : flèche + nombre de personnes cachées */
+.unfold-button {
+  position: absolute;
+  width: 96px;
+  height: 48px;
+  padding: 0 12px 0 8px;
+  gap: 2px;
+  border-radius: var(--md-shape-full);
+  border: 1px solid var(--md-outline);
+  background: var(--md-surface);
+  color: var(--md-primary);
+  font: var(--md-label-large);
+  box-shadow: var(--md-elev-1);
+}
+
+/* de loin : une grande case en pointillés à la place des générations cachées */
+.unfold-button.is-far {
+  padding: 0;
+  gap: 4px;
+  border: 4px dashed var(--md-primary);
+  border-radius: var(--md-shape-md);
+  font-size: 40px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
 .tree-canvas {
   position: relative;
   overflow: auto;
@@ -773,7 +809,8 @@ dialog[open] {
 .line-parent {
   fill: none;
   stroke: var(--md-outline);
-  stroke-width: 2;
+  /* épaissi de loin (zoom réduit) pour rester visible */
+  stroke-width: var(--line-w, 2);
   stroke-linejoin: round;
 }
 
@@ -811,6 +848,47 @@ dialog[open] {
   background: var(--md-secondary-container);
   color: var(--md-on-secondary-container);
   box-shadow: var(--md-elev-1);
+}
+
+/* Vue de loin : nom seul en grand, couleur selon le sexe comme les avatars */
+.person-card.is-name,
+.person-card.is-dot {
+  padding: 12px 16px;
+  justify-content: center;
+  text-align: center;
+  border-width: 3px;
+  transition: none;
+}
+
+.person-card.is-name.sex-M,
+.person-card.is-dot.sex-M {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.person-card.is-name.sex-F,
+.person-card.is-dot.sex-F {
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+}
+
+.person-card.is-name.is-focus,
+.person-card.is-dot.is-focus {
+  border: 8px solid var(--md-primary);
+}
+
+.person-card-far {
+  display: grid;
+  font-size: 34px;
+  line-height: 1.15;
+  overflow: hidden;
+}
+
+.person-card-far strong {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .person-card-text {

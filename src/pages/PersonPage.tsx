@@ -9,7 +9,9 @@ import Modal from '../components/Modal'
 import PersonForm, { toInput } from '../components/PersonForm'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
-import { deletePerson, openWikipedia, removeParentLink, removeUnion, updatePerson, updateUnion } from '../lib/api'
+import { useChangePreview } from '../components/ChangePreview'
+import { openWikipedia } from '../lib/api'
+import type { Op } from '../lib/changes'
 import { childrenSorted, fullName, lifeSpan, orderedParents, partners, siblings, unionBetween } from '../lib/family'
 import type { PlaceholderKind } from '../lib/layout'
 import { kinship } from '../lib/kinship'
@@ -20,8 +22,9 @@ const unionLabels: Record<UnionKind, string> = { mariage: 'Mariage', pacs: 'PACS
 
 export default function PersonPage() {
   const { personId } = useParams()
-  const { data, index, canEdit, reload, documentsOf } = useTree()
-  const { confirm, snackbar } = useUi()
+  const { data, index, canEdit, documentsOf } = useTree()
+  const { snackbar } = useUi()
+  const { change } = useChangePreview()
   const showWiki = async (url: string) => {
     try {
       await openWikipedia(url)
@@ -63,28 +66,19 @@ export default function PersonPage() {
   const kinUrl = (b?: string) => `${treeUrl}/parente?a=${person.id}${b ? `&b=${b}` : ''}`
 
   async function remove() {
-    const ok = await confirm({
-      title: `Supprimer ${fullName(person)} ?`,
-      text: 'Ses liens de famille seront retirés. Ses documents restent dans l’arbre.',
+    const done = await change(`Suppression de ${fullName(person)}`, [{ op: 'delete_person', id: person!.id }], {
+      intro: 'Ses liens de famille seront retirés. Ses documents restent dans l’arbre. Vous pourrez annuler depuis l’historique.',
       confirmLabel: 'Supprimer',
-      danger: true,
+      doneText: `${fullName(person)} a été supprimé${e} de l’arbre.`,
     })
-    if (!ok) return
-    await deletePerson(person!.id)
-    await reload()
-    snackbar(`${fullName(person)} a été supprimé${e} de l’arbre.`)
-    navigate(treeUrl)
+    if (done) navigate(treeUrl)
   }
 
-  async function unlink(other: Person, action: () => Promise<void>) {
-    const ok = await confirm({
-      title: 'Retirer ce lien ?',
-      text: `${fullName(other)} restera dans l’arbre, mais ne sera plus relié${other.sex === 'F' ? 'e' : ''} à ${fullName(person)}.`,
+  async function unlink(other: Person, op: Op) {
+    await change(`Lien retiré entre ${fullName(other)} et ${fullName(person)}`, [op], {
+      intro: `${fullName(other)} restera dans l’arbre, mais ne sera plus relié${other.sex === 'F' ? 'e' : ''} à ${fullName(person)}.`,
       confirmLabel: 'Retirer le lien',
     })
-    if (!ok) return
-    await action()
-    await reload()
   }
 
   const facts: Array<[string, string]> = []
@@ -96,7 +90,7 @@ export default function PersonPage() {
   if (person.birth_name) facts.push(['Nom de naissance', person.birth_name])
   if (person.occupation) facts.push(['Métier', person.occupation])
 
-  const relative = (p: Person, onUnlink?: () => Promise<void>, extra?: React.ReactNode) => (
+  const relative = (p: Person, onUnlink?: Op, extra?: React.ReactNode) => (
     <li key={p.id} className="relative-row">
       <button className="list-item" onClick={() => go(p.id)}>
         <Avatar person={p} size={48} />
@@ -209,8 +203,8 @@ export default function PersonPage() {
           <div>
             <h3 className="section-title">Parents</h3>
             <ul className="list">
-              {father ? relative(index.byId.get(father)!, () => removeParentLink(father, person.id)) : addItem('father', 'Ajouter le père')}
-              {mother ? relative(index.byId.get(mother)!, () => removeParentLink(mother, person.id)) : addItem('mother', 'Ajouter la mère')}
+              {father ? relative(index.byId.get(father)!, { op: 'remove_parent_link', parent_id: father, child_id: person.id }) : addItem('father', 'Ajouter le père')}
+              {mother ? relative(index.byId.get(mother)!, { op: 'remove_parent_link', parent_id: mother, child_id: person.id }) : addItem('mother', 'Ajouter la mère')}
             </ul>
           </div>
           <div>
@@ -221,7 +215,7 @@ export default function PersonPage() {
                 const text = u ? [unionLabels[u.kind], u.date && `le ${u.date}`, u.place && `à ${u.place}`].filter(Boolean).join(' ') : ''
                 return (
                   <Fragment key={id}>
-                    {relative(index.byId.get(id)!, u ? () => removeUnion(u.id) : undefined, text ? <span className="supporting">{text}</span> : null)}
+                    {relative(index.byId.get(id)!, u ? { op: 'remove_union', id: u.id } : undefined, text ? <span className="supporting">{text}</span> : null)}
                     {u && canEdit && (
                       <li className="union-edit">
                         <button className="text" onClick={() => setEditUnion(u)}>
@@ -239,7 +233,7 @@ export default function PersonPage() {
           <div>
             <h3 className="section-title">Enfants</h3>
             <ul className="list">
-              {kids.map((id) => relative(index.byId.get(id)!, () => removeParentLink(person.id, id)))}
+              {kids.map((id) => relative(index.byId.get(id)!, { op: 'remove_parent_link', parent_id: person.id, child_id: id }))}
               {addItem('child', 'Ajouter un enfant')}
             </ul>
           </div>
@@ -259,9 +253,7 @@ export default function PersonPage() {
             submitLabel="Enregistrer"
             onCancel={() => setEditing(false)}
             onSubmit={async (v) => {
-              await updatePerson(person.id, toInput(v))
-              await reload()
-              setEditing(false)
+              if (await change(`Fiche de ${fullName(person)}`, [{ op: 'update_person', id: person.id, values: toInput(v) }])) setEditing(false)
             }}
           />
         </Modal>
@@ -271,9 +263,7 @@ export default function PersonPage() {
           union={editUnion}
           onClose={() => setEditUnion(null)}
           onSave={async (v) => {
-            await updateUnion(editUnion.id, v)
-            await reload()
-            setEditUnion(null)
+            if (await change('Modification de l’union', [{ op: 'update_union', id: editUnion.id, values: v }])) setEditUnion(null)
           }}
         />
       )}
@@ -283,10 +273,7 @@ export default function PersonPage() {
           kind={adding}
           relativeId={person.id}
           onClose={() => setAdding(null)}
-          onDone={async () => {
-            setAdding(null)
-            await reload()
-          }}
+          onDone={() => setAdding(null)}
         />
       )}
     </>

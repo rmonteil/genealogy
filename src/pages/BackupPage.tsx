@@ -3,11 +3,13 @@ import { useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
-import { deleteTree, exportArchive, exportGedcom, exportSite, renameTree } from '../lib/api'
+import { deleteTree, exportArchive, exportGedcom, exportSite } from '../lib/api'
+import { useChangePreview } from '../components/ChangePreview'
 import { useTree } from '../lib/TreeContext'
 
 export default function BackupPage() {
-  const { data, reload } = useTree()
+  const { data } = useTree()
+  const { change } = useChangePreview()
   const { confirm, snackbar } = useUi()
   const navigate = useNavigate()
   const [name, setName] = useState(data.tree.name)
@@ -116,9 +118,7 @@ export default function BackupPage() {
             className="inline-form"
             onSubmit={async (e) => {
               e.preventDefault()
-              await renameTree(data.tree.id, name)
-              await reload()
-              snackbar('Arbre renommé.')
+              await change('Nouveau nom de l’arbre', [{ op: 'rename_tree', name }], { doneText: 'Arbre renommé.' })
             }}
           >
             <label className="field">

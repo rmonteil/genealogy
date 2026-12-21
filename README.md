@@ -47,7 +47,7 @@ Dans le dossier de données de l’application (*Réglages › Dossier des donn�
 | Linux | `~/.local/share/fr.robinmonteil.genealogie/` |
 
 Il contient `genealogie.sqlite3` (la base, avec le cache des positions des lieux), `documents/<id de l’arbre>/…` (les fichiers)
-et `tuiles/` (morceaux de carte déjà vus, qu’on peut supprimer sans risque).
+et `tuiles-fr/` (morceaux de carte déjà vus, qu’on peut supprimer sans risque).
 
 Contenu d’une sauvegarde `.zip` : `arbre.json` (toutes les données, format de l’application), `arbre.ged` (les mêmes
 personnes en GEDCOM, avec les liens vers les documents) et `documents/…`. Format détaillé (pour fabriquer une

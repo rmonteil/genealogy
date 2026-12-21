@@ -3,7 +3,8 @@
 //!
 //! - Géocodage : Nominatim d'OpenStreetMap, une requête par seconde au plus (règle d'usage),
 //!   résultats gardés dans la table `places` (trouvés, introuvables ou placés à la main).
-//! - Tuiles : tile.openstreetmap.org, enregistrées dans `<données>/tuiles/z/x/y.png`
+//! - Tuiles : fond « OSM France » (noms de lieux en français, tile.openstreetmap.fr/osmfr),
+//!   enregistrées dans `<données>/tuiles-fr/z/x/y.png`
 //!   et servies à l'interface par le protocole `tuile://`.
 
 use crate::db::{err, now, Res};
@@ -254,7 +255,7 @@ pub async fn tile(tiles_dir: &Path, uri_path: &str) -> Option<Vec<u8>> {
     }
     let fetched = async {
         let res = client()
-            .get(format!("https://tile.openstreetmap.org/{rel}"))
+            .get(format!("https://a.tile.openstreetmap.fr/osmfr/{rel}"))
             .send()
             .await
             .ok()?;

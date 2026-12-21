@@ -48,7 +48,7 @@ export function DocumentGrid({ documents, emptyText }: { documents: DocumentRow[
       <ul className="doc-grid">
         {documents.map((d) => (
           <li key={d.id}>
-            <button className="doc-tile" onClick={() => setOpen(d.id)}>
+            <button className="doc-tile" onClick={() => setOpen(d.id)} title={d.title || undefined}>
               <span className="doc-thumb">
                 {isImage(d) && urls[d.storage_path] ? (
                   <img src={urls[d.storage_path]} alt="" loading="lazy" />

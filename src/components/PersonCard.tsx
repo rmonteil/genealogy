@@ -1,4 +1,5 @@
 import { fullName, lifeSpan } from '../lib/family'
+import type { Dating } from '../lib/layout'
 import { PROBABLE_HELP } from '../lib/proof'
 import type { Person } from '../lib/types'
 import Avatar from './Avatar'
@@ -15,11 +16,27 @@ interface Props {
   onClick?: () => void
   style?: React.CSSProperties
   detail?: CardDetail
+  /** arbre selon les dates : place de la carte approximative ou estimée */
+  dating?: Dating
+}
+
+const datingHelp: Record<Dating['kind'], string> = {
+  approx: 'Date de naissance approximative : la place de la carte l’est aussi.',
+  estimated: 'Date de naissance inconnue : place estimée d’après les dates de sa famille.',
+  shifted: 'Les dates de cette personne et de ses proches ne vont pas ensemble : la carte a été décalée.',
+}
+
+function datingText({ kind, year }: Dating, person: Person): string {
+  if (kind === 'approx') return `vers ${year}`
+  if (kind === 'shifted') return 'Dates à vérifier'
+  // personne peut-être vivante : on n'écrit pas d'âge deviné
+  if (!person.is_deceased && year > new Date().getFullYear() - 100) return 'Sans date'
+  return `${year} ?`
 }
 
 /** Carte d'une personne dans l'arbre (carte M3 « outlined »). */
-export default function PersonCard({ person, focus, probable, onClick, style, detail = 'full' }: Props) {
-  const title = `${focus ? 'Ouvrir la fiche' : 'Afficher sa famille'}${probable ? `\n${PROBABLE_HELP}` : ''}`
+export default function PersonCard({ person, focus, probable, onClick, style, detail = 'full', dating }: Props) {
+  const title = `${focus ? 'Ouvrir la fiche' : 'Afficher sa famille'}${probable ? `\n${PROBABLE_HELP}` : ''}${dating ? `\n${datingHelp[dating.kind]}` : ''}`
   const cls = `person-card sex-${person.sex}${focus ? ' is-focus' : ''}${probable ? ' is-probable' : ''}`
   if (detail !== 'full') {
     // vue de loin : le nom en grand (lisible même réduit), ou un simple pavé coloré
@@ -61,6 +78,15 @@ export default function PersonCard({ person, focus, probable, onClick, style, de
         </span>
       )}
     </button>
+  )
+}
+
+/** Étiquette à cheval sur le haut d'une carte, à côté d'elle dans le dessin (la carte coupe ce qui dépasse). */
+export function DatingTag({ dating, person, x, y }: { dating: Dating; person: Person; x: number; y: number }) {
+  return (
+    <span className="dating-tag" style={{ left: x + 8, top: y - 12 }}>
+      {datingText(dating, person)}
+    </span>
   )
 }
 

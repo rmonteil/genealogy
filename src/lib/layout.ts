@@ -24,6 +24,14 @@ export interface LayoutNode {
   moreUp?: number
   /** descendants connus mais repliés sous cette carte */
   moreDown?: number
+  /** arbre selon les dates : année écrite sur la carte quand sa place n'est pas une date sûre */
+  dating?: Dating
+}
+
+/** « vers 1850 » (date approximative), « 1720 ? » (aucune date : estimée d'après les proches), carte décalée */
+export interface Dating {
+  kind: 'approx' | 'estimated' | 'shifted'
+  year: number
 }
 
 export interface LayoutEdge {
@@ -48,6 +56,8 @@ export interface TreeLayout {
   persons: number
   /** nombre de générations dessinées, la personne centrale comprise */
   generations: number
+  /** arbre selon les dates : `y` du dessin pour une année, et inversement */
+  scale?: { yOf: (year: number) => number; yearAt: (y: number) => number }
 }
 
 export interface LayoutOptions {
@@ -64,7 +74,7 @@ export interface LayoutOptions {
 /** générations ajoutées quand on déplie une branche */
 export const UNFOLD_STEP = 3
 
-interface ANode {
+export interface ANode {
   key: string
   personId?: string
   placeholder?: { kind: PlaceholderKind; relativeId: string }
@@ -74,7 +84,7 @@ interface ANode {
   folded?: boolean
 }
 
-interface DNode {
+export interface DNode {
   key: string
   personId?: string
   placeholder?: { kind: PlaceholderKind; relativeId: string }
@@ -85,11 +95,8 @@ interface DNode {
   folded?: boolean
 }
 
-/**
- * Calcule la disposition de la vue « lignée » centrée sur une personne :
- * ancêtres au-dessus (en éventail), conjoints à droite, descendants en dessous.
- */
-export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutOptions): TreeLayout {
+/** Les personnes à dessiner autour de `focusId` (sans leur place) : arbre des ancêtres et arbre des descendants. */
+export function buildLineage(index: FamilyIndex, focusId: string, opts: LayoutOptions) {
   const visited = new Set<string>([focusId])
 
   // ---------- Ancêtres ----------
@@ -124,14 +131,6 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
     return node
   }
   const aRoot = buildA(focusId, 0, 'a', opts.ancestors)
-
-  // placement compact : chaque branche se glisse au plus près de sa voisine, génération par génération
-  // une branche repliée garde la place d'une carte au-dessus d'elle pour son bouton « déplier »
-  const foldedUp = (n: ANode) => Boolean(n.folded && n.personId && index.parentsOf.has(n.personId))
-  tidy(aRoot, (n) => n.parents, () => [-CARD_W / 2, CARD_W / 2], () => 0, foldedUp)
-  const aMaxGen = maxGenA(aRoot)
-  // rangée de plus en haut si une branche repliée y a son bouton
-  const aTop = Math.max(aMaxGen, maxGenA(aRoot, (n) => (foldedUp(n) ? 1 : 0)))
 
   // ---------- Descendants ----------
   const buildD = (personId: string, gen: number, key: string, budget: number): DNode => {
@@ -174,31 +173,6 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
   }
   const dRoot = buildD(focusId, 0, 'd', opts.descendants)
 
-  // la personne et ses conjoints forment une rangée, centrée au-dessus de leurs enfants
-  tidy(
-    dRoot,
-    (n) => n.children,
-    (n) => [-CARD_W / 2, CARD_W / 2 + n.partners.length * SLOT],
-    (n) => (n.partners.length * SLOT) / 2,
-    (n) => Boolean(n.folded && n.personId && index.childrenOf.has(n.personId)),
-  )
-  const placePartners = (n: DNode) => {
-    n.partners.forEach((p, i) => (p.x = n.x + (i + 1) * SLOT))
-    n.children.forEach(placePartners)
-  }
-  placePartners(dRoot)
-  const dMaxGen = maxGenD(dRoot)
-  const dBottom = Math.max(
-    dMaxGen,
-    maxGenD(dRoot, (n) => (n.folded && n.personId && index.childrenOf.has(n.personId) ? 1 : 0)),
-  )
-
-  // ---------- Assemblage ----------
-  // Aligne la personne centrale des deux arbres.
-  const aShift = 0
-  const dShift = aRoot.x - dRoot.x
-  const nodes: LayoutNode[] = []
-  const edges: LayoutEdge[] = []
   /** personnes repliées au-delà de `id` (ses ancêtres ou ses descendants pas encore dessinés) */
   const hidden = (id: string, next: Map<string, string[]>) => {
     const seen = new Set<string>()
@@ -211,6 +185,51 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
     }
     return seen.size || undefined
   }
+  const foldedUp = (n: ANode) => Boolean(n.folded && n.personId && index.parentsOf.has(n.personId))
+  const foldedDown = (n: DNode) => Boolean(n.folded && n.personId && index.childrenOf.has(n.personId))
+  return { aRoot, dRoot, hidden, foldedUp, foldedDown }
+}
+
+/**
+ * Calcule la disposition de la vue « lignée » centrée sur une personne :
+ * ancêtres au-dessus (en éventail), conjoints à droite, descendants en dessous.
+ */
+export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutOptions): TreeLayout {
+  const { aRoot, dRoot, hidden, foldedUp, foldedDown } = buildLineage(index, focusId, opts)
+
+  // placement compact : chaque branche se glisse au plus près de sa voisine, génération par génération
+  // une branche repliée garde la place d'une carte au-dessus d'elle pour son bouton « déplier »
+  tidy(aRoot, (n) => n.parents, () => [-CARD_W / 2, CARD_W / 2], () => 0, foldedUp)
+  const aMaxGen = maxGenA(aRoot)
+  // rangée de plus en haut si une branche repliée y a son bouton
+  const aTop = Math.max(aMaxGen, maxGenA(aRoot, (n) => (foldedUp(n) ? 1 : 0)))
+
+
+  // la personne et ses conjoints forment une rangée, centrée au-dessus de leurs enfants
+  tidy(
+    dRoot,
+    (n) => n.children,
+    (n) => [-CARD_W / 2, CARD_W / 2 + n.partners.length * SLOT],
+    (n) => (n.partners.length * SLOT) / 2,
+    foldedDown,
+  )
+  const placePartners = (n: DNode) => {
+    n.partners.forEach((p, i) => (p.x = n.x + (i + 1) * SLOT))
+    n.children.forEach(placePartners)
+  }
+  placePartners(dRoot)
+  const dMaxGen = maxGenD(dRoot)
+  const dBottom = Math.max(
+    dMaxGen,
+    maxGenD(dRoot, (n) => (foldedDown(n) ? 1 : 0)),
+  )
+
+  // ---------- Assemblage ----------
+  // Aligne la personne centrale des deux arbres.
+  const aShift = 0
+  const dShift = aRoot.x - dRoot.x
+  const nodes: LayoutNode[] = []
+  const edges: LayoutEdge[] = []
   const yOfA = (gen: number) => (aTop - gen) * ROW
   const yOfD = (gen: number) => (aTop + gen) * ROW
 
@@ -308,34 +327,13 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
   }
   walkD(dRoot)
 
-  // Normalisation : tout en coordonnées positives avec marge.
-  const margin = 40
-  let minX = Infinity
-  let maxX = -Infinity
-  for (const n of nodes) {
-    minX = Math.min(minX, n.x)
-    maxX = Math.max(maxX, n.x)
-  }
-  minX -= CARD_W / 2 + margin
-  maxX += CARD_W / 2 + margin
-  for (const n of nodes) {
-    n.x -= minX
-    n.y += margin
-  }
-  for (const e of edges) {
-    e.points = e.points.map(([x, y]) => [x - minX, y + margin])
-    const xs = e.points.map((p) => p[0])
-    const ys = e.points.map((p) => p[1])
-    const x0 = Math.min(...xs)
-    const y0 = Math.min(...ys)
-    e.box = [x0, y0, Math.max(...xs) - x0, Math.max(...ys) - y0]
-  }
+  const { width } = normalize(nodes, edges, 0)
   const focus = nodes.find((n) => n.isFocus)!
   return {
     nodes,
     edges,
-    width: maxX - minX,
-    height: (aTop + dBottom) * ROW + CARD_H + margin * 2,
+    width,
+    height: (aTop + dBottom) * ROW + CARD_H + MARGIN * 2,
     focusX: focus.x,
     focusY: focus.y,
     persons: nodes.filter((n) => n.personId).length,
@@ -343,10 +341,39 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
   }
 }
 
-function maxGenA(n: ANode, extra: (n: ANode) => number = () => 0): number {
+/** marge autour du dessin */
+export const MARGIN = 40
+
+/** Met tout en coordonnées positives avec une marge (`top` : ordonnée du haut du dessin) et calcule les rectangles des traits. */
+export function normalize(nodes: LayoutNode[], edges: LayoutEdge[], top: number) {
+  let minX = Infinity
+  let maxX = -Infinity
+  for (const n of nodes) {
+    minX = Math.min(minX, n.x)
+    maxX = Math.max(maxX, n.x)
+  }
+  minX -= CARD_W / 2 + MARGIN
+  maxX += CARD_W / 2 + MARGIN
+  const dy = MARGIN - top
+  for (const n of nodes) {
+    n.x -= minX
+    n.y += dy
+  }
+  for (const e of edges) {
+    e.points = e.points.map(([x, y]) => [x - minX, y + dy])
+    const xs = e.points.map((p) => p[0])
+    const ys = e.points.map((p) => p[1])
+    const x0 = Math.min(...xs)
+    const y0 = Math.min(...ys)
+    e.box = [x0, y0, Math.max(...xs) - x0, Math.max(...ys) - y0]
+  }
+  return { width: maxX - minX }
+}
+
+export function maxGenA(n: ANode, extra: (n: ANode) => number = () => 0): number {
   return n.parents.reduce((m, p) => Math.max(m, maxGenA(p, extra)), n.gen + extra(n))
 }
-function maxGenD(n: DNode, extra: (n: DNode) => number = () => 0): number {
+export function maxGenD(n: DNode, extra: (n: DNode) => number = () => 0): number {
   return n.children.reduce((m, c) => Math.max(m, maxGenD(c, extra)), n.gen + extra(n))
 }
 

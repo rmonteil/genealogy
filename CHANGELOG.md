@@ -1,5 +1,17 @@
 # Nouveautés
 
+## 0.6.0
+
+L'arbre sur une échelle de temps
+- Dans l'écran **Arbre**, on choisit de ranger l'arbre par **Générations** (comme avant) ou par **Dates**. Par dates,
+  la hauteur d'une carte est l'année de naissance, avec les années écrites à gauche : les plus anciens sont
+  toujours les plus hauts, et on voit d'un coup d'œil qui vivait à la même époque.
+- « Aller au plus ancien » amène à la naissance la plus ancienne parmi les personnes affichées.
+- Une date approximative est marquée « vers 1850 ». Sans date de naissance, la place est estimée d'après la famille
+  et l'année est suivie d'un « ? » ; rien n'est écrit sur la fiche. « Dates à vérifier » signale des dates
+  impossibles entre parents et enfants.
+- Sur ordinateur, l'arbre occupe maintenant toute la hauteur de la fenêtre (une bande restait vide en bas).
+
 ## 0.5.0
 
 Mettre à jour un arbre depuis une sauvegarde

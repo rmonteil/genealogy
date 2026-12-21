@@ -1648,6 +1648,8 @@ body:has(.update-banner) .snackbar {
 
 .fix-place .grow {
   flex: 1;
+}
+
 /* ---------- Découvrir ---------- */
 
 .padded {

@@ -1,9 +1,11 @@
 import Icon from './Icon'
+import { isMobile } from '../lib/api'
 import { useUpdates } from '../lib/updates'
 
 /**
  * Bandeau affiché quand une nouvelle version est disponible.
  * Un clic sur le bandeau télécharge et installe la mise à jour, puis relance l'application.
+ * Sur téléphone, il ouvre le fichier de la nouvelle version (APK) dans le navigateur, qui le télécharge.
  */
 export default function UpdateBanner() {
   const { state, dismissed, dismiss, install } = useUpdates()
@@ -36,9 +38,17 @@ export default function UpdateBanner() {
         <span className="update-icon"><Icon name={error ? 'info' : 'download'} /></span>
         <span className="update-text">
           <span className="update-title">
-            {error ? 'La mise à jour n’a pas pu être installée.' : `Une nouvelle version est disponible (${state.version}).`}
+            {error ? (isMobile ? 'La nouvelle version n’a pas pu être ouverte.' : 'La mise à jour n’a pas pu être installée.') : `Une nouvelle version est disponible (${state.version}).`}
           </span>
-          <span className="update-action">{error ? 'Cliquez ici pour réessayer' : 'Cliquez ici pour l’installer'}</span>
+          <span className="update-action">
+            {isMobile
+              ? error
+                ? 'Touchez ici pour réessayer'
+                : 'Touchez ici pour la télécharger, puis ouvrez le fichier téléchargé pour l’installer'
+              : error
+                ? 'Cliquez ici pour réessayer'
+                : 'Cliquez ici pour l’installer'}
+          </span>
         </span>
       </button>
       <button className="text update-later" onClick={dismiss}>

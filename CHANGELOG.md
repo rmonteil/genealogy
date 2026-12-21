@@ -1,6 +1,22 @@
 # Nouveautés
 
-## Prochaine version
+## 0.4.0
+
+Mises à jour sur téléphone
+- Sur **Android**, l'application vérifie maintenant à chaque ouverture si une nouvelle version est publiée. Un
+  bandeau l'annonce : touchez-le pour télécharger la nouvelle version, puis ouvrez le fichier téléchargé pour
+  l'installer (l'arbre et les documents sont gardés). « Rechercher une mise à jour » est aussi dans Réglages.
+- La version 0.4.0 elle-même doit être installée une fois à la main sur le téléphone : les versions précédentes ne
+  savaient pas vérifier.
+
+Installeurs
+- Cette version est proposée pour **Linux** et **Android**. Windows et macOS sont mis de côté pour l'instant : un
+  ordinateur Windows ou Mac garde la version 0.3.0, qui continue de fonctionner normalement.
+
+Lire un acte avec Claude
+- Chaque **lecture d'acte** faite par Claude est gardée avec son document : en rouvrant l'aide à la lecture, on
+  retrouve la dernière lecture sans la redemander, marquée « À vérifier » jusqu'à ce qu'on l'ait relue sur
+  l'original. Les lectures sont dans la sauvegarde, l'historique et la synchronisation.
 
 Site familial
 - Le **site familial** montre maintenant tout l'arbre, comme dans l'application, en lecture seule : l'arbre à

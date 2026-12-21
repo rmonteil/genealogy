@@ -3,6 +3,7 @@
 //! - `genealogie.sqlite3` : la base ;
 //! - `documents/` : photos et documents.
 
+mod apk;
 mod archive;
 mod dates;
 mod db;
@@ -531,6 +532,21 @@ fn app_info(app: tauri::AppHandle, state: S) -> AppInfo {
     }
 }
 
+/// Sur téléphone : la version publiée plus récente que celle-ci, avec l'adresse de son APK (voir apk.rs).
+#[tauri::command(rename_all = "snake_case")]
+async fn check_apk_update(app: tauri::AppHandle) -> Res<Option<apk::ApkUpdate>> {
+    apk::check(&app.package_info().version.to_string()).await
+}
+
+/// Ouvre l'APK d'une nouvelle version dans le navigateur du téléphone, qui le télécharge.
+#[tauri::command(rename_all = "snake_case")]
+fn open_apk_update(app: tauri::AppHandle, url: String) -> Res<()> {
+    if !url.starts_with(apk::DOWNLOAD_PREFIX) || !url.ends_with(".apk") {
+        return Err("Ce fichier ne vient pas des versions de l’application.".into());
+    }
+    app.opener().open_url(url, None::<&str>).map_err(err)
+}
+
 #[tauri::command(rename_all = "snake_case")]
 fn open_data_folder(app: tauri::AppHandle, state: S) -> Res<()> {
     app.opener().open_path(state.data_dir.to_string_lossy(), None::<&str>).map_err(err)
@@ -848,6 +864,8 @@ pub fn run() {
             save_svg_pdf,
             open_pdf,
             app_info,
+            check_apk_update,
+            open_apk_update,
             open_data_folder,
             export_archive,
             export_gedcom,

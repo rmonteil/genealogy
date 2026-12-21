@@ -123,7 +123,7 @@ jobs:
           workflowArtifactNamePattern: 'Arbre-de-famille-[platform]-[arch]-[bundle]'
           tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
           releaseName: 'Arbre de famille ${{ github.ref_name }}'
-          releaseBody: 'Installeurs : .msi ou -setup.exe (Windows), .dmg (macOS), .AppImage, .deb ou .rpm (Linux).'
+          releaseBody: 'Installeurs : .AppImage, .deb ou .rpm (Linux), .apk (Android).'
           releaseDraft: true
 
   android:

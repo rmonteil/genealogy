@@ -23,7 +23,7 @@ export default function SettingsPage() {
   async function searchUpdate() {
     try {
       const version = await updates.checkNow()
-      snackbar(version ? `La version ${version} est disponible : utilisez le bandeau pour l’installer.` : 'L’application est à jour.')
+      snackbar(version ? `La version ${version} est disponible : utilisez le bandeau pour ${isMobile ? 'la télécharger' : 'l’installer'}.` : 'L’application est à jour.')
     } catch {
       snackbar('Impossible de vérifier les mises à jour. Vérifiez la connexion à Internet.')
     }
@@ -104,27 +104,25 @@ export default function SettingsPage() {
             </Link>
           </li>
           {!isMobile && (
-            <>
-              <li>
-                <button className="list-item ripple" onClick={() => openDataFolder().catch((e: Error) => snackbar(e.message))}>
-                  <span className="list-icon"><Icon name="folder" /></span>
-                  <span className="text">
-                    <span className="headline">Dossier des données</span>
-                    <span className="supporting">{info?.data_dir ?? 'Là où l’arbre et les documents sont enregistrés'}</span>
-                  </span>
-                </button>
-              </li>
-              <li>
-                <button className="list-item ripple" onClick={searchUpdate} disabled={checking}>
-                  <span className="list-icon"><Icon name="download" /></span>
-                  <span className="text">
-                    <span className="headline">Rechercher une mise à jour</span>
-                    <span className="supporting">{checking ? 'Recherche en cours…' : 'L’application vérifie aussi toute seule à chaque ouverture'}</span>
-                  </span>
-                </button>
-              </li>
-            </>
+            <li>
+              <button className="list-item ripple" onClick={() => openDataFolder().catch((e: Error) => snackbar(e.message))}>
+                <span className="list-icon"><Icon name="folder" /></span>
+                <span className="text">
+                  <span className="headline">Dossier des données</span>
+                  <span className="supporting">{info?.data_dir ?? 'Là où l’arbre et les documents sont enregistrés'}</span>
+                </span>
+              </button>
+            </li>
           )}
+          <li>
+            <button className="list-item ripple" onClick={searchUpdate} disabled={checking}>
+              <span className="list-icon"><Icon name="download" /></span>
+              <span className="text">
+                <span className="headline">Rechercher une mise à jour</span>
+                <span className="supporting">{checking ? 'Recherche en cours…' : 'L’application vérifie aussi toute seule à chaque ouverture'}</span>
+              </span>
+            </button>
+          </li>
         </ul>
         {info && <p className="supporting-text padded">Arbre de famille, version {info.version}</p>}
         </>

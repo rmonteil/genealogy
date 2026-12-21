@@ -258,6 +258,16 @@ export async function importFile(): Promise<Tree | null> {
   return call('import_file', { path })
 }
 
+/** Sur téléphone : nouvelle version publiée avec son APK, ou null si l'application est à jour. */
+export function checkApkUpdate(): Promise<{ version: string; url: string } | null> {
+  return call('check_apk_update')
+}
+
+/** Ouvre l'APK de la nouvelle version dans le navigateur du téléphone, qui le télécharge. */
+export function openApkUpdate(url: string): Promise<void> {
+  return call('open_apk_update', { url })
+}
+
 export function appInfo(): Promise<{ data_dir: string; version: string }> {
   return call('app_info')
 }

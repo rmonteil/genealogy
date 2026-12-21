@@ -15,6 +15,7 @@ import type {
   UnionKind,
   Workspace,
 } from './types'
+import type { InseeDeath, InseeQuery } from './insee'
 
 /** Vrai quand l'interface tourne dans l'application de bureau (et non dans un simple navigateur). */
 export const isDesktop = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
@@ -270,4 +271,10 @@ export function validateHypothesis(id: string, candidateId: string): Promise<str
 /** Ouvre un lien dans le navigateur de l'ordinateur. */
 export function openLink(url: string): Promise<void> {
   return call('open_link', { url })
+}
+
+// ---------- Bases en ligne ----------
+/** Fichier des décès de l'INSEE (matchID) : rien n'est écrit dans l'arbre. */
+export function searchInseeDeaths(query: InseeQuery): Promise<InseeDeath[]> {
+  return call('search_insee_deaths', { query })
 }

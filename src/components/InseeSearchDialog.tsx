@@ -1,0 +1,224 @@
+import { useEffect, useState } from 'react'
+import { openLink, searchInseeDeaths } from '../lib/api'
+import { formatDate } from '../lib/dates'
+import { fullName } from '../lib/family'
+import { looksLike, proposeChanges, queryFor, valuesFor, type InseeDeath, type InseeQuery, type ProposedChange } from '../lib/insee'
+import type { Person, PersonInput } from '../lib/types'
+import Icon from './Icon'
+import Modal from './Modal'
+
+interface Props {
+  person: Person
+  onClose: () => void
+  /** enregistre les valeurs retenues (après l'aperçu validé) */
+  onApply: (values: Partial<PersonInput>, summary: string) => Promise<void>
+}
+
+/**
+ * Chercher la personne dans le fichier des décès de l'INSEE, choisir le bon acte,
+ * puis voir et cocher les changements avant de les enregistrer.
+ */
+export default function InseeSearchDialog({ person, onClose, onApply }: Props) {
+  const [q, setQ] = useState<InseeQuery>(() => queryFor(person))
+  const [results, setResults] = useState<InseeDeath[] | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [chosen, setChosen] = useState<InseeDeath | null>(null)
+
+  async function search() {
+    setBusy(true)
+    setError(null)
+    try {
+      const r = await searchInseeDeaths(q)
+      // les résultats qui ressemblent à la fiche d'abord
+      setResults([...r].sort((a, b) => Number(looksLike(person, b)) - Number(looksLike(person, a))))
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  useEffect(() => {
+    if (q.last_name) void search()
+    // première recherche automatique avec ce que la fiche sait déjà
+  }, [])
+
+  if (chosen) {
+    return <ReviewChanges person={person} record={chosen} onBack={() => setChosen(null)} onClose={onClose} onApply={onApply} />
+  }
+
+  const set = <K extends keyof InseeQuery>(k: K, v: InseeQuery[K]) => setQ((old) => ({ ...old, [k]: v }))
+
+  return (
+    <Modal title={`Chercher le décès de ${fullName(person)}`} onClose={onClose} wide>
+      <p className="supporting-text">
+        Le fichier des décès de l’INSEE recense les personnes mortes en France depuis 1970. C’est une base publique et gratuite :
+        la recherche se fait sur Internet, rien n’est envoyé d’autre que les champs ci-dessous.
+      </p>
+      <form
+        className="insee-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void search()
+        }}
+      >
+        <label className="field">
+          <span>Nom de naissance</span>
+          <input value={q.last_name} onChange={(e) => set('last_name', e.target.value)} required />
+        </label>
+        <label className="field">
+          <span>Prénom</span>
+          <input value={q.first_names} onChange={(e) => set('first_names', e.target.value)} />
+        </label>
+        <label className="field">
+          <span>Année de naissance (± 2 ans)</span>
+          <input
+            inputMode="numeric"
+            value={q.birth_year ?? ''}
+            onChange={(e) => set('birth_year', /^\d{4}$/.test(e.target.value) ? Number(e.target.value) : e.target.value ? q.birth_year : null)}
+            placeholder="ex. 1910"
+          />
+        </label>
+        <label className="field">
+          <span>Commune de naissance</span>
+          <input value={q.birth_place} onChange={(e) => set('birth_place', e.target.value)} />
+        </label>
+        <label className="switch-row">
+          <input type="checkbox" role="switch" className="switch" checked={q.fuzzy} onChange={(e) => set('fuzzy', e.target.checked)} />
+          <span>Accepter les orthographes voisines</span>
+        </label>
+        <div className="form-actions">
+          <button className="primary" type="submit" disabled={busy || !q.last_name.trim()}>
+            <Icon name="search" />
+            {busy ? 'Recherche…' : 'Chercher'}
+          </button>
+        </div>
+      </form>
+
+      {error && <p className="error-text" role="alert">{error}</p>}
+      {results && !error && (
+        <section aria-live="polite">
+          <h3 className="section-title">
+            {results.length === 0 ? 'Aucun résultat' : results.length === 1 ? '1 résultat' : `${results.length} résultats`}
+          </h3>
+          {results.length === 0 && (
+            <p className="supporting-text">Essayez sans la commune ou sans l’année, ou avec les orthographes voisines.</p>
+          )}
+          <ul className="list">
+            {results.map((r) => (
+              <li key={r.id}>
+                <button className={looksLike(person, r) ? 'list-item on' : 'list-item'} onClick={() => setChosen(r)}>
+                  <span className="text">
+                    <span className="headline">
+                      {r.first_names} {r.last_name}
+                    </span>
+                    <span className="supporting">
+                      Né{r.sex === 'F' ? 'e' : ''} le {formatDate(r.birth_date) || '?'}
+                      {r.birth_place && ` à ${r.birth_place}`}
+                    </span>
+                    <span className="supporting">
+                      Décédé{r.sex === 'F' ? 'e' : ''} le {formatDate(r.death_date) || '?'}
+                      {r.death_place && ` à ${r.death_place}`}
+                      {r.age != null && `, à ${r.age} ans`}
+                    </span>
+                  </span>
+                  <span className="trailing">C’est lui{r.sex === 'F' ? ' / elle' : ''} ›</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </Modal>
+  )
+}
+
+function ReviewChanges({
+  person,
+  record,
+  onBack,
+  onClose,
+  onApply,
+}: {
+  person: Person
+  record: InseeDeath
+  onBack: () => void
+  onClose: () => void
+  onApply: Props['onApply']
+}) {
+  const [changes] = useState<ProposedChange[]>(() => proposeChanges(person, record))
+  const [kept, setKept] = useState<Set<number>>(() => new Set(changes.flatMap((c, i) => (c.suggested ? [i] : []))))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function apply() {
+    setBusy(true)
+    setError(null)
+    try {
+      const picked = changes.filter((_, i) => kept.has(i))
+      await onApply(valuesFor(person, picked), `Décès INSEE pour ${fullName(person)}`)
+      onClose()
+    } catch (e) {
+      setError((e as Error).message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal title="Aperçu des changements" onClose={onClose} wide>
+      <p className="supporting-text">
+        Voici ce que l’acte de décès de {record.first_names} {record.last_name} changerait sur la fiche de {fullName(person)}. Décochez ce
+        que vous ne voulez pas garder. Rien n’est enregistré avant d’appuyer sur « Enregistrer ».
+      </p>
+      <button className="text" onClick={() => openLink(record.url)}>
+        <Icon name="open" size={18} />
+        Voir l’acte sur deces.matchid.io
+      </button>
+      {changes.length === 0 ? (
+        <p className="notice">La fiche contient déjà toutes ces informations.</p>
+      ) : (
+        <ul className="change-list">
+          {changes.map((c, i) => (
+            <li key={c.field}>
+              <label className="change-row">
+                <input
+                  type="checkbox"
+                  checked={kept.has(i)}
+                  onChange={(e) => {
+                    const next = new Set(kept)
+                    if (e.target.checked) next.add(i)
+                    else next.delete(i)
+                    setKept(next)
+                  }}
+                />
+                <span className="change-text">
+                  <span className="headline">{c.label}</span>
+                  {c.field === 'notes' ? (
+                    <span className="after">{c.after}</span>
+                  ) : (
+                    <span>
+                      <span className="before">{c.before || 'vide'}</span>
+                      {' → '}
+                      <span className="after">{c.after}</span>
+                    </span>
+                  )}
+                  {!c.suggested && <span className="warning-text">Différent de ce qui est déjà noté : à vérifier.</span>}
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && <p className="error-text" role="alert">{error}</p>}
+      <div className="form-actions">
+        <button className="text" onClick={onBack}>
+          Autre résultat
+        </button>
+        <button className="primary" onClick={apply} disabled={busy || kept.size === 0}>
+          {busy ? 'Enregistrement…' : 'Enregistrer'}
+        </button>
+      </div>
+    </Modal>
+  )
+}

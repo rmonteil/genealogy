@@ -7,6 +7,7 @@ mod archive;
 mod dates;
 mod db;
 mod gedcom;
+mod online;
 mod storage;
 mod workspace;
 
@@ -68,6 +69,13 @@ fn delete_tree(state: S, id: String) -> Res<()> {
 #[tauri::command(rename_all = "snake_case")]
 fn load_tree(state: S, tree_id: String) -> Res<TreeData> {
     db::load_tree(&*state.db()?, &tree_id)
+}
+
+// ---------- Bases en ligne ----------
+/// Cherche une personne dans le fichier des décès de l'INSEE (rien n'est écrit dans l'arbre).
+#[tauri::command(rename_all = "snake_case")]
+async fn search_insee_deaths(query: online::InseeQuery) -> Res<Vec<online::InseeDeath>> {
+    online::search_insee(&query).await
 }
 
 // ---------- Personnes et liens ----------
@@ -386,6 +394,7 @@ pub fn run() {
             delete_candidate,
             validate_hypothesis,
             open_link,
+            search_insee_deaths,
         ])
         .run(tauri::generate_context!())
         .expect("impossible de démarrer l’application");

@@ -4,6 +4,7 @@ import AddRelativeDialog from '../components/AddRelativeDialog'
 import Avatar from '../components/Avatar'
 import { DocumentGrid, UploadDialog } from '../components/documents'
 import Icon from '../components/Icon'
+import InseeSearchDialog from '../components/InseeSearchDialog'
 import Menu from '../components/Menu'
 import Modal from '../components/Modal'
 import PersonForm, { toInput } from '../components/PersonForm'
@@ -12,6 +13,7 @@ import { useUi } from '../components/ui'
 import { deletePerson, openWikipedia, removeParentLink, removeUnion, updatePerson, updateUnion } from '../lib/api'
 import { childrenSorted, fullName, lifeSpan, orderedParents, partners, siblings, unionBetween } from '../lib/family'
 import type { PlaceholderKind } from '../lib/layout'
+import { worthSearching } from '../lib/insee'
 import { useTree } from '../lib/TreeContext'
 import type { Person, Union, UnionKind } from '../lib/types'
 
@@ -34,6 +36,7 @@ export default function PersonPage() {
   const [adding, setAdding] = useState<PlaceholderKind | null>(null)
   const [editUnion, setEditUnion] = useState<Union | null>(null)
   const [storyOpen, setStoryOpen] = useState(false)
+  const [insee, setInsee] = useState(false)
   const person = personId ? index.byId.get(personId) : undefined
   const treeUrl = `/arbre/${data.tree.id}`
 
@@ -136,6 +139,9 @@ export default function PersonPage() {
               items={[
                 { label: 'Voir dans l’arbre', icon: 'tree', onSelect: back },
                 ...(canEdit ? [{ label: 'Ajouter des documents', icon: 'upload' as const, onSelect: () => setUploading(true) }] : []),
+                ...(canEdit && worthSearching(person)
+                  ? [{ label: 'Chercher son décès (INSEE)', icon: 'search' as const, onSelect: () => setInsee(true) }]
+                  : []),
                 ...(canEdit ? [{ label: 'Supprimer de l’arbre', icon: 'delete' as const, danger: true, onSelect: remove }] : []),
               ]}
             />
@@ -157,6 +163,12 @@ export default function PersonPage() {
                   </div>
                 ))}
               </dl>
+            )}
+            {canEdit && person.is_deceased && !person.death_date && worthSearching(person) && (
+              <button className="tonal wiki-button" onClick={() => setInsee(true)}>
+                <Icon name="search" />
+                Chercher son décès dans le fichier de l’INSEE
+              </button>
             )}
             {person.wikipedia_url && (
               <button className="tonal wiki-button" onClick={() => showWiki(person.wikipedia_url)}>
@@ -262,6 +274,17 @@ export default function PersonPage() {
             await updateUnion(editUnion.id, v)
             await reload()
             setEditUnion(null)
+          }}
+        />
+      )}
+      {insee && (
+        <InseeSearchDialog
+          person={person}
+          onClose={() => setInsee(false)}
+          onApply={async (values) => {
+            await updatePerson(person.id, values)
+            await reload()
+            snackbar('Fiche complétée avec le fichier des décès.')
           }}
         />
       )}

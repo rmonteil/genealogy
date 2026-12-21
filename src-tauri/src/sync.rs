@@ -57,7 +57,16 @@ create table if not exists sync_row_times (
 "#;
 
 pub fn init(conn: &Connection) -> Res<()> {
-    conn.execute_batch(SCHEMA).map_err(err)
+    conn.execute_batch(SCHEMA).map_err(err)?;
+    // ajouté pour Google Drive : « gdrive:<id du dossier> » ; le dossier `folder` est alors
+    // une copie locale du dossier Drive, tenue à jour par src-tauri/src/gdrive.rs
+    let has_remote: bool = conn
+        .query_row("select exists(select 1 from pragma_table_info('sync_links') where name = 'remote')", [], |r| r.get(0))
+        .map_err(err)?;
+    if !has_remote {
+        conn.execute_batch("alter table sync_links add column remote text").map_err(err)?;
+    }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------
@@ -165,6 +174,15 @@ pub struct Link {
     pub device_name: String,
     pub sent_upto: i64,
     pub linked_at: String,
+    /// « gdrive:<id du dossier> » pour Google Drive, sinon rien (dossier partagé ordinaire)
+    pub remote: Option<String>,
+}
+
+impl Link {
+    /// Identifiant du dossier Google Drive de l'arbre, si l'arbre est synchronisé par Google Drive.
+    pub fn drive_folder(&self) -> Option<&str> {
+        self.remote.as_deref()?.strip_prefix("gdrive:")
+    }
 }
 
 pub fn link(conn: &Connection, tree_id: &str) -> Res<Option<Link>> {
@@ -176,6 +194,7 @@ pub fn link(conn: &Connection, tree_id: &str) -> Res<Option<Link>> {
             device_name: r.get("device_name")?,
             sent_upto: r.get("sent_upto")?,
             linked_at: r.get("linked_at")?,
+            remote: r.get("remote")?,
         })
     })
     .optional()
@@ -272,6 +291,15 @@ pub fn share(conn: &Connection, docs_dir: &Path, tree_id: &str, parent: &Path, d
         folder = parent.join(format!("{} ({n})", folder_name(&data.tree.name)));
         n += 1;
     }
+    share_into(conn, docs_dir, tree_id, &folder, device_name)
+}
+
+/// Partage un arbre dans `folder` exactement (créé s'il n'existe pas).
+pub fn share_into(conn: &Connection, docs_dir: &Path, tree_id: &str, folder: &Path, device_name: &str) -> Res<Link> {
+    if link(conn, tree_id)?.is_some() {
+        return Err("Cet arbre est déjà synchronisé.".into());
+    }
+    let data = db::load_tree(conn, tree_id)?;
     let rows = history::snapshot(conn, tree_id)?;
     let shared_docs = folder.join("documents");
     std::fs::create_dir_all(&shared_docs).map_err(err)?;
@@ -288,7 +316,19 @@ pub fn share(conn: &Connection, docs_dir: &Path, tree_id: &str, parent: &Path, d
             created_at: at,
         },
     )?;
-    insert_link(conn, tree_id, &folder, device_name)
+    insert_link(conn, tree_id, folder, device_name)
+}
+
+/// Note que le dossier de l'arbre est la copie locale d'un dossier distant (Google Drive).
+pub fn set_remote(conn: &Connection, tree_id: &str, remote: Option<&str>) -> Res<()> {
+    conn.execute("update sync_links set remote = ?2 where tree_id = ?1", params![tree_id, remote])
+        .map_err(err)?;
+    Ok(())
+}
+
+/// Nom du dossier d'un arbre partagé (sans caractère gênant).
+pub fn shared_folder_name(name: &str) -> String {
+    folder_name(name)
 }
 
 /// Rejoint un arbre partagé : le crée sur cet ordinateur à partir de son état de départ.
@@ -586,6 +626,8 @@ pub struct Status {
     pub pending_out: i64,
     pub pending_in: usize,
     pub devices: Vec<String>,
+    /// pourquoi le dossier n'est pas accessible, quand on le sait (Google Drive)
+    pub problem: Option<String>,
 }
 
 pub fn status(conn: &Connection, tree_id: &str) -> Res<Status> {
@@ -596,6 +638,7 @@ pub fn status(conn: &Connection, tree_id: &str) -> Res<Status> {
             pending_out: 0,
             pending_in: 0,
             devices: Vec::new(),
+            problem: None,
         });
     };
     let reachable = Path::new(&l.folder).join("synchro.json").exists();
@@ -618,6 +661,7 @@ pub fn status(conn: &Connection, tree_id: &str) -> Res<Status> {
         reachable,
         pending_in,
         devices,
+        problem: None,
     })
 }
 

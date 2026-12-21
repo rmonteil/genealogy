@@ -30,6 +30,8 @@ Aperçu depuis une sauvegarde : `SITE_DEPUIS=sauvegarde.zip SITE_VERS=/tmp/site.
 
 ## Synchronisation entre ordinateurs
 
+Deux façons, au même fonctionnement : **Google Drive** (connexion au compte Google, voir plus bas) ou un **dossier partagé**.
+
 Écran **Sauvegarde et partage › Synchroniser entre ordinateurs** et, sur l'écran des arbres, **Rejoindre un arbre partagé**
 (module `src-tauri/src/sync.rs`, interface `src/lib/sync.tsx`). Pas de serveur ni de compte : l'utilisateur choisit un dossier
 déjà partagé entre les ordinateurs (Dropbox, Google Drive, OneDrive, dossier réseau, clé USB qu'on promène…).
@@ -74,3 +76,37 @@ ordinateur : … »).
 `sync_join` recrée l'arbre à partir de `base.json` avec les **mêmes identifiants** (contrairement à l'import d'une
 sauvegarde), copie les documents, puis toutes les modifications faites depuis arrivent par le chemin normal, avec aperçu.
 Rejoindre depuis l'ordinateur d'origine (après « Arrêter la synchronisation ») relie simplement l'arbre existant.
+
+### Par Google Drive
+
+Module `src-tauri/src/gdrive.rs`, interface `src/components/GoogleDrive.tsx`. Pas de serveur à nous : l'application parle
+directement à l'API de Google Drive avec le compte de la personne.
+
+- **Connexion** : OAuth 2 pour application de bureau. La page de Google s'ouvre dans le navigateur du système, la réponse
+  revient sur `http://127.0.0.1:<port libre>` (PKCE S256, `state` vérifié, 5 minutes au plus). Droit demandé :
+  `drive.file` seulement (l'application ne voit que les fichiers qu'elle a créés ; droit « non sensible » chez Google,
+  sans vérification de l'application). Le jeton de renouvellement reste sur l'ordinateur, dans `google-drive.json`
+  (dossier de données) ; « Changer de compte » le révoque chez Google puis l'efface.
+- **Dossiers sur Drive** : `Arbre de famille/<nom de l'arbre>/`, puis exactement la structure du dossier partagé
+  ci-dessus. Chaque fichier et dossier porte la propriété d'application `arbre=<id de l'arbre>` (les dossiers aussi leur
+  `chemin`), ce qui permet de tout lister en une recherche.
+- **Copie locale** : `<données>/google-drive/<id de l'arbre>/` joue le rôle du dossier partagé pour `sync.rs`
+  (`sync_links.remote = "gdrive:<id du dossier Drive>"`). Avant de lire, on télécharge ce que les autres ont déposé
+  (`pull`) ; après avoir écrit, on envoie ce qui est nouveau ou modifié (`push`, envoi « reprenable »). L'état de la copie
+  (identifiants Drive, taille et date des fichiers échangés) est dans `.google-drive.json`. `synchro.json` part en dernier :
+  un arbre n'apparaît aux autres ordinateurs qu'une fois complet.
+- **Quand** : à chaque vérification (`sync_status` : ouverture, retour sur la fenêtre, toutes les 2 minutes, quelques
+  secondes après une modification), à l'envoi et avant l'aperçu des modifications reçues. Une seule à la fois. Sans
+  Internet, l'écran le dit et tout part au retour de la connexion.
+- **Recevoir** : inchangé (aperçu, puis une entrée d'historique annulable, conflits : la plus récente l'emporte).
+- **Rejoindre** : la liste des arbres partagés avec le même compte Google ; l'arbre est téléchargé puis rejoint comme
+  un dossier partagé.
+- **Limite** : `drive.file` ne donne accès qu'aux fichiers créés par l'application pour ce compte. Pour partager avec
+  quelqu'un qui a un **autre** compte, utiliser le dossier partagé (par exemple Google Drive pour ordinateur, Dropbox).
+
+Identifiants de l'application chez Google : client OAuth « Application de bureau », fourni à la compilation par les secrets
+GitHub `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` (pour essayer en local : variables `GENEALOGIE_GOOGLE_CLIENT_ID` et
+`GENEALOGIE_GOOGLE_CLIENT_SECRET` au lancement). Sans eux, Google Drive n'est simplement pas proposé. Création pas à pas :
+docs/GOOGLE-DRIVE.md.
+
+Test de bout en bout avec un faux Google Drive : `cargo test two_computers_through_drive`.

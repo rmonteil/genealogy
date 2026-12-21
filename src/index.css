@@ -1648,4 +1648,33 @@ body:has(.update-banner) .snackbar {
 
 .fix-place .grow {
   flex: 1;
+/* ---------- Découvrir ---------- */
+
+.padded {
+  padding: 0 var(--gutter);
+}
+
+.discover-page .section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.anniversary-avatars {
+  display: flex;
+  flex: none;
+}
+
+.anniversary-avatars > * + * {
+  margin-left: -12px;
+  outline: 3px solid var(--md-surface);
+}
+
+.list-item .anniversary-day {
+  color: var(--md-primary);
+  font-weight: 500;
+}
+
+.list-item .anniversary-day::first-letter {
+  text-transform: uppercase;
 }

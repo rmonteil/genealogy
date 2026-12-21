@@ -16,6 +16,7 @@ import { childrenSorted, fullName, lifeSpan, orderedParents, partners, siblings,
 import type { PlaceholderKind } from '../lib/layout'
 import { kinship } from '../lib/kinship'
 import { useTree } from '../lib/TreeContext'
+import '../styles/frise.css'
 import type { Person, Union, UnionKind } from '../lib/types'
 
 const unionLabels: Record<UnionKind, string> = { mariage: 'Mariage', pacs: 'PACS', union: 'Union libre', autre: 'Union' }

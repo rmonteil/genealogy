@@ -20,6 +20,7 @@ import ReportsPage from './pages/ReportsPage'
 import SettingsPage from './pages/SettingsPage'
 import BackupPage from './pages/BackupPage'
 import TimelinePage from './pages/TimelinePage'
+import CheckPage from './pages/CheckPage'
 import TreePage from './pages/TreePage'
 import TreesPage from './pages/TreesPage'
 import WorkspacePage from './pages/WorkspacePage'
@@ -69,6 +70,7 @@ function AppRoutes() {
         <Route path="carte" element={<Suspense fallback={<div className="page loading">Chargement de la carte…</div>}><MapPage /></Suspense>} />
         <Route path="recherches" element={<WorkspacePage />} />
         <Route path="connues" element={<FamousPage />} />
+        <Route path="verifier" element={<CheckPage />} />
         <Route path="historique" element={<HistoryPage />} />
         <Route path="sauvegarde" element={<BackupPage />} />
         <Route path="reglages" element={<SettingsPage />} />
@@ -86,6 +88,7 @@ const DESTINATIONS: Array<{ to: string; label: string; icon: IconName; iconOn: I
   { to: 'carte', label: 'Carte', icon: 'map', iconOn: 'map-fill' },
   { to: 'recherches', label: 'Recherches', icon: 'lightbulb', iconOn: 'lightbulb-fill' },
   { to: 'connues', label: 'Célébrités', icon: 'star', iconOn: 'star-fill' },
+  { to: 'verifier', label: 'Vérifier', icon: 'fact-check', iconOn: 'fact-check-fill' },
   { to: 'historique', label: 'Historique', icon: 'history', iconOn: 'history' },
   { to: 'sauvegarde', label: 'Sauvegarde', icon: 'save', iconOn: 'save-fill' },
   { to: 'reglages', label: 'Réglages', icon: 'settings', iconOn: 'settings-fill' },

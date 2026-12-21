@@ -10,6 +10,7 @@ import { formatDate } from '../lib/dates'
 import { fullName, lifeSpan } from '../lib/family'
 import { lifeTimeline, type TimelineItem, type TimelineKind } from '../lib/timeline'
 import { useTree } from '../lib/TreeContext'
+import '../styles/frise.css'
 
 const icons: Record<TimelineKind, IconName> = {
   naissance: 'baby',

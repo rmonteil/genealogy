@@ -8,6 +8,7 @@ mod dates;
 mod db;
 mod gedcom;
 mod online;
+mod reading;
 mod history;
 mod places;
 mod storage;
@@ -122,6 +123,24 @@ fn insee_account(state: S) -> Option<online::InseeAccountInfo> {
 #[tauri::command(rename_all = "snake_case")]
 fn insee_forget_account(state: S) {
     online::forget_account(&state.data_dir)
+}
+
+// ---------- Aide à la lecture (Claude Code de l'ordinateur) ----------
+/// Claude Code est-il installé ? (sa version, sinon rien)
+#[tauri::command(rename_all = "snake_case")]
+async fn claude_status() -> Option<reading::ClaudeInfo> {
+    reading::claude_info().await
+}
+
+/// Fait lire un document (image ou PDF) par Claude Code ; rien n'est écrit dans l'arbre.
+#[tauri::command(rename_all = "snake_case")]
+async fn read_document_with_claude(state: S<'_>, id: String) -> Res<String> {
+    let (doc, path) = document_file(&state, &id)?;
+    if !(doc.mime_type.starts_with("image/") || doc.mime_type == "application/pdf") {
+        return Err("Seuls les photos, images et PDF peuvent être lus.".into());
+    }
+    let ext = path.extension().and_then(|e| e.to_str()).map(storage::clean_ext).unwrap_or_default();
+    reading::read_document(&path, &ext, &doc.title, &doc.kind).await
 }
 
 // ---------- Personnes et liens ----------
@@ -548,6 +567,8 @@ pub fn run() {
             revert_targets,
             open_link,
             search_insee_deaths,
+            claude_status,
+            read_document_with_claude,
             insee_request_code,
             insee_confirm_code,
             insee_account,

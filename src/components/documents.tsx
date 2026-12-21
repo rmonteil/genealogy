@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState, type DragEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import {
+  claudeStatus,
   guessKind,
   MAX_FILE_MB,
   openDocument,
@@ -12,6 +13,7 @@ import type { DocumentKind, DocumentRow } from '../lib/types'
 import Icon from './Icon'
 import type { IconName } from './icons'
 import Modal from './Modal'
+import ReadingDialog from './ReadingDialog'
 import { useChangePreview } from './ChangePreview'
 import { personLabel } from './PersonCard'
 import { useUi } from './ui'
@@ -80,6 +82,11 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
   const [docDate, setDocDate] = useState(doc.doc_date)
   const [description, setDescription] = useState(doc.description)
   const [addId, setAddId] = useState('')
+  const [reading, setReading] = useState(false)
+  const [claude, setClaude] = useState(false)
+  useEffect(() => {
+    if (isImage(doc) || isPdf(doc)) claudeStatus().then((c) => setClaude(!!c))
+  }, [doc])
 
   const linked = data.documentPersons.filter((dp) => dp.document_id === doc.id).map((dp) => dp.person_id)
   const others = data.persons
@@ -112,6 +119,12 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
             </div>
           )}
           <div className="form-actions">
+            {claude && (
+              <button className="tonal" onClick={() => setReading(true)}>
+                <Icon name="description" />
+                Aide à la lecture
+              </button>
+            )}
             <button onClick={() => openDocument(doc).catch((e: Error) => snackbar(e.message))}>
               <Icon name="open" />
               Ouvrir avec l’ordinateur
@@ -229,6 +242,7 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
           )}
         </div>
       </div>
+      {reading && <ReadingDialog doc={doc} canEdit={canEdit} onClose={() => setReading(false)} />}
     </Modal>
   )
 }

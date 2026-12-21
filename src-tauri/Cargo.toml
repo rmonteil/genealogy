@@ -28,7 +28,7 @@ percent-encoding = "2"
 # carte des lieux : géocodage et tuiles (mêmes briques que le module de mises à jour)
 reqwest = { version = "0.13", default-features = false, features = ["json", "query", "rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
-tokio = { version = "1", features = ["time", "fs", "sync"] }
+tokio = { version = "1", features = ["time", "fs", "sync", "process", "io-util"] }
 regex = "1"
 
 [dev-dependencies]

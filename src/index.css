@@ -2376,6 +2376,49 @@ body:has(.update-banner) .snackbar {
   margin-top: 8px;
 }
 
+/* ---------- Aide à la lecture ---------- */
+
+.reading-wait {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: var(--md-body-large);
+  margin: 24px 0;
+}
+
+.spinner {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 3px solid var(--md-surface-container-highest);
+  border-top-color: var(--md-primary);
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 3s;
+  }
+}
+
+.reading-text {
+  white-space: pre-wrap;
+  font: var(--md-body-large);
+  line-height: 1.6;
+  background: var(--md-surface-container);
+  border-radius: var(--md-shape-md);
+  padding: 16px 20px;
+  max-height: 55vh;
+  overflow: auto;
+  margin: 16px 0;
+}
+
 /* ---------- Fusionner deux fiches ---------- */
 .merge-page {
   display: grid;

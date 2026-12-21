@@ -366,6 +366,25 @@ export function tileUrlTemplate(): string {
   return isDesktop ? convertFileSrc('', 'tuile') + '{z}/{x}/{y}.png' : ''
 }
 
+// ---------- Aide à la lecture (Claude Code installé sur l'ordinateur) ----------
+export interface ClaudeInfo {
+  path: string
+  version: string
+}
+
+let claudeCheck: Promise<ClaudeInfo | null> | null = null
+/** Claude Code est-il installé ? (vérifié une fois par lancement de l'application) */
+export function claudeStatus(): Promise<ClaudeInfo | null> {
+  if (!isDesktop) return Promise.resolve(null)
+  claudeCheck ??= call<ClaudeInfo | null>('claude_status').catch(() => null)
+  return claudeCheck
+}
+
+/** Transcription d'un acte par Claude Code (abonnement de la personne) ; rien n'est écrit. */
+export function readDocumentWithClaude(id: string): Promise<string> {
+  return call('read_document_with_claude', { id })
+}
+
 // ---------- Fusion de deux fiches ----------
 type MergeValues = Record<string, string | boolean>
 

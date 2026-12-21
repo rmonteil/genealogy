@@ -7,6 +7,7 @@ mod archive;
 mod dates;
 mod db;
 mod gedcom;
+mod places;
 mod site;
 mod storage;
 mod workspace;
@@ -25,6 +26,7 @@ pub struct AppState {
     conn: Mutex<Connection>,
     data_dir: PathBuf,
     docs_dir: PathBuf,
+    tiles_dir: PathBuf,
 }
 
 impl AppState {
@@ -270,6 +272,45 @@ fn validate_hypothesis(state: S, id: String, candidate_id: String) -> Res<String
     workspace::validate(&mut *state.db()?, &id, &candidate_id)
 }
 
+// ---------- Carte des lieux ----------
+/// Positions déjà connues (en cache) parmi les lieux demandés.
+#[tauri::command(rename_all = "snake_case")]
+fn list_places(state: S, names: Vec<String>) -> Res<Vec<places::Place>> {
+    places::list(&*state.db()?, &names)
+}
+
+/// Cherche la position d'un lieu sur Internet et la garde en cache.
+#[tauri::command(rename_all = "snake_case")]
+async fn locate_place(state: S<'_>, name: String) -> Res<places::Place> {
+    if let Some(p) = places::get(&*state.db()?, &name)? {
+        return Ok(p);
+    }
+    let found = places::locate(&name).await?;
+    let status = if found.is_some() { "trouve" } else { "introuvable" };
+    places::save(&*state.db()?, &name, status, found.as_ref())
+}
+
+/// Propositions pour corriger la position d'un lieu.
+#[tauri::command(rename_all = "snake_case")]
+async fn search_place(query: String) -> Res<Vec<places::Suggestion>> {
+    places::search(&query, 6).await
+}
+
+/// Position choisie à la main pour un lieu.
+#[tauri::command(rename_all = "snake_case")]
+fn set_place(state: S, name: String, lat: f64, lon: f64, label: String) -> Res<places::Place> {
+    if !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
+        return Err("Position invalide.".into());
+    }
+    places::save(&*state.db()?, &name, "manuel", Some(&places::Suggestion { lat, lon, label }))
+}
+
+/// Oublie la position d'un lieu (elle sera cherchée de nouveau).
+#[tauri::command(rename_all = "snake_case")]
+fn forget_place(state: S, name: String) -> Res<()> {
+    places::forget(&*state.db()?, &name)
+}
+
 // ---------- Sauvegarde, export et import ----------
 #[derive(Serialize)]
 struct AppInfo {
@@ -339,6 +380,21 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .register_uri_scheme_protocol("doc", |ctx, request| serve_document(ctx.app_handle(), request.uri().path()))
+        // tuiles de la carte : tuile://localhost/<z>/<x>/<y>.png, gardées en cache sur l'ordinateur
+        .register_asynchronous_uri_scheme_protocol("tuile", |ctx, request, responder| {
+            let tiles_dir = ctx.app_handle().state::<AppState>().tiles_dir.clone();
+            let path = request.uri().path().to_string();
+            tauri::async_runtime::spawn(async move {
+                let res = match places::tile(&tiles_dir, &path).await {
+                    Some(bytes) => tauri::http::Response::builder()
+                        .header("Content-Type", "image/png")
+                        .header("Cache-Control", "private, max-age=86400")
+                        .body(bytes),
+                    None => tauri::http::Response::builder().status(404).body(Vec::new()),
+                };
+                responder.respond(res.unwrap());
+            });
+        })
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             let docs_dir = data_dir.join("documents");
@@ -346,6 +402,7 @@ pub fn run() {
             let conn = db::open(&data_dir.join("genealogie.sqlite3"))?;
             app.manage(AppState {
                 conn: Mutex::new(conn),
+                tiles_dir: data_dir.join("tuiles"),
                 data_dir,
                 docs_dir,
             });
@@ -393,6 +450,11 @@ pub fn run() {
             delete_candidate,
             validate_hypothesis,
             open_link,
+            list_places,
+            locate_place,
+            search_place,
+            set_place,
+            forget_place,
         ])
         .run(tauri::generate_context!())
         .expect("impossible de démarrer l’application");

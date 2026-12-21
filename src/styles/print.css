@@ -1,0 +1,188 @@
+/* Rapports imprimables : aperçu « papier » à l'écran et règles d'impression. */
+
+.print-portal {
+  display: none;
+}
+
+.report-paper {
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+  --paper-ink: #1b1b1f;
+  --paper-muted: #50525a;
+  --paper-rule: #c9cad2;
+  --paper-accent: #2f5486;
+  color: var(--paper-ink);
+  background: #fff;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 11.5pt;
+  line-height: 1.45;
+}
+
+.report-paper h1,
+.report-paper h2,
+.report-paper h3 {
+  font-family: var(--md-font, system-ui, sans-serif);
+  color: var(--paper-ink);
+  margin: 0;
+}
+
+.report-paper h1 {
+  font-size: 22pt;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.report-paper h2 {
+  font-size: 15pt;
+  font-weight: 500;
+  color: var(--paper-accent);
+  margin: 18pt 0 6pt;
+  padding-bottom: 3pt;
+  border-bottom: 1px solid var(--paper-rule);
+}
+
+.report-paper h3 {
+  font-size: 12pt;
+  font-weight: 600;
+  margin: 10pt 0 2pt;
+}
+
+.report-paper p {
+  margin: 2pt 0;
+}
+
+.report-paper .muted {
+  color: var(--paper-muted);
+}
+
+.report-paper .num {
+  display: inline-block;
+  min-width: 3.2em;
+  color: var(--paper-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.report-cover {
+  padding: 30pt 0 12pt;
+  margin-bottom: 12pt;
+  border-bottom: 2px solid var(--paper-accent);
+}
+
+.report-cover p {
+  margin-top: 6pt;
+}
+
+.report-entry {
+  break-inside: avoid;
+  margin-bottom: 8pt;
+}
+
+.report-notes {
+  white-space: pre-wrap;
+  font-size: 10pt;
+  color: var(--paper-muted);
+  margin-top: 3pt !important;
+}
+
+.report-sheet + .report-sheet {
+  break-before: page;
+}
+
+.report-sheet-head {
+  display: flex;
+  gap: 16pt;
+  align-items: center;
+  padding-bottom: 8pt;
+  border-bottom: 2px solid var(--paper-accent);
+}
+
+.report-sheet-head .avatar {
+  flex: none;
+}
+
+.report-facts {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 6pt;
+}
+
+.report-facts th {
+  width: 9em;
+  text-align: left;
+  vertical-align: top;
+  font-family: var(--md-font, system-ui, sans-serif);
+  font-weight: 500;
+  font-size: 10pt;
+  color: var(--paper-muted);
+  padding: 3pt 8pt 3pt 0;
+}
+
+.report-facts td {
+  padding: 3pt 0;
+  vertical-align: top;
+}
+
+.report-facts tr + tr > * {
+  border-top: 1px solid var(--paper-rule);
+}
+
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10.5pt;
+}
+
+.report-table th {
+  text-align: left;
+  font-family: var(--md-font, system-ui, sans-serif);
+  font-weight: 500;
+  color: var(--paper-muted);
+  border-bottom: 1.5px solid var(--paper-ink);
+  padding: 4pt 8pt 4pt 0;
+}
+
+.report-table td {
+  padding: 3pt 8pt 3pt 0;
+  border-bottom: 1px solid var(--paper-rule);
+  vertical-align: top;
+}
+
+.report-table td.surname {
+  font-weight: 600;
+}
+
+.report-table tr {
+  break-inside: avoid;
+}
+
+.report-table .n {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm 15mm 18mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  body > #root {
+    display: none !important;
+  }
+
+  .print-portal {
+    display: block;
+  }
+
+  .report-paper {
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+}

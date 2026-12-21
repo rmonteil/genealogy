@@ -1681,6 +1681,77 @@ body:has(.update-banner) .snackbar {
   text-transform: uppercase;
 }
 
+/* ---------- Bases en ligne (fichier des décès INSEE) ---------- */
+
+.insee-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+  margin: 16px 0;
+}
+
+.insee-form .switch-row,
+.insee-form .form-actions {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 600px) {
+  .insee-form {
+    grid-template-columns: 1fr;
+  }
+}
+
+.insee-changes {
+  list-style: none;
+  margin: 16px 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.change-row {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  padding: 12px 16px;
+  border-radius: var(--md-shape-md);
+  background: var(--md-surface-container);
+  font: var(--md-body-large);
+  cursor: pointer;
+}
+
+.change-row input[type='checkbox'] {
+  width: 24px;
+  height: 24px;
+  margin-top: 2px;
+  flex: none;
+  accent-color: var(--md-primary);
+}
+
+.change-text {
+  display: grid;
+  gap: 4px;
+}
+
+.change-text .headline {
+  font: var(--md-title-medium);
+}
+
+.change-text .before {
+  text-decoration: line-through;
+  color: var(--md-on-surface-variant);
+}
+
+.change-text .after {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.warning-text {
+  color: var(--md-warning);
+  font: var(--md-body-medium);
+}
+
 .discover-tools {
   list-style: none;
   margin: 8px 0 0;
@@ -2031,6 +2102,14 @@ body:has(.update-banner) .snackbar {
 
 .sosa-text strong {
   font-weight: 600;
+}
+
+.notice.signup {
+  margin: 16px 0;
+}
+
+.notice.signup .inline-form {
+  margin-top: 12px;
 }
 
 /* ---------- Rapports ---------- */

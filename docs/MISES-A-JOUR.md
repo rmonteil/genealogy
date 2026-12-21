@@ -36,7 +36,19 @@ pourront plus accepter de mise à jour, et il faudrait réinstaller l'applicatio
 | Linux | `.deb` ou `.rpm` | Oui, mais l'ordinateur demande le mot de passe administrateur |
 
 Depuis le 21/12/2026, seuls Linux et Android sont construits (`.github/workflows/installeurs.yml`) : Windows et macOS
-sont mis de côté tant qu'ils ne servent pas. Une version publiée sans eux ne leur propose pas de mise à jour.
+sont mis de côté tant qu'ils ne servent pas. Leur `latest.json` ne les cite plus : un ordinateur Windows ou Mac
+reste sur sa version sans message d'erreur au démarrage (la vérification échoue en silence), et repartira dès qu'une
+version les reconstruira.
+
+## Sur Android
+
+Le module de mises à jour de Tauri ne fonctionne que sur ordinateur. Sur téléphone (depuis la 0.4.0),
+le cœur Rust (`src-tauri/src/apk.rs`) lit `https://api.github.com/repos/rmonteil/genealogy/releases/latest`
+(seulement les versions publiées), compare son numéro à celui de l'application et, s'il est plus récent,
+le même bandeau propose de télécharger l'APK joint à cette version. Le navigateur du téléphone le
+télécharge ; on ouvre le fichier pour l'installer par-dessus (même clé de signature, docs/ANDROID.md).
+Seuls les fichiers `.apk` des versions de ce dépôt peuvent être ouverts. Les APK 0.3.0 et plus anciens
+ne savent pas vérifier : la 0.4.0 s'installe une fois à la main.
 
 Les versions installées **avant** l'arrivée des mises à jour (0.1.0) ne savent pas se mettre à jour :
 il faut installer une fois la version suivante à la main, ensuite tout se fait depuis le bandeau.

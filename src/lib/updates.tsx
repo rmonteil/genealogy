@@ -2,10 +2,12 @@
 // sur GitHub (fichier latest.json de la dernière version) et l'installe à la demande.
 // Les paquets sont signés : l'application refuse tout fichier dont la signature ne correspond pas
 // à la clé publique inscrite dans src-tauri/tauri.conf.json.
+// Sur Android, le module de mises à jour de Tauri n'existe pas : on demande au cœur Rust la dernière
+// version publiée et l'adresse de son APK, que le navigateur du téléphone télécharge.
 import { relaunch } from '@tauri-apps/plugin-process'
 import { check, type Update } from '@tauri-apps/plugin-updater'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { isDesktop, isMobile } from './api'
+import { checkApkUpdate, isDesktop, isMobile, openApkUpdate } from './api'
 
 export type UpdateState =
   | { step: 'idle' }
@@ -48,11 +50,24 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<UpdateState>({ step: 'idle' })
   const [dismissed, setDismissed] = useState(false)
   const update = useRef<Update | null>(null)
+  const apk = useRef<{ version: string; url: string } | null>(null)
   const busy = useRef(false)
 
   const checkNow = useCallback(async () => {
-    if (!isDesktop || isMobile || busy.current) return update.current?.version ?? null
+    if (!isDesktop || busy.current) return update.current?.version ?? apk.current?.version ?? null
     setState((s) => (s.step === 'idle' ? { step: 'checking' } : s))
+    if (isMobile) {
+      try {
+        const found = await checkApkUpdate()
+        apk.current = found
+        setState(found ? { step: 'available', version: found.version } : { step: 'idle' })
+        if (found) setDismissed(false)
+        return found?.version ?? null
+      } catch (e) {
+        setState({ step: 'idle' })
+        throw e instanceof Error ? e : new Error(String(e))
+      }
+    }
     try {
       const found = await check()
       update.current = found
@@ -66,6 +81,19 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const install = useCallback(async () => {
+    if (isMobile) {
+      const found = apk.current
+      if (!found) return
+      try {
+        await openApkUpdate(found.url)
+        // le téléchargement se poursuit dans le navigateur : le bandeau n'a plus rien à montrer
+        setDismissed(true)
+      } catch (e) {
+        const message = typeof e === 'string' ? e : (e as Error)?.message ?? String(e)
+        setState({ step: 'error', version: found.version, message })
+      }
+      return
+    }
     const found = update.current
     if (!found || busy.current) return
     busy.current = true
@@ -95,7 +123,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    if (!isDesktop || isMobile) return
+    if (!isDesktop) return
     // Hors connexion ou GitHub injoignable : on se tait, l'application fonctionne normalement.
     const timer = window.setTimeout(() => checkNow().catch(() => {}), FIRST_CHECK_DELAY_MS)
     return () => window.clearTimeout(timer)

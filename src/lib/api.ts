@@ -21,6 +21,9 @@ import type {
 } from './types'
 import type { RowChange } from './changes'
 import type { InseeAccount, InseeDeath, InseeQuery } from './insee'
+import { isSite, siteCall, siteFileUrl } from './site'
+
+export { isSite } from './site'
 
 /** Vrai quand l'interface tourne dans l'application de bureau (et non dans un simple navigateur). */
 export const isDesktop = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
@@ -29,6 +32,8 @@ export const isDesktop = typeof window !== 'undefined' && '__TAURI_INTERNALS__' 
 export const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad/i.test(navigator.userAgent)
 
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  // site familial : mêmes réponses, tirées des données exportées (lecture seule)
+  if (isSite) return siteCall<T>(cmd, args)
   try {
     return await invoke<T>(cmd, args)
   } catch (e) {
@@ -147,21 +152,38 @@ export function unlinkDocument(documentId: string, personId: string): Promise<vo
 
 /** Adresse locale d'un fichier de document, servie par l'application (doc://…). */
 export function documentUrl(storagePath: string): string {
+  if (isSite) return siteFileUrl(storagePath)
   return isDesktop ? convertFileSrc(storagePath, 'doc') : ''
 }
 
-/** Ouvre le document avec le logiciel habituel de l'ordinateur. */
+/** Site familial : ouvre une adresse dans un nouvel onglet du navigateur. */
+function openInBrowser(url: string): Promise<void> {
+  window.open(url, '_blank', 'noopener')
+  return Promise.resolve()
+}
+
+/** Ouvre le document avec le logiciel habituel de l'ordinateur (site familial : dans un nouvel onglet). */
 export function openDocument(doc: DocumentRow): Promise<void> {
+  if (isSite) return openInBrowser(documentUrl(doc.storage_path))
   return call('open_document', { id: doc.id })
 }
 
 /** Ouvre la page Wikipédia d'une personne connue dans le navigateur de l'ordinateur. */
 export function openWikipedia(url: string): Promise<void> {
+  if (isSite) return /^https:\/\/([a-z-]+\.)?wikipedia\.org\//.test(url) ? openInBrowser(url) : Promise.reject(new Error('Adresse Wikipédia invalide.'))
   return call('open_wikipedia', { url })
 }
 
 /** Demande où enregistrer une copie du document, puis l'y copie. Renvoie false si on a annulé. */
 export async function saveDocumentCopy(doc: DocumentRow): Promise<boolean> {
+  if (isSite) {
+    // site familial : téléchargement par le navigateur
+    const a = document.createElement('a')
+    a.href = documentUrl(doc.storage_path)
+    a.download = `${safeFileName(doc.title || 'document')}.${doc.storage_path.split('.').pop() ?? ''}`
+    a.click()
+    return false
+  }
   const ext = doc.storage_path.split('.').pop() ?? ''
   const dest = await save({ defaultPath: `${safeFileName(doc.title || 'document')}.${ext}` })
   if (!dest) return false
@@ -201,8 +223,8 @@ export async function exportGedcom(tree: Tree): Promise<boolean> {
 }
 
 export interface SiteOptions {
-  /** Ne montrer que le nom des personnes vivantes. */
-  hide_living: boolean
+  /** Ce que le site montre des personnes vivantes (par défaut : leur nom seulement). */
+  living: import('./site').LivingMode
   /** Joindre les photos et documents. */
   include_documents: boolean
 }
@@ -302,6 +324,7 @@ export function validateHypothesis(id: string, candidateId: string): Promise<str
 
 /** Ouvre un lien dans le navigateur de l'ordinateur. */
 export function openLink(url: string): Promise<void> {
+  if (isSite) return /^https?:\/\//.test(url) ? openInBrowser(url) : Promise.reject(new Error('Adresse invalide.'))
   return call('open_link', { url })
 }
 
@@ -366,6 +389,8 @@ export function forgetPlace(name: string): Promise<void> {
 
 /** Adresse des tuiles de carte, servies (et gardées en cache) par l'application. */
 export function tileUrlTemplate(): string {
+  // site familial : directement depuis OpenStreetMap France (avec Internet ; sinon le fond simplifié reste)
+  if (isSite) return 'https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png'
   return isDesktop ? convertFileSrc('', 'tuile') + '{z}/{x}/{y}.png' : ''
 }
 
@@ -401,7 +426,7 @@ export function readDocumentWithClaude(id: string): Promise<DocumentReading> {
 
 /** Lectures déjà faites pour ce document, la plus récente d'abord. */
 export function listDocumentReadings(documentId: string): Promise<DocumentReading[]> {
-  return isDesktop ? call('list_document_readings', { document_id: documentId }) : Promise.resolve([])
+  return isDesktop || isSite ? call('list_document_readings', { document_id: documentId }) : Promise.resolve([])
 }
 
 export function setReadingStatus(id: string, status: DocumentReading['status']): Promise<void> {

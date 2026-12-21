@@ -14,6 +14,7 @@ import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
 import { useChangePreview } from '../components/ChangePreview'
 import { openLink, openWikipedia } from '../lib/api'
+import { isPrivate } from '../lib/site'
 import type { Op } from '../lib/changes'
 import { childrenSorted, fullName, lifeSpan, orderedParents, partners, siblings, unionBetween } from '../lib/family'
 import type { PlaceholderKind } from '../lib/layout'
@@ -166,6 +167,11 @@ export default function PersonPage() {
                 <span className="probable-tag">Probable</span> {PROBABLE_HELP.replace(/^Probable : /, '').replace(/^./, (c) => c.toUpperCase())}
               </p>
             )}
+            {isPrivate(person.id) && (
+              <p className="supporting-text private-note">
+                <Icon name="visibility-off" size={18} /> Personne vivante : pour protéger sa vie privée, ce site ne montre que son nom.
+              </p>
+            )}
             {root && kin?.label && (
               <button className="chip person-kin" onClick={() => navigate(kinUrl(root.id))} title="Voir le lien de parenté">
                 <Icon name="kinship" size={18} />
@@ -224,11 +230,11 @@ export default function PersonPage() {
               </button>
             )}
           </div>
-          <DocumentGrid documents={docs} emptyText="Aucun document pour le moment. Ajoutez des photos, des actes ou des lettres." />
+          <DocumentGrid documents={docs} emptyText={canEdit ? 'Aucun document pour le moment. Ajoutez des photos, des actes ou des lettres.' : 'Aucun document.'} />
         </section>
 
         <PersonSources person={person} />
-        {searchLinks(person).length > 0 && (
+        {searchLinks(person).length > 0 && !isPrivate(person.id) && (
           <section>
             <h3 className="section-title">Chercher sur Internet</h3>
             <p className="supporting-text">La recherche s’ouvre dans votre navigateur, déjà remplie avec son nom et ses dates.</p>

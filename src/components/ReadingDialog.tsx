@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { claudeStatus, listDocumentReadings, readDocumentWithClaude, setReadingStatus, type DocumentReading } from '../lib/api'
+import { claudeStatus, isSite, listDocumentReadings, readDocumentWithClaude, setReadingStatus, type DocumentReading } from '../lib/api'
 import { formatWhen } from '../lib/changes'
 import { useTree } from '../lib/TreeContext'
 import type { DocumentRow } from '../lib/types'
@@ -52,7 +52,7 @@ export default function ReadingDialog({ doc, canEdit, onClose }: { doc: Document
         if (!live) return
         setReadings(l)
         // pas encore lu : on lance la lecture tout de suite
-        if (l.length === 0) void read()
+        if (l.length === 0 && canEdit) void read()
       })
       .catch((e: Error) => live && setError(e.message))
     return () => {
@@ -86,12 +86,20 @@ export default function ReadingDialog({ doc, canEdit, onClose }: { doc: Document
   }
 
   return (
-    <Modal title="Aide à la lecture" onClose={onClose} wide>
+    <Modal title={isSite ? 'Lecture du document' : 'Aide à la lecture'} onClose={onClose} wide>
+      {isSite ? (
+        <p className="supporting-text">
+          Ce document a été lu par une intelligence artificielle (Claude), pour aider à le déchiffrer. Tant qu’elle n’a pas été
+          relue mot à mot sur l’original, une lecture peut contenir des erreurs, surtout dans les noms et les dates.
+        </p>
+      ) : (
       <p className="supporting-text">
         Claude Code, installé sur cet ordinateur avec votre abonnement Claude, lit le document. Chaque lecture est gardée avec le
         document : vous la retrouvez ici sans la redemander. C’est une aide : relisez toujours avec l’original, surtout les noms et
         les dates.
       </p>
+      )}
+      {readings?.length === 0 && !canEdit && <p className="supporting-text">Pas de lecture pour ce document.</p>}
       {busy && (
         <p className="reading-wait" role="status">
           <span className="spinner" aria-hidden="true" />

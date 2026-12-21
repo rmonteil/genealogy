@@ -1,34 +1,52 @@
 //! Site familial en lecture seule : un .zip à décompresser puis ouvrir (index.html) dans
-//! n'importe quel navigateur, sans installer l'application ni serveur.
+//! n'importe quel navigateur, sans installer l'application ni serveur, même sans Internet.
 //!
 //! Contenu de l'archive (dans un dossier `<nom de l'arbre>/`) :
-//! - `index.html` : la visionneuse (HTML, CSS et JavaScript, sans dépendance) ;
-//! - `donnees.js` : les données de l'arbre (`window.ARBRE = {…}`), en script plutôt
-//!   qu'en JSON pour que le navigateur l'accepte aussi depuis un fichier local ;
+//! - `index.html` : l'interface de l'application en lecture seule, en un seul fichier
+//!   (construite par `npm run build` dans `dist/site-familial.txt`, voir vite.config.ts) ;
+//! - `donnees.js` : les données de l'arbre (`window.ARBRE = {…}`, format 2, lu par src/lib/site.ts),
+//!   en script plutôt qu'en JSON pour que le navigateur l'accepte aussi depuis un fichier local ;
 //! - `documents/…` : les photos et documents partagés.
 //!
 //! Par défaut, les personnes vivantes n'apparaissent que par leur nom : leurs dates,
-//! lieux, notes, photos et documents restent sur l'ordinateur.
+//! lieux, notes, sources, photos et documents restent sur l'ordinateur.
 
 use crate::db::{self, err, Person, Res, TreeData};
+use crate::places::{self, Place};
+use crate::reading::{self, Reading};
+use crate::sources::{self, Sources};
 use crate::storage;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::fs::File;
 use std::io::Write;
 use std::path::Path;
 use zip::write::SimpleFileOptions;
 
-const VIEWER: &str = include_str!("site/index.html");
+/// Repère présent dans la visionneuse construite (site-familial.html), pour ne pas exporter autre chose.
+pub const VIEWER_MARK: &str = "visionneuse du site familial";
 
 /// Au-delà de cet âge sans date de décès, on considère la personne comme décédée.
 const LIVING_MAX_AGE: i64 = 100;
 
+/// Ce que le site montre des personnes vivantes.
+#[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Living {
+    /// nom, prénoms et sexe seulement (conseillé)
+    #[default]
+    Nom,
+    /// ni nom ni rien : « Personne vivante »
+    Anonyme,
+    /// tout, comme dans l'application
+    Tout,
+}
+
 #[derive(Deserialize, Debug, Clone, Copy)]
 pub struct SiteOptions {
-    /// Ne montrer que le nom des personnes vivantes.
-    pub hide_living: bool,
+    #[serde(default)]
+    pub living: Living,
     /// Joindre les photos et documents (sinon seules les fiches sont partagées).
     pub include_documents: bool,
 }
@@ -36,64 +54,24 @@ pub struct SiteOptions {
 impl Default for SiteOptions {
     fn default() -> Self {
         Self {
-            hide_living: true,
+            living: Living::Nom,
             include_documents: true,
         }
     }
 }
 
-#[derive(Serialize, Debug)]
-struct SitePerson {
-    id: String,
-    first_names: String,
-    last_name: String,
-    birth_name: String,
-    sex: String,
-    birth_date: String,
-    birth_place: String,
-    death_date: String,
-    death_place: String,
-    is_deceased: bool,
-    occupation: String,
-    notes: String,
-    photo: Option<String>,
-    wikipedia_url: String,
-    /// vrai quand les détails ont été retirés (personne vivante)
-    private: bool,
-}
-
-#[derive(Serialize, Debug)]
-struct SiteUnion {
-    a: String,
-    b: String,
-    kind: String,
-    date: String,
-    place: String,
-    ended: bool,
-}
-
-#[derive(Serialize, Debug)]
-struct SiteDocument {
-    id: String,
-    title: String,
-    kind: String,
-    description: String,
-    date: String,
-    file: String,
-    mime: String,
-    persons: Vec<String>,
-}
-
+/// Contenu de `donnees.js`.
 #[derive(Serialize, Debug)]
 struct SiteData {
-    name: String,
-    root: Option<String>,
+    format: u32,
     generated_at: String,
-    persons: Vec<SitePerson>,
-    /// paires [parent, enfant]
-    links: Vec<(String, String)>,
-    unions: Vec<SiteUnion>,
-    documents: Vec<SiteDocument>,
+    living: Living,
+    tree: TreeData,
+    sources: Sources,
+    readings: Vec<Reading>,
+    places: Vec<Place>,
+    /// personnes vivantes dont les détails ont été retirés
+    private: Vec<String>,
 }
 
 /// Première année (4 chiffres) trouvée dans une date libre : « vers 1850 » → 1850.
@@ -131,67 +109,55 @@ fn current_year() -> i64 {
     db::now()[..4].parse().unwrap_or(2026)
 }
 
-fn build(data: &TreeData, opts: SiteOptions, this_year: i64) -> SiteData {
-    let private: HashSet<&str> = if opts.hide_living {
+/// Ne garde que ce qui peut sortir de l'ordinateur.
+fn build(data: &TreeData, all_sources: &Sources, all_readings: &[Reading], opts: SiteOptions, this_year: i64) -> SiteData {
+    let private: HashSet<&str> = if opts.living == Living::Tout {
+        HashSet::new()
+    } else {
         data.persons
             .iter()
             .filter(|p| is_probably_living(p, data, this_year))
             .map(|p| p.id.as_str())
             .collect()
-    } else {
-        HashSet::new()
     };
 
     // documents partagés : ceux qui ne concernent aucune personne masquée
-    let mut shared_docs = Vec::new();
-    if opts.include_documents {
-        for d in &data.documents {
-            let persons: Vec<String> = data
-                .document_persons
-                .iter()
-                .filter(|l| l.document_id == d.id)
-                .map(|l| l.person_id.clone())
-                .collect();
-            if persons.iter().any(|p| private.contains(p.as_str())) {
-                continue;
-            }
-            shared_docs.push(SiteDocument {
-                id: d.id.clone(),
-                title: d.title.clone(),
-                kind: d.kind.clone(),
-                description: d.description.clone(),
-                date: d.doc_date.clone(),
-                file: format!("documents/{}", d.storage_path),
-                mime: d.mime_type.clone(),
-                persons,
-            });
-        }
-    }
-    let shared_ids: HashSet<&str> = shared_docs.iter().map(|d| d.id.as_str()).collect();
+    let documents: Vec<db::Document> = if opts.include_documents {
+        data.documents
+            .iter()
+            .filter(|d| {
+                !data
+                    .document_persons
+                    .iter()
+                    .any(|l| l.document_id == d.id && private.contains(l.person_id.as_str()))
+            })
+            .cloned()
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let shared: HashSet<String> = documents.iter().map(|d| d.id.clone()).collect();
 
     let persons = data
         .persons
         .iter()
         .map(|p| {
-            let hide = private.contains(p.id.as_str());
-            let keep = |s: &String| if hide { String::new() } else { s.clone() };
-            SitePerson {
-                id: p.id.clone(),
-                first_names: p.first_names.clone(),
-                last_name: p.last_name.clone(),
-                birth_name: p.birth_name.clone(),
-                sex: p.sex.clone(),
-                birth_date: keep(&p.birth_date),
-                birth_place: keep(&p.birth_place),
-                death_date: keep(&p.death_date),
-                death_place: keep(&p.death_place),
-                is_deceased: p.is_deceased,
-                occupation: keep(&p.occupation),
-                notes: keep(&p.notes),
-                photo: p.photo_document_id.clone().filter(|d| !hide && shared_ids.contains(d.as_str())),
-                wikipedia_url: p.wikipedia_url.clone(),
-                private: hide,
+            let mut p = p.clone();
+            if private.contains(p.id.as_str()) {
+                let anonymous = opts.living == Living::Anonyme;
+                p = Person {
+                    id: p.id,
+                    tree_id: p.tree_id,
+                    first_names: if anonymous { "Personne vivante".into() } else { p.first_names },
+                    last_name: if anonymous { String::new() } else { p.last_name },
+                    birth_name: if anonymous { String::new() } else { p.birth_name },
+                    sex: p.sex,
+                    wikipedia_url: if anonymous { String::new() } else { p.wikipedia_url },
+                    ..Default::default()
+                };
             }
+            p.photo_document_id = p.photo_document_id.filter(|d| shared.contains(d));
+            p
         })
         .collect();
 
@@ -199,31 +165,83 @@ fn build(data: &TreeData, opts: SiteOptions, this_year: i64) -> SiteData {
         .unions
         .iter()
         .map(|u| {
-            let hide = private.contains(u.person1_id.as_str()) || private.contains(u.person2_id.as_str());
-            SiteUnion {
-                a: u.person1_id.clone(),
-                b: u.person2_id.clone(),
-                kind: u.kind.clone(),
-                date: if hide { String::new() } else { u.date.clone() },
-                place: if hide { String::new() } else { u.place.clone() },
-                ended: u.ended,
+            let mut u = u.clone();
+            if private.contains(u.person1_id.as_str()) || private.contains(u.person2_id.as_str()) {
+                // ni date, ni lieu, ni forme de l'union (mariage, PACS…), ni séparation
+                u.date.clear();
+                u.place.clear();
+                u.kind = "autre".into();
+                u.ended = false;
             }
+            u
         })
         .collect();
 
+    // sources : rien sur les personnes masquées, et seulement les sources encore citées
+    let citations: Vec<sources::Citation> = all_sources
+        .citations
+        .iter()
+        .filter(|c| !private.contains(c.person_id.as_str()))
+        .cloned()
+        .map(|mut c| {
+            c.document_id = c.document_id.filter(|d| shared.contains(d));
+            c
+        })
+        .collect();
+    let cited: HashSet<&str> = citations.iter().map(|c| c.source_id.as_str()).collect();
+    let kept_sources = all_sources
+        .sources
+        .iter()
+        .filter(|s| cited.contains(s.id.as_str()))
+        .cloned()
+        .collect();
+
+    let mut private_ids: Vec<String> = private.iter().map(|s| s.to_string()).collect();
+    private_ids.sort();
+
     SiteData {
-        name: data.tree.name.clone(),
-        root: data.tree.root_person_id.clone(),
+        format: 2,
         generated_at: db::now()[..10].to_string(),
-        persons,
-        links: data
-            .parent_links
+        living: opts.living,
+        tree: TreeData {
+            tree: data.tree.clone(),
+            persons,
+            parent_links: data.parent_links.clone(),
+            unions,
+            document_persons: data
+                .document_persons
+                .iter()
+                .filter(|l| shared.contains(&l.document_id))
+                .cloned()
+                .collect(),
+            documents,
+        },
+        sources: Sources {
+            sources: kept_sources,
+            citations,
+        },
+        readings: all_readings
             .iter()
-            .map(|l| (l.parent_id.clone(), l.child_id.clone()))
+            .filter(|r| shared.contains(&r.document_id))
+            .cloned()
             .collect(),
-        unions,
-        documents: shared_docs,
+        places: Vec::new(),
+        private: private_ids,
     }
+}
+
+/// Lieux cités dans le site (naissances, décès, unions), pour la carte.
+fn place_names(site: &SiteData) -> Vec<String> {
+    let t = &site.tree;
+    let names: BTreeSet<&str> = t
+        .persons
+        .iter()
+        .flat_map(|p| [p.birth_place.as_str(), p.death_place.as_str()])
+        .chain(t.unions.iter().map(|u| u.place.as_str()))
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+        .collect();
+    names.into_iter().map(String::from).collect()
 }
 
 /// `window.ARBRE = {…};` sans risque de fermer une balise <script> par le contenu.
@@ -258,10 +276,27 @@ pub struct SiteSummary {
     pub documents: usize,
 }
 
-pub fn export_site(conn: &Connection, docs_dir: &Path, tree_id: &str, dest: &Path, opts: SiteOptions) -> Res<SiteSummary> {
+/// Écrit le site dans `dest` (.zip). `viewer` : la visionneuse construite (dist/site-familial.txt).
+pub fn export_site(
+    conn: &Connection,
+    docs_dir: &Path,
+    tree_id: &str,
+    dest: &Path,
+    opts: SiteOptions,
+    viewer: &str,
+) -> Res<SiteSummary> {
+    if !viewer.contains(VIEWER_MARK) {
+        return Err("La visionneuse du site familial manque dans cette version de l’application.".into());
+    }
     let data = db::load_tree(conn, tree_id)?;
-    let site = build(&data, opts, current_year());
-    let dir = folder_name(&site.name);
+    let all_sources = sources::load(conn, tree_id)?;
+    let readings = reading::load_all(conn, tree_id)?;
+    let mut site = build(&data, &all_sources, &readings, opts, current_year());
+    site.places = places::list(conn, &place_names(&site))?
+        .into_iter()
+        .filter(|p| p.lat.is_some() && p.lon.is_some())
+        .collect();
+    let dir = folder_name(&site.tree.tree.name);
     let tmp = dest.with_extension("zip.partiel");
     let result = (|| -> Res<SiteSummary> {
         let mut zip = zip::ZipWriter::new(File::create(&tmp).map_err(err)?);
@@ -269,24 +304,23 @@ pub fn export_site(conn: &Connection, docs_dir: &Path, tree_id: &str, dest: &Pat
             .compression_method(zip::CompressionMethod::Deflated)
             .large_file(true);
         zip.start_file(format!("{dir}/index.html"), opts).map_err(err)?;
-        zip.write_all(VIEWER.as_bytes()).map_err(err)?;
+        zip.write_all(viewer.as_bytes()).map_err(err)?;
         zip.start_file(format!("{dir}/donnees.js"), opts).map_err(err)?;
         zip.write_all(data_script(&site)?.as_bytes()).map_err(err)?;
         let mut copied = 0;
-        for d in &site.documents {
-            let storage_path = &d.file["documents/".len()..];
-            let Some(src) = storage::resolve(docs_dir, storage_path) else {
+        for d in &site.tree.documents {
+            let Some(src) = storage::resolve(docs_dir, &d.storage_path) else {
                 continue;
             };
             let Ok(mut f) = File::open(&src) else { continue }; // fichier disparu : on continue
-            zip.start_file(format!("{dir}/{}", d.file), opts).map_err(err)?;
+            zip.start_file(format!("{dir}/documents/{}", d.storage_path), opts).map_err(err)?;
             std::io::copy(&mut f, &mut zip).map_err(err)?;
             copied += 1;
         }
         zip.finish().map_err(err)?;
         Ok(SiteSummary {
-            persons: site.persons.len(),
-            hidden: site.persons.iter().filter(|p| p.private).count(),
+            persons: site.tree.persons.len(),
+            hidden: site.private.len(),
             documents: copied,
         })
     })();
@@ -413,38 +447,108 @@ mod tests {
         assert!(!is_probably_living(&get("defunt"), &d, 2026));
     }
 
+    fn sources_of() -> Sources {
+        let source = |id: &str| sources::Source {
+            id: id.into(),
+            tree_id: "t".into(),
+            title: format!("Registre {id}"),
+            ..Default::default()
+        };
+        let cite = |id: &str, source: &str, person: &str, doc: Option<&str>| sources::Citation {
+            id: id.into(),
+            tree_id: "t".into(),
+            source_id: source.into(),
+            person_id: person.into(),
+            document_id: doc.map(Into::into),
+            quality: "original".into(),
+            ..Default::default()
+        };
+        Sources {
+            sources: vec![source("s1"), source("s2")],
+            citations: vec![cite("c1", "s1", "defunt", Some("d1")), cite("c2", "s2", "enfant", Some("d2"))],
+        }
+    }
+
+    fn readings() -> Vec<Reading> {
+        ["d1", "d2"]
+            .iter()
+            .map(|d| Reading {
+                id: format!("r{d}"),
+                tree_id: "t".into(),
+                document_id: (*d).into(),
+                tool: "Claude".into(),
+                text: "Lu".into(),
+                status: "a-verifier".into(),
+                created_at: String::new(),
+            })
+            .collect()
+    }
+
     #[test]
     fn hides_living_details_and_documents() {
         let d = sample();
-        let s = build(&d, SiteOptions::default(), 2026);
-        let enfant = s.persons.iter().find(|p| p.id == "enfant").unwrap();
-        assert!(enfant.private);
+        let s = build(&d, &sources_of(), &readings(), SiteOptions::default(), 2026);
+        let get = |id: &str| s.tree.persons.iter().find(|p| p.id == id).unwrap();
+        let enfant = get("enfant");
+        assert!(s.private.contains(&"enfant".to_string()));
         assert_eq!(enfant.first_names, "Prénom enfant");
         assert!(enfant.birth_date.is_empty() && enfant.notes.is_empty() && enfant.birth_place.is_empty());
-        let aieul = s.persons.iter().find(|p| p.id == "aieul").unwrap();
-        assert!(!aieul.private && aieul.birth_place == "Figeac");
-        assert_eq!(s.documents.iter().map(|d| d.id.as_str()).collect::<Vec<_>>(), ["d1"]);
-        assert!(s.unions[0].date.is_empty()); // « parent » est vivant
+        let aieul = get("aieul");
+        assert!(!s.private.contains(&"aieul".to_string()) && aieul.birth_place == "Figeac");
+        assert_eq!(s.tree.documents.iter().map(|d| d.id.as_str()).collect::<Vec<_>>(), ["d1"]);
+        assert_eq!(s.tree.document_persons.len(), 1);
+        assert!(s.tree.unions[0].date.is_empty() && s.tree.unions[0].kind == "autre"); // « parent » est vivant
+        // sources et lectures : rien qui touche une personne vivante
+        assert_eq!(s.sources.citations.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["c1"]);
+        assert_eq!(s.sources.sources.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["s1"]);
+        assert_eq!(s.readings.iter().map(|r| r.document_id.as_str()).collect::<Vec<_>>(), ["d1"]);
+
+        let anon = build(
+            &d,
+            &sources_of(),
+            &readings(),
+            SiteOptions {
+                living: Living::Anonyme,
+                include_documents: true,
+            },
+            2026,
+        );
+        let enfant = anon.tree.persons.iter().find(|p| p.id == "enfant").unwrap();
+        assert_eq!((enfant.first_names.as_str(), enfant.last_name.as_str()), ("Personne vivante", ""));
 
         let all = build(
             &d,
+            &sources_of(),
+            &readings(),
             SiteOptions {
-                hide_living: false,
+                living: Living::Tout,
                 include_documents: false,
             },
             2026,
         );
-        assert!(all.persons.iter().all(|p| !p.private));
-        assert!(all.documents.is_empty());
-        assert_eq!(all.unions[0].place, "Cahors");
+        assert!(all.private.is_empty());
+        assert!(all.tree.documents.is_empty() && all.readings.is_empty());
+        assert_eq!(all.tree.unions[0].place, "Cahors");
+        assert_eq!(all.sources.citations.len(), 2);
+        assert!(all.sources.citations.iter().all(|c| c.document_id.is_none()));
+    }
+
+    #[test]
+    fn options_from_interface() {
+        let o: SiteOptions = serde_json::from_str(r#"{"living":"anonyme","include_documents":false}"#).unwrap();
+        assert_eq!(o.living, Living::Anonyme);
+        let o: SiteOptions = serde_json::from_str(r#"{"include_documents":true}"#).unwrap();
+        assert_eq!(o.living, Living::Nom);
     }
 
     #[test]
     fn script_cannot_close_tag() {
-        let s = build(&sample(), SiteOptions::default(), 2026);
+        let d = sample();
+        let s = build(&d, &sources_of(), &[], SiteOptions::default(), 2026);
         let js = data_script(&s).unwrap();
         assert!(!js.contains("</"));
         assert!(js.contains("Famille \\u003cMonteil>"));
+        assert!(js.starts_with("window.ARBRE = {\"format\":2,"));
     }
 
     #[test]
@@ -452,6 +556,8 @@ mod tests {
         assert_eq!(folder_name("Famille: Monteil / Lot"), "Famille Monteil Lot");
         assert_eq!(folder_name(" ... "), "Arbre de famille");
     }
+
+    const VIEWER: &str = "<!doctype html><!-- visionneuse du site familial --><div id=root></div>";
 
     #[test]
     fn writes_zip() {
@@ -464,17 +570,35 @@ mod tests {
             &tree.id,
             Person {
                 first_names: "Jean".into(),
+                birth_place: "Cardaillac".into(),
                 is_deceased: true,
                 ..Default::default()
             },
         )
         .unwrap();
+        places::save(
+            &conn,
+            "cardaillac ",
+            "trouve",
+            Some(&places::Suggestion {
+                lat: 44.68,
+                lon: 2.0,
+                label: "Cardaillac, Lot".into(),
+            }),
+        )
+        .unwrap();
         let dest = dir.path().join("site.zip");
-        let summary = export_site(&conn, dir.path(), &tree.id, &dest, SiteOptions::default()).unwrap();
+        let summary = export_site(&conn, dir.path(), &tree.id, &dest, SiteOptions::default(), VIEWER).unwrap();
         assert_eq!(summary.persons, 1);
         let mut z = zip::ZipArchive::new(File::open(&dest).unwrap()).unwrap();
         let names: Vec<String> = (0..z.len()).map(|i| z.by_index(i).unwrap().name().unwrap().to_string()).collect();
         assert_eq!(names, ["Famille Monteil/index.html", "Famille Monteil/donnees.js"]);
+        let mut js = String::new();
+        std::io::Read::read_to_string(&mut z.by_name("Famille Monteil/donnees.js").unwrap(), &mut js).unwrap();
+        assert!(js.contains("\"label\":\"Cardaillac, Lot\""), "{js}");
+
+        // pas de visionneuse (version construite sans l'interface) : rien n'est écrit
+        assert!(export_site(&conn, dir.path(), &tree.id, &dir.path().join("x.zip"), SiteOptions::default(), "<html>").is_err());
     }
 }
 
@@ -491,12 +615,14 @@ mod apercu {
         let mut conn = rusqlite::Connection::open_in_memory().unwrap();
         crate::db::init(&conn).unwrap();
         let tree = crate::archive::import(&mut conn, dir.path(), std::path::Path::new(&src)).unwrap();
+        let viewer = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../dist/site-familial.txt")).unwrap();
         super::export_site(
             &conn,
             dir.path(),
             &tree.id,
             std::path::Path::new(&dest),
             super::SiteOptions::default(),
+            &viewer,
         )
         .unwrap();
     }

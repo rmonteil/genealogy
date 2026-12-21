@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { documentUrl, loadTree } from './api'
+import { documentUrl, isSite, loadTree } from './api'
 import { buildIndex, type FamilyIndex } from './family'
 import type { DocumentRow, TreeData } from './types'
 
@@ -54,7 +54,8 @@ export function TreeProvider({ treeId, children }: { treeId: string; children: R
     return {
       data,
       index,
-      canEdit: true,
+      // site familial : lecture seule
+      canEdit: !isSite,
       reload,
       photoOf: (id) => {
         const p = index.byId.get(id)

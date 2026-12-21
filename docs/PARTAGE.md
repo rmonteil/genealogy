@@ -9,24 +9,55 @@ que l'on transmet soi-même (clé USB, e-mail, dossier Dropbox, Google Drive…)
 
 Le `.zip` contient un dossier `<nom de l'arbre>/` avec :
 
-- `index.html` : la visionneuse (`src-tauri/src/site/index.html`, HTML + CSS + JavaScript sans dépendance) ;
-- `donnees.js` : `window.ARBRE = {…}` (un script plutôt qu'un JSON, que les navigateurs refusent de charger depuis un fichier local) ;
+- `index.html` : **l'interface de l'application elle-même**, en lecture seule et en un seul fichier (scripts, styles,
+  fond de carte compris) ;
+- `donnees.js` : `window.ARBRE = {…}` (un script plutôt qu'un JSON, que les navigateurs refusent de charger depuis un
+  fichier local) ;
 - `documents/<id de l'arbre>/<uuid>.<ext>` : photos et documents partagés.
 
-On le décompresse puis on ouvre `index.html` dans n'importe quel navigateur, sans Internet. Le même dossier peut aussi être
-déposé tel quel sur un hébergement de pages statiques si on veut une adresse web (c'est alors à l'utilisateur de le choisir).
+On le décompresse puis on ouvre `index.html` dans n'importe quel navigateur, sans Internet (seul le fond détaillé de la
+carte vient d'OpenStreetMap France quand on est connecté). Le même dossier peut aussi être déposé tel quel sur un
+hébergement de pages statiques si on veut une adresse web (c'est alors à l'utilisateur de le choisir).
 
-Contenu : fiches (dates, lieux, métier, notes, Wikipédia), parents, conjoints, enfants, frères et sœurs, ascendance sur
-3 générations, photos et documents, recherche par nom, liste « Tout le monde », taille du texte réglable, clair et sombre.
+### Comment c'est construit
+
+- `npm run build` construit l'application, puis `vite build --mode site` construit `site-familial.html` en un seul
+  fichier, `dist/site-familial.txt` (voir `vite.config.ts`) : un navigateur refuse un module JavaScript séparé depuis
+  `file://`, mais accepte un script écrit dans la page. L'extension `.txt` évite que Tauri ajoute ses règles de
+  sécurité aux pages HTML. Le fichier est embarqué avec l'interface ; `export_site` le relit par
+  `app.asset_resolver()` et vérifie son repère (`VIEWER_MARK`).
+- Dans le navigateur, `src/lib/site.ts` reconnaît `window.ARBRE` (`isSite`) : les commandes de lecture
+  (`load_tree`, `load_sources`, `list_document_readings`, `list_places`…) répondent depuis les données, toute écriture
+  est refusée, `useTree().canEdit` est faux (les boutons de modification disparaissent), les adresses passent après
+  `#` (HashRouter), les documents sont lus dans `documents/`, et liens, Wikipédia et documents s'ouvrent dans un
+  nouvel onglet.
+- Écrans du site : Arbre, fiche, frise, histoire, Lignées, Découvrir (parenté, livre de famille, statistiques,
+  personnes connues), Documents et Sources, Carte, Affichage (taille du texte, thème, « À propos de ce site »). Pas
+  de Recherches, Vérifier, Fusionner, Historique, Sauvegarde ni « Imprimer l'arbre » (PDF fait par le cœur Rust).
+- Carte : seulement les lieux déjà placés dans l'application (table `places`) ; le site ne cherche rien lui-même.
+  L'écran de partage signale les lieux pas encore placés.
+
+### Données (`donnees.js`, format 2)
+
+`{ format, generated_at, living, tree, sources, readings, places, private }` : `tree` a la forme de `load_tree`,
+`sources` celle de `load_sources`, `readings` les lectures d'actes des documents partagés, `places` les lieux placés,
+`private` les personnes vivantes dont les détails ont été retirés.
 
 ### Personnes vivantes
 
-Option activée par défaut. Est considérée vivante une personne non marquée décédée, sans date de décès, née il y a moins
-de 100 ans, ou sans date de naissance et sans enfant né il y a plus de 85 ans. Pour elle, le site ne garde que les noms et
-le sexe : dates, lieux, métier, notes et photo sont retirés, ainsi que la date et le lieu de ses unions et **tout document
-qui la concerne**, même s'il concerne aussi une personne décédée.
+Est considérée vivante une personne non marquée décédée, sans date de décès, née il y a moins de 100 ans, ou sans date
+de naissance et sans enfant né il y a plus de 85 ans. Trois choix (`living`) :
 
-Aperçu depuis une sauvegarde : `SITE_DEPUIS=sauvegarde.zip SITE_VERS=/tmp/site.zip cargo test apercu -- --ignored`.
+- `nom` (par défaut) : seuls les noms et le sexe restent ;
+- `anonyme` : « Personne vivante », sans nom ;
+- `tout` : tout est montré (l'écran rappelle de demander leur accord).
+
+Avec `nom` ou `anonyme`, sont retirés : dates, lieux, métier, notes et photo, la date, le lieu et la forme de ses unions (mariage, PACS…), les
+sources citées sur sa fiche, et **tout document qui la concerne** (avec ses lectures), même s'il concerne aussi une
+personne décédée. Une source qui n'est plus citée nulle part n'est pas exportée.
+
+Aperçu depuis une sauvegarde (après `npm run build`) :
+`SITE_DEPUIS=sauvegarde.zip SITE_VERS=/tmp/site.zip cargo test apercu -- --ignored`.
 
 ## Synchronisation entre ordinateurs
 

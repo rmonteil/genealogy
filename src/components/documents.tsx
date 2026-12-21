@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import {
   claudeStatus,
+  isSite,
   listDocumentReadings,
   guessKind,
   MAX_FILE_MB,
@@ -131,7 +132,7 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
             )}
             <button onClick={() => openDocument(doc).catch((e: Error) => snackbar(e.message))}>
               <Icon name="open" />
-              Ouvrir avec l’ordinateur
+              {isSite ? 'Ouvrir en grand' : 'Ouvrir avec l’ordinateur'}
             </button>
             <button
               onClick={async () => {
@@ -143,7 +144,7 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
               }}
             >
               <Icon name="download" />
-              Enregistrer une copie
+              {isSite ? 'Télécharger' : 'Enregistrer une copie'}
             </button>
           </div>
         </div>

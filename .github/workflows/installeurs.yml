@@ -1,5 +1,5 @@
 name: Installeurs
-# Construit les installeurs Windows, macOS et Linux.
+# Construit les installeurs Linux et Android (Windows et macOS mis de côté pour l'instant, voir la matrice).
 # - À chaque pull request et sur main : fichiers téléchargeables dans l'onglet « Actions » (artefacts).
 # - Sur une étiquette v* (ex. v0.1.0) : en plus, une version GitHub en brouillon avec les installeurs.
 # - Mises à jour automatiques : les paquets sont signés avec la clé du secret TAURI_SIGNING_PRIVATE_KEY,
@@ -59,16 +59,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Windows et macOS mis de côté (21/12/2026, à la demande de Robin : pas utilisés pour l'instant, trop longs).
+        # Pour les remettre, ajouter de nouveau ces lignes :
+        #   - nom: Windows
+        #     os: windows-latest
+        #     args: ''
+        #   - nom: macOS (Apple Silicon)
+        #     os: macos-latest
+        #     args: '--target aarch64-apple-darwin'
+        #   - nom: macOS (Intel)
+        #     os: macos-latest
+        #     args: '--target x86_64-apple-darwin'
         include:
-          - nom: Windows
-            os: windows-latest
-            args: ''
-          - nom: macOS (Apple Silicon)
-            os: macos-latest
-            args: '--target aarch64-apple-darwin'
-          - nom: macOS (Intel)
-            os: macos-latest
-            args: '--target x86_64-apple-darwin'
           - nom: Linux
             os: ubuntu-22.04
             args: ''

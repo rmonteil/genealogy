@@ -138,7 +138,11 @@ export function PersonSources({ person }: { person: Person }) {
         )}
       </div>
       {all && <ProofSummary person={person} citations={mine} />}
-      {all && mine.length === 0 && <p className="supporting-text">Aucune source pour le moment. D’où viennent ces informations ? Un acte, un recensement, un témoignage…</p>}
+      {all && mine.length === 0 && (
+        <p className="supporting-text">
+          {canEdit ? 'Aucune source pour le moment. D’où viennent ces informations ? Un acte, un recensement, un témoignage…' : 'Aucune source citée.'}
+        </p>
+      )}
       {mine.length > 0 && (
         <ul className="citation-list">
           {mine.map((c) => {

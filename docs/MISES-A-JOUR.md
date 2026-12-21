@@ -35,6 +35,9 @@ pourront plus accepter de mise à jour, et il faudrait réinstaller l'applicatio
 | Linux | `.AppImage` | Oui |
 | Linux | `.deb` ou `.rpm` | Oui, mais l'ordinateur demande le mot de passe administrateur |
 
+Depuis le 21/12/2026, seuls Linux et Android sont construits (`.github/workflows/installeurs.yml`) : Windows et macOS
+sont mis de côté tant qu'ils ne servent pas. Une version publiée sans eux ne leur propose pas de mise à jour.
+
 Les versions installées **avant** l'arrivée des mises à jour (0.1.0) ne savent pas se mettre à jour :
 il faut installer une fois la version suivante à la main, ensuite tout se fait depuis le bandeau.
 

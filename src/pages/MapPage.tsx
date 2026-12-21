@@ -24,7 +24,7 @@ const cssVar = (name: string) => getComputedStyle(document.documentElement).getP
  * la carte s'affiche aussi sans Internet (fond simplifié du monde pour les zones jamais vues).
  */
 export default function MapPage() {
-  const { data, index } = useTree()
+  const { data, index, canEdit } = useTree()
   const { snackbar } = useUi()
   const navigate = useNavigate()
   const treeUrl = `/arbre/${data.tree.id}`
@@ -240,7 +240,7 @@ export default function MapPage() {
               place={places.get(current.key)}
               onBack={() => setSelected(null)}
               onPerson={(id) => navigate(`${treeUrl}/personne/${id}`)}
-              onFix={() => setFixing(current)}
+              onFix={canEdit ? () => setFixing(current) : undefined}
             />
           ) : groups.length === 0 ? (
             <div className="empty-state">
@@ -262,12 +262,17 @@ export default function MapPage() {
                   const lost = p?.status === 'introuvable'
                   return (
                     <li key={g.key}>
-                      <button className="list-item" onClick={() => (lost ? setFixing(g) : showPlace(g))} title={lost ? 'Placer ce lieu sur la carte' : 'Voir sur la carte'}>
+                      <button
+                        className="list-item"
+                        disabled={lost && !canEdit}
+                        onClick={() => (lost ? setFixing(g) : showPlace(g))}
+                        title={lost ? (canEdit ? 'Placer ce lieu sur la carte' : undefined) : 'Voir sur la carte'}
+                      >
                         <Icon name={lost ? 'place-off' : 'place'} />
                         <span className="text">
                           <span className="headline">{g.name}</span>
                           <span className="supporting">
-                            {lost ? 'Introuvable : touchez pour le placer' : `${g.events.length} événement${g.events.length > 1 ? 's' : ''}`}
+                            {lost ? (canEdit ? 'Introuvable : touchez pour le placer' : 'Pas placé sur la carte') : `${g.events.length} événement${g.events.length > 1 ? 's' : ''}`}
                             {!lost && yearsOf(g.events) && ` · ${yearsOf(g.events)}`}
                           </span>
                         </span>
@@ -276,7 +281,7 @@ export default function MapPage() {
                   )
                 })}
               </ul>
-              {missing.length > 0 && (
+              {missing.length > 0 && canEdit && (
                 <p className="supporting-text hint">
                   {missing.length === 1 ? 'Un lieu n’a pas été trouvé.' : `${missing.length} lieux n’ont pas été trouvés.`} Écrire le lieu
                   avec son département ou son pays aide, par exemple « Ingria (Piémont, Italie) ».
@@ -318,7 +323,7 @@ function PlaceDetails({
   place?: Place
   onBack: () => void
   onPerson: (id: string) => void
-  onFix: () => void
+  onFix?: () => void
 }) {
   const { index } = useTree()
   return (
@@ -351,10 +356,12 @@ function PlaceDetails({
           )
         })}
       </ul>
-      <button className="tonal" onClick={onFix}>
-        <Icon name="edit" />
-        Corriger la position
-      </button>
+      {onFix && (
+        <button className="tonal" onClick={onFix}>
+          <Icon name="edit" />
+          Corriger la position
+        </button>
+      )}
     </div>
   )
 }

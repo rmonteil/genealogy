@@ -131,7 +131,8 @@ Absent des anciennes sauvegardes (il est alors vide).
   "citations": [
     {
       "id": "c1", "tree_id": "t1", "source_id": "s1", "person_id": "p1", "document_id": "d1", "event": "naissance",
-      "page": "acte n° 13, vue 2", "quality": "original", "extract": "", "created_at": "2026-12-21T01:00:00.000Z"
+      "page": "acte n° 13, vue 2", "quality": "original", "extract": "", "created_at": "2026-12-21T01:00:00.000Z",
+      "ai_reading": "a-verifier"
     }
   ]
 }
@@ -143,7 +144,9 @@ Absent des anciennes sauvegardes (il est alors vide).
 - `citations` : la source citée sur une fiche. `event` : `general`, `naissance`, `bapteme`, `mariage`, `deces`,
   `inhumation`, `recensement` ou `autre` ; `page` = page, vue ou numéro d’acte ; `quality` (qualité de la preuve) :
   `original` (acte vu), `copie` (copie, relevé, index), `indirect` (arbre en ligne, témoignage) ou `supposition` ;
-  `extract` = ce que dit la source ; `document_id` = image de l’acte, ou `null`.
+  `extract` = ce que dit la source ; `document_id` = image de l’acte, ou `null` ; `ai_reading` (qui a lu l’acte) :
+  `""` (une personne), `a-verifier` (une IA, pas encore relue) ou `verifiee` (une IA, puis relue sur l’image).
+  Absent des sauvegardes plus anciennes : vaut alors `""`.
 
 ## GEDCOM
 

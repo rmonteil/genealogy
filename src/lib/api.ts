@@ -383,7 +383,7 @@ export type SourceOp =
   | { op: 'update_source'; id: string; values: Partial<Omit<Source, 'id' | 'tree_id' | 'created_at' | 'updated_at'>> }
   | { op: 'delete_source'; id: string }
   | { op: 'create_citation'; citation: Partial<Citation> & { source_id: string; person_id: string } }
-  | { op: 'update_citation'; id: string; values: Partial<Pick<Citation, 'source_id' | 'document_id' | 'event' | 'page' | 'quality' | 'extract'>> }
+  | { op: 'update_citation'; id: string; values: Partial<Pick<Citation, 'source_id' | 'document_id' | 'event' | 'page' | 'quality' | 'extract' | 'ai_reading'>> }
   | { op: 'delete_citation'; id: string }
 
 export function loadSources(treeId: string): Promise<SourcesData> {

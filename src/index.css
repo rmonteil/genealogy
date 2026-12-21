@@ -2493,6 +2493,50 @@ body:has(.update-banner) .snackbar {
   border: 1px solid var(--md-outline);
   color: var(--md-on-surface-variant);
 }
+/* lecture par l'IA : à vérifier (bien visible), vérifiée (discret) */
+.quality-badge.ai-a-verifier {
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
+}
+.quality-badge.ai-verifiee {
+  border: 1px solid var(--md-outline-variant);
+  color: var(--md-on-surface-variant);
+}
+.proof-summary {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.proof-summary .proof {
+  display: inline-flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 14px;
+  border-radius: var(--md-shape-full);
+  font: var(--md-label-large);
+}
+.proof-summary .proof .level {
+  font-weight: 400;
+}
+.proof-summary .proof-acte {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+.proof-summary .proof-releve {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+.proof-summary .proof-a-verifier {
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+}
+.proof-summary .proof-sans-source {
+  border: 1px dashed var(--md-outline);
+  color: var(--md-on-surface-variant);
+}
 .citation-list,
 .source-list,
 .source-citations,

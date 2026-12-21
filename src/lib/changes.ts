@@ -163,6 +163,7 @@ const FIELD_LABELS: Record<string, string> = {
   quality: 'Qualité de la preuve',
   event: 'Événement',
   extract: 'Ce que dit la source',
+  ai_reading: 'Lecture de l’acte',
   source_id: 'Source',
 }
 
@@ -171,6 +172,7 @@ const HIDDEN = new Set(['id', 'tree_id', 'created_at', 'updated_at', 'storage_pa
 
 const SEX: Record<string, string> = { F: 'Femme', M: 'Homme', U: 'Inconnu' }
 const QUALITY_LABELS: Record<string, string> = { original: 'Acte original', copie: 'Copie ou relevé', indirect: 'Arbre ou témoignage', supposition: 'Supposition' }
+const AI_LABELS: Record<string, string> = { 'a-verifier': 'Lu par l’IA, à vérifier', verifiee: 'Lu par l’IA, vérifié' }
 
 type Row = Record<string, unknown>
 
@@ -205,6 +207,7 @@ function formatValue(field: string, v: unknown, n: ReturnType<typeof namer>): st
   if (field === 'photo_document_id' || field === 'document_id') return n.doc(v)
   if (field === 'source_id') return n.source(v)
   if (field === 'quality') return QUALITY_LABELS[String(v)] ?? String(v)
+  if (field === 'ai_reading') return AI_LABELS[String(v)] ?? String(v)
   return String(v)
 }
 

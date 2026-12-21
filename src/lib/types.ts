@@ -138,6 +138,8 @@ export type SourceKind = 'etat-civil' | 'paroisse' | 'recensement' | 'militaire'
 export type CitationEvent = 'general' | 'naissance' | 'bapteme' | 'mariage' | 'deces' | 'inhumation' | 'recensement' | 'autre'
 /** Qualité de la preuve, de la plus sûre à la plus fragile. */
 export type EvidenceQuality = 'original' | 'copie' | 'indirect' | 'supposition'
+/** Qui a lu l'acte : une personne (''), une IA pas encore relue, une IA relue sur l'image. */
+export type AiReading = '' | 'a-verifier' | 'verifiee'
 
 /** Une source décrite une fois : registre, recensement, base en ligne, témoignage… */
 export interface Source {
@@ -165,6 +167,7 @@ export interface Citation {
   quality: EvidenceQuality
   extract: string
   created_at: string
+  ai_reading: AiReading
 }
 
 export interface SourcesData {

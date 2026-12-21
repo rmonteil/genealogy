@@ -29,7 +29,8 @@ export default function PrintPage() {
   const treeUrl = `/arbre/${data.tree.id}`
   const defaultFocus = (data.tree.root_person_id && index.byId.has(data.tree.root_person_id) && data.tree.root_person_id) || data.persons[0]?.id
   const [focusId, setFocusId] = useState<string | undefined>(defaultFocus)
-  const [ancestors, setAncestors] = useState(4)
+  // 3 générations en A3 : les noms restent lisibles sans réglage (audit UX)
+  const [ancestors, setAncestors] = useState(3)
   const [descendants, setDescendants] = useState(0)
   const [paper, setPaper] = useState<PaperSize>('A3')
   const [title, setTitle] = useState(data.tree.name)
@@ -89,8 +90,8 @@ export default function PrintPage() {
             <select value={ancestors} onChange={(e) => setAncestors(Number(e.target.value))}>
               <option value={0}>Aucun</option>
               <option value={1}>Parents</option>
-              <option value={2}>Jusqu’aux grands-parents</option>
-              <option value={3}>Jusqu’aux arrière-grands-parents</option>
+              <option value={2}>Grands-parents</option>
+              <option value={3}>Arrière-grands-parents</option>
               {[4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n} générations</option>)}
             </select>
           </label>
@@ -99,7 +100,7 @@ export default function PrintPage() {
             <select value={descendants} onChange={(e) => setDescendants(Number(e.target.value))}>
               <option value={0}>Aucun</option>
               <option value={1}>Enfants</option>
-              <option value={2}>Jusqu’aux petits-enfants</option>
+              <option value={2}>Petits-enfants</option>
               <option value={3}>3 générations</option>
               <option value={4}>4 générations</option>
             </select>
@@ -109,6 +110,7 @@ export default function PrintPage() {
             <div className="segmented print-papers" role="radiogroup" aria-label="Format du papier">
               {papers.map((p) => (
                 <button key={p} className={p === paper ? 'on' : ''} role="radio" aria-checked={p === paper} onClick={() => setPaper(p)} title={paperHint[p]}>
+                  {p === paper && <Icon name="check" size={18} />}
                   {p}
                 </button>
               ))}
@@ -118,12 +120,24 @@ export default function PrintPage() {
             </small>
           </div>
           {tooSmall && (
-            <div className="banner">
+            <div className="banner print-warning">
               <Icon name="info" />
-              <p>
-                Les noms seront très petits sur ce format. {bigger ? `Choisissez plutôt ${bigger}` : 'Choisissez un format plus grand'} ou affichez moins de
-                générations.
-              </p>
+              <div className="stack">
+                <p>Les noms seront très petits sur ce format.</p>
+                {/* la correction en un clic plutôt qu'un conseil à appliquer soi-même */}
+                <div className="settings-actions">
+                  {bigger && (
+                    <button className="tonal" onClick={() => setPaper(bigger)}>
+                      Passer en {bigger}
+                    </button>
+                  )}
+                  {ancestors > 1 && (
+                    <button className="tonal" onClick={() => setAncestors(ancestors - 1)}>
+                      Une génération de moins
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
           )}
           <button className="primary" onClick={save} disabled={!page || busy}>

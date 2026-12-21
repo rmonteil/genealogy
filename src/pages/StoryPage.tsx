@@ -45,8 +45,9 @@ export default function StoryPage() {
         title={`Histoire de ${fullName(person)}`}
         onBack={() => navigate(`${treeUrl}/personne/${person.id}`)}
         actions={
-          <button className="icon-button" onClick={copy} aria-label="Copier le texte" title="Copier le texte">
+          <button className="tonal" onClick={copy} title="Pour le coller dans un courrier ou un document">
             <Icon name="copy" />
+            Copier le texte
           </button>
         }
       />

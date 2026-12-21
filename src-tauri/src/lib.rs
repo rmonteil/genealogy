@@ -610,12 +610,16 @@ async fn drive_mirror(state: &AppState, tree_id: &str, pull: bool, push: bool) -
 
 #[tauri::command(rename_all = "snake_case")]
 async fn sync_status(state: S<'_>, tree_id: String) -> Res<sync::Status> {
-    // Google Drive : on en profite pour recevoir et envoyer les fichiers en attente
-    let problem = drive_mirror(&state, &tree_id, true, true).await.err();
+    // Google Drive : on en profite pour recevoir puis envoyer les fichiers en attente
+    // (status écrit la liste des lieux corrigés à la main de cet ordinateur)
+    let mut problem = drive_mirror(&state, &tree_id, true, false).await.err();
     let mut s = {
         let conn = state.db()?;
         sync::status(&conn, &tree_id)?
     };
+    if problem.is_none() {
+        problem = drive_mirror(&state, &tree_id, false, true).await.err();
+    }
     if problem.is_some() {
         s.reachable = false;
         s.problem = problem;

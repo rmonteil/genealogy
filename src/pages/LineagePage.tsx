@@ -13,7 +13,7 @@ import { completeness, generationName, implexes, sosaList, sosaRelation, type So
 import { PROBABLE_HELP } from '../lib/proof'
 import { useTree } from '../lib/TreeContext'
 import type { Person } from '../lib/types'
-import { useZoomPan } from '../lib/useZoomPan'
+import { intersects, useZoomPan, visibleRect, type ViewRect } from '../lib/useZoomPan'
 
 type View = 'eventail' | 'sablier' | 'descendance' | 'sosa'
 
@@ -23,6 +23,9 @@ const VIEWS: Array<{ id: View; label: string; icon: IconName; help: string }> = 
   { id: 'descendance', label: 'Descendance', icon: 'descendants', help: 'Tous les enfants, petits-enfants et au-delà, numérotés génération par génération.' },
   { id: 'sosa', label: 'Liste Sosa', icon: 'sosa', help: 'Les ancêtres numérotés : le père de n porte 2n, sa mère 2n + 1.' },
 ]
+
+/** valeur « Toutes les générations » des listes (enregistrée telle quelle dans les préférences) */
+const ALL = 99
 
 const num = (key: string, fallback: number) => Number(localStorage.getItem(key) ?? fallback)
 
@@ -121,19 +124,19 @@ export default function LineagePage() {
             )}
             {view === 'sablier' && (
               <>
-                <GenSelect label="Générations d’ancêtres" value={hgUp} onChange={store('gen.hg.up', setHgUp)} options={[1, 2, 3, 4, 5, 6, 7, 8]} />
-                <GenSelect label="Générations de descendants" value={hgDown} onChange={store('gen.hg.down', setHgDown)} options={[0, 1, 2, 3, 4, 5, 6]} />
+                <GenSelect label="Générations d’ancêtres" value={hgUp} onChange={store('gen.hg.up', setHgUp)} options={[1, 2, 3, 4, 5, 6, 7, 8, ALL]} />
+                <GenSelect label="Générations de descendants" value={hgDown} onChange={store('gen.hg.down', setHgDown)} options={[0, 1, 2, 3, 4, 5, 6, ALL]} />
               </>
             )}
             {view === 'descendance' && (
-              <GenSelect label="Générations affichées" value={descGens} onChange={store('gen.desc', setDescGens)} options={[1, 2, 3, 4, 5, 6, 8, 10, 15]} />
+              <GenSelect label="Générations affichées" value={descGens} onChange={store('gen.desc', setDescGens)} options={[1, 2, 3, 4, 5, 6, 8, 10, 15, ALL]} />
             )}
           </div>
           )}
           <ProbableLegend count={probable.size} />
           {view !== 'sosa' && (
             <p className="supporting-text hint">
-              Touchez une personne pour la mettre au centre, touchez-la encore pour ouvrir sa fiche. Ctrl + molette pour zoomer.
+              Touchez une personne pour la mettre au centre, touchez-la encore pour ouvrir sa fiche. Pour zoomer : pincez avec deux doigts, ou Ctrl + molette.
             </p>
           )}
         </aside>
@@ -150,7 +153,7 @@ function GenSelect({ label, value, onChange, options }: { label: string; value: 
       <select value={value} onChange={(e) => onChange(Number(e.target.value))}>
         {options.map((o) => (
           <option key={o} value={o}>
-            {o === 0 ? 'Aucune' : o}
+            {o === 0 ? 'Aucune' : o === ALL ? 'Toutes' : o}
           </option>
         ))}
       </select>
@@ -200,7 +203,9 @@ function Drawing({
     [view, index, focusId, hgUp, hgDown, descGens],
   )
   const size = fan ?? chart
-  const { zoom, zoomRef, zoomAt, panHandlers } = useZoomPan(scroller, size?.width)
+  const { zoom, zoomRef, zoomAt, panHandlers, view: viewport } = useZoomPan(scroller, size?.width, { minZoom: 0.1 })
+  // seules les étiquettes proches de la zone visible sont dessinées (sablier et descendance sur toutes les générations)
+  const area = size && viewport.width ? visibleRect(viewport, zoom, size.width) : null
 
   // recentre sur la personne choisie (la descendance seule se lit depuis le haut à gauche) ;
   // l'éventail est d'abord réduit pour tenir en entier dans la zone
@@ -270,7 +275,7 @@ function Drawing({
                 style={{ width: size.width, height: size.height, transform: `scale(${zoom})`, left: `max(0px, calc(50% - ${(size.width * zoom) / 2}px))` }}
               >
                 {fan && <FanView fan={fan} probable={probable} onPick={onPick} />}
-                {chart && <ChartView chart={chart} probable={probable} onPick={onPick} />}
+                {chart && area && <ChartView chart={chart} area={area} probable={probable} onPick={onPick} />}
               </div>
             </div>
           </div>
@@ -392,16 +397,26 @@ function FanSector({ slot, person, probable, onPick }: { slot: FanSlot; person?:
 
 // ---------- Sablier et descendance ----------
 
-function ChartView({ chart, probable, onPick }: { chart: ChartLayout; probable: Set<string>; onPick: (id: string) => void }) {
+function ChartView({
+  chart,
+  area,
+  probable,
+  onPick,
+}: {
+  chart: ChartLayout
+  area: ViewRect
+  probable: Set<string>
+  onPick: (id: string) => void
+}) {
   const { index } = useTree()
   return (
     <>
       <svg className="tree-lines" width={chart.width} height={chart.height} aria-hidden>
-        {chart.links.map((l) => (
+        {chart.links.filter((l) => intersects(area, ...l.box)).map((l) => (
           <path key={l.key} className={`line-parent${l.persons.some((id) => probable.has(id)) ? ' is-probable' : ''}`} d={l.d} fill="none" />
         ))}
       </svg>
-      {chart.boxes.map((b) => {
+      {chart.boxes.filter((b) => intersects(area, b.x, b.y, BOX_W, BOX_H)).map((b) => {
         const p = index.byId.get(b.personId)!
         const spouses = b.generation >= 0 ? partners(index, p.id).map((id) => index.byId.get(id)!) : []
         const tag = b.generation < 0 ? `Sosa ${b.sosa}` : b.generation > 0 ? b.aboville : null

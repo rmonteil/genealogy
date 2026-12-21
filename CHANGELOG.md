@@ -14,6 +14,23 @@ Repérer les probables
   bordure en pointillés et l'étiquette « Probable » dans l'arbre, le sablier, la descendance, l'éventail, la liste
   Sosa et sur leur fiche. Les liens qui les relient sont aussi en pointillés, et une légende l'explique.
 
+Tout l'arbre, sans choisir de nombre de générations
+- L'écran Arbre n'a plus de listes « Ancêtres affichés » et « Descendants affichés ». Il montre d'emblée quatre
+  générations au-dessus et trois au-dessous, et au bord de l'arbre une **flèche avec un nombre** (« ^ 34 ») indique
+  combien de personnes sont encore repliées : touchez-la pour déplier trois générations de plus sur cette branche.
+- **Tout déplier** affiche d'un coup tous les ancêtres et descendants connus (même plusieurs milliers),
+  **Replier l'arbre** revient à la vue de départ, et le bouton **Voir tout l'arbre** le réduit pour qu'il tienne
+  à l'écran.
+- L'arbre est plus compact : une branche courte laisse la place aux branches voisines.
+- De loin, les cartes n'affichent plus que le prénom et le nom en grand, pour rester lisibles.
+- Le sablier et la descendance proposent aussi « Toutes » les générations.
+- Seules les personnes proches de l'écran sont dessinées : l'arbre reste fluide, même très grand.
+
+Zoomer avec les doigts
+- Sur téléphone ou tablette, **pincez ou écartez deux doigts** pour dézoomer ou zoomer dans l'arbre, l'éventail,
+  le sablier et la descendance. On peut aussi faire glisser l'arbre en partant d'une carte : un simple appui
+  l'ouvre toujours.
+
 Les dates qui reviennent
 - Dans Statistiques, une grille d'un carré par jour de l'année montre les jours où tombent le plus de naissances,
   mariages et décès de l'arbre. Touchez un carré pour voir qui.

@@ -5,7 +5,7 @@ export const CARD_H = 132
 export const H_GAP = 28
 export const V_GAP = 76
 const SLOT = CARD_W + H_GAP
-const ROW = CARD_H + V_GAP
+export const ROW = CARD_H + V_GAP
 
 export type PlaceholderKind = 'father' | 'mother' | 'child' | 'partner'
 
@@ -20,6 +20,10 @@ export interface LayoutNode {
   personId?: string
   placeholder?: { kind: PlaceholderKind; relativeId: string }
   isFocus?: boolean
+  /** ancêtres connus mais repliés au-dessus de cette carte (bouton « déplier ») */
+  moreUp?: number
+  /** descendants connus mais repliés sous cette carte */
+  moreDown?: number
 }
 
 export interface LayoutEdge {
@@ -29,6 +33,8 @@ export interface LayoutEdge {
   kind: 'parent' | 'union'
   /** les deux personnes reliées (pour tracer en pointillés un lien probable) */
   persons: string[]
+  /** rectangle englobant [x, y, largeur, hauteur], pour ne dessiner que les traits visibles */
+  box: [number, number, number, number]
 }
 
 export interface TreeLayout {
@@ -38,16 +44,25 @@ export interface TreeLayout {
   height: number
   focusX: number
   focusY: number
+  /** nombre de personnes dessinées (sans les cases d'ajout) */
+  persons: number
+  /** nombre de générations dessinées, la personne centrale comprise */
+  generations: number
 }
 
 export interface LayoutOptions {
-  /** nombre de générations d'ancêtres affichées (1 = parents) */
+  /** nombre de générations d'ancêtres affichées (1 = parents ; Infinity = toutes) */
   ancestors: number
-  /** nombre de générations de descendants affichées (1 = enfants) */
+  /** nombre de générations de descendants affichées (1 = enfants ; Infinity = toutes) */
   descendants: number
   /** afficher les cases « Ajouter... » (désactivé en lecture seule) */
   placeholders: boolean
+  /** personnes dont la branche a été dépliée : UNFOLD_STEP générations de plus au-delà d'elles */
+  expanded?: ReadonlySet<string>
 }
+
+/** générations ajoutées quand on déplie une branche */
+export const UNFOLD_STEP = 3
 
 interface ANode {
   key: string
@@ -56,6 +71,7 @@ interface ANode {
   gen: number // 0 = focus, 1 = parents...
   parents: ANode[]
   x: number
+  folded?: boolean
 }
 
 interface DNode {
@@ -65,8 +81,8 @@ interface DNode {
   gen: number // 0 = focus, 1 = enfants...
   partners: DNode[]
   children: DNode[]
-  width: number
   x: number
+  folded?: boolean
 }
 
 /**
@@ -77,9 +93,15 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
   const visited = new Set<string>([focusId])
 
   // ---------- Ancêtres ----------
-  const buildA = (personId: string, gen: number, key: string): ANode => {
+  const expanded = opts.expanded ?? new Set<string>()
+  // `budget` : générations encore à afficher au-dessus (une branche dépliée en rajoute)
+  const buildA = (personId: string, gen: number, key: string, budget: number): ANode => {
     const node: ANode = { key, personId, gen, parents: [], x: 0 }
-    if (gen >= opts.ancestors) return node
+    if (expanded.has(personId)) budget = Math.max(budget, UNFOLD_STEP)
+    if (budget <= 0) {
+      node.folded = true
+      return node
+    }
     const [father, mother] = orderedParents(index, personId)
     const slots: Array<[string | null, PlaceholderKind]> = [
       [father, 'father'],
@@ -88,7 +110,7 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
     for (const [pid, kind] of slots) {
       if (pid && !visited.has(pid)) {
         visited.add(pid)
-        node.parents.push(buildA(pid, gen + 1, `${key}.${kind[0]}`))
+        node.parents.push(buildA(pid, gen + 1, `${key}.${kind[0]}`, budget - 1))
       } else if (!pid && opts.placeholders && gen + 1 <= 2) {
         node.parents.push({
           key: `${key}.${kind[0]}+`,
@@ -101,29 +123,24 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
     }
     return node
   }
-  const aRoot = buildA(focusId, 0, 'a')
+  const aRoot = buildA(focusId, 0, 'a', opts.ancestors)
 
-  // placement : feuilles de gauche à droite, parents centrés au-dessus... (ici « enfants » = parents)
-  let cursor = 0
-  const placeA = (n: ANode) => {
-    if (n.parents.length === 0) {
-      n.x = cursor * SLOT
-      cursor += 1
-      return
-    }
-    n.parents.forEach(placeA)
-    n.x = (n.parents[0].x + n.parents[n.parents.length - 1].x) / 2
-  }
-  placeA(aRoot)
+  // placement compact : chaque branche se glisse au plus près de sa voisine, génération par génération
+  // une branche repliée garde la place d'une carte au-dessus d'elle pour son bouton « déplier »
+  const foldedUp = (n: ANode) => Boolean(n.folded && n.personId && index.parentsOf.has(n.personId))
+  tidy(aRoot, (n) => n.parents, () => [-CARD_W / 2, CARD_W / 2], () => 0, foldedUp)
   const aMaxGen = maxGenA(aRoot)
+  // rangée de plus en haut si une branche repliée y a son bouton
+  const aTop = Math.max(aMaxGen, maxGenA(aRoot, (n) => (foldedUp(n) ? 1 : 0)))
 
   // ---------- Descendants ----------
-  const buildD = (personId: string, gen: number, key: string): DNode => {
-    const node: DNode = { key, personId, gen, partners: [], children: [], width: 0, x: 0 }
+  const buildD = (personId: string, gen: number, key: string, budget: number): DNode => {
+    const node: DNode = { key, personId, gen, partners: [], children: [], x: 0 }
+    if (gen > 0 && expanded.has(personId)) budget = Math.max(budget, UNFOLD_STEP)
     for (const pid of partners(index, personId)) {
       if (visited.has(pid)) continue
       visited.add(pid)
-      node.partners.push({ key: `${key}~${pid}`, personId: pid, gen, partners: [], children: [], width: 0, x: 0 })
+      node.partners.push({ key: `${key}~${pid}`, personId: pid, gen, partners: [], children: [], x: 0 })
     }
     if (gen === 0 && opts.placeholders) {
       node.partners.push({
@@ -132,15 +149,15 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
         gen,
         partners: [],
         children: [],
-        width: 0,
         x: 0,
       })
     }
-    if (gen < opts.descendants) {
+    if (budget <= 0) node.folded = true
+    else {
       for (const cid of childrenSorted(index, personId)) {
         if (visited.has(cid)) continue
         visited.add(cid)
-        node.children.push(buildD(cid, gen + 1, `${key}/${cid}`))
+        node.children.push(buildD(cid, gen + 1, `${key}/${cid}`, budget - 1))
       }
       if (gen === 0 && opts.placeholders) {
         node.children.push({
@@ -149,38 +166,32 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
           gen: gen + 1,
           partners: [],
           children: [],
-          width: 0,
           x: 0,
         })
       }
     }
     return node
   }
-  const dRoot = buildD(focusId, 0, 'd')
+  const dRoot = buildD(focusId, 0, 'd', opts.descendants)
 
-  const measure = (n: DNode): number => {
-    const unit = (1 + n.partners.length) * SLOT
-    const kids = n.children.reduce((s, c) => s + measure(c), 0)
-    n.width = Math.max(unit, kids)
-    return n.width
+  // la personne et ses conjoints forment une rangée, centrée au-dessus de leurs enfants
+  tidy(
+    dRoot,
+    (n) => n.children,
+    (n) => [-CARD_W / 2, CARD_W / 2 + n.partners.length * SLOT],
+    (n) => (n.partners.length * SLOT) / 2,
+    (n) => Boolean(n.folded && n.personId && index.childrenOf.has(n.personId)),
+  )
+  const placePartners = (n: DNode) => {
+    n.partners.forEach((p, i) => (p.x = n.x + (i + 1) * SLOT))
+    n.children.forEach(placePartners)
   }
-  measure(dRoot)
-  // x = centre de la carte de la personne
-  const placeD = (n: DNode, left: number) => {
-    const unit = (1 + n.partners.length) * SLOT
-    const kidsWidth = n.children.reduce((s, c) => s + c.width, 0)
-    const center = left + n.width / 2
-    const unitLeft = center - unit / 2
-    n.x = unitLeft + SLOT / 2
-    n.partners.forEach((p, i) => (p.x = unitLeft + (i + 1) * SLOT + SLOT / 2))
-    let childLeft = center - kidsWidth / 2
-    for (const c of n.children) {
-      placeD(c, childLeft)
-      childLeft += c.width
-    }
-  }
-  placeD(dRoot, 0)
+  placePartners(dRoot)
   const dMaxGen = maxGenD(dRoot)
+  const dBottom = Math.max(
+    dMaxGen,
+    maxGenD(dRoot, (n) => (n.folded && n.personId && index.childrenOf.has(n.personId) ? 1 : 0)),
+  )
 
   // ---------- Assemblage ----------
   // Aligne la personne centrale des deux arbres.
@@ -188,8 +199,20 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
   const dShift = aRoot.x - dRoot.x
   const nodes: LayoutNode[] = []
   const edges: LayoutEdge[] = []
-  const yOfA = (gen: number) => (aMaxGen - gen) * ROW
-  const yOfD = (gen: number) => (aMaxGen + gen) * ROW
+  /** personnes repliées au-delà de `id` (ses ancêtres ou ses descendants pas encore dessinés) */
+  const hidden = (id: string, next: Map<string, string[]>) => {
+    const seen = new Set<string>()
+    const stack = [...(next.get(id) ?? [])]
+    while (stack.length) {
+      const x = stack.pop()!
+      if (seen.has(x) || visited.has(x)) continue
+      seen.add(x)
+      stack.push(...(next.get(x) ?? []))
+    }
+    return seen.size || undefined
+  }
+  const yOfA = (gen: number) => (aTop - gen) * ROW
+  const yOfD = (gen: number) => (aTop + gen) * ROW
 
   const walkA = (n: ANode) => {
     if (n.gen > 0) {
@@ -200,6 +223,7 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
         generation: -n.gen,
         personId: n.personId,
         placeholder: n.placeholder,
+        moreUp: n.folded && n.personId ? hidden(n.personId, index.parentsOf) : undefined,
       })
     }
     if (n.parents.length) {
@@ -210,6 +234,7 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
         edges.push({
           key: `e${p.key}`,
           kind: 'parent',
+          box: [0, 0, 0, 0],
           persons: [n.personId, p.personId].filter((id): id is string => Boolean(id)),
           points: [
             [n.x + aShift, childTop],
@@ -234,6 +259,7 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
       personId: n.personId,
       placeholder: n.placeholder,
       isFocus: n.gen === 0 && n === dRoot,
+      moreDown: n.folded && n.personId ? hidden(n.personId, index.childrenOf) : undefined,
     })
     for (const p of n.partners) {
       nodes.push({ key: p.key, x: p.x + dShift, y, generation: n.gen, personId: p.personId, placeholder: p.placeholder })
@@ -241,6 +267,7 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
         edges.push({
           key: `u${p.key}`,
           kind: 'union',
+          box: [0, 0, 0, 0],
           persons: [n.personId, p.personId].filter((id): id is string => Boolean(id)),
           points: [
             [n.x + dShift + CARD_W / 2, y + CARD_H / 2],
@@ -266,6 +293,7 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
         edges.push({
           key: `e${c.key}`,
           kind: 'parent',
+          box: [0, 0, 0, 0],
           persons: [n.personId, c.personId].filter((id): id is string => Boolean(id)),
           points: [
             [fromX + dShift, fromY],
@@ -282,27 +310,96 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
 
   // Normalisation : tout en coordonnées positives avec marge.
   const margin = 40
-  const minX = Math.min(...nodes.map((n) => n.x)) - CARD_W / 2 - margin
-  const maxX = Math.max(...nodes.map((n) => n.x)) + CARD_W / 2 + margin
+  let minX = Infinity
+  let maxX = -Infinity
+  for (const n of nodes) {
+    minX = Math.min(minX, n.x)
+    maxX = Math.max(maxX, n.x)
+  }
+  minX -= CARD_W / 2 + margin
+  maxX += CARD_W / 2 + margin
   for (const n of nodes) {
     n.x -= minX
     n.y += margin
   }
-  for (const e of edges) e.points = e.points.map(([x, y]) => [x - minX, y + margin])
+  for (const e of edges) {
+    e.points = e.points.map(([x, y]) => [x - minX, y + margin])
+    const xs = e.points.map((p) => p[0])
+    const ys = e.points.map((p) => p[1])
+    const x0 = Math.min(...xs)
+    const y0 = Math.min(...ys)
+    e.box = [x0, y0, Math.max(...xs) - x0, Math.max(...ys) - y0]
+  }
   const focus = nodes.find((n) => n.isFocus)!
   return {
     nodes,
     edges,
     width: maxX - minX,
-    height: (aMaxGen + dMaxGen) * ROW + CARD_H + margin * 2,
+    height: (aTop + dBottom) * ROW + CARD_H + margin * 2,
     focusX: focus.x,
     focusY: focus.y,
+    persons: nodes.filter((n) => n.personId).length,
+    generations: aMaxGen + dMaxGen + 1,
   }
 }
 
-function maxGenA(n: ANode): number {
-  return n.parents.reduce((m, p) => Math.max(m, maxGenA(p)), n.gen)
+function maxGenA(n: ANode, extra: (n: ANode) => number = () => 0): number {
+  return n.parents.reduce((m, p) => Math.max(m, maxGenA(p, extra)), n.gen + extra(n))
 }
-function maxGenD(n: DNode): number {
-  return n.children.reduce((m, c) => Math.max(m, maxGenD(c)), n.gen)
+function maxGenD(n: DNode, extra: (n: DNode) => number = () => 0): number {
+  return n.children.reduce((m, c) => Math.max(m, maxGenD(c, extra)), n.gen + extra(n))
+}
+
+/**
+ * Placement « en arbre compact » (à la Reingold-Tilford) : les sous-arbres frères sont rapprochés
+ * jusqu'à se toucher (à H_GAP près) sur la génération où ils sont le plus proches, au lieu de réserver
+ * une colonne entière à chaque feuille. Le nœud est centré au-dessus de ses enfants.
+ *
+ * `bounds` : bords gauche et droit de la rangée du nœud (lui et ses conjoints), par rapport à son x.
+ * `anchor` : point de la rangée à centrer au-dessus des enfants, par rapport à son x.
+ * `stub` : nœud replié dont la génération suivante réserve la place d'une carte (bouton « déplier »).
+ * Fixe le x de chaque nœud (celui de la racine vaut 0). Coût : nombre de nœuds × profondeur.
+ */
+function tidy<N extends { x: number }>(
+  root: N,
+  kids: (n: N) => N[],
+  bounds: (n: N) => [number, number],
+  anchor: (n: N) => number,
+  stub: (n: N) => boolean = () => false,
+) {
+  const offset = new Map<N, number>() // x d'un enfant par rapport à son parent
+  // contour d'un sous-arbre : pour chaque génération (0 = la rangée du nœud), bords gauche et droit
+  // par rapport au x du nœud
+  const walk = (n: N): { l: number[]; r: number[] } => {
+    const [bl, br] = bounds(n)
+    const ks = kids(n)
+    if (ks.length === 0) return stub(n) ? { l: [bl, -CARD_W / 2], r: [br, CARD_W / 2] } : { l: [bl], r: [br] }
+    const l: number[] = []
+    const r: number[] = []
+    const pos: number[] = []
+    for (const k of ks) {
+      const c = walk(k)
+      let at = 0
+      if (pos.length) {
+        at = -Infinity
+        for (let d = 0; d < Math.min(r.length, c.l.length); d++) at = Math.max(at, r[d] - c.l[d] + H_GAP)
+      }
+      pos.push(at)
+      for (let d = 0; d < c.l.length; d++) {
+        if (d >= l.length) {
+          l.push(c.l[d] + at)
+          r.push(c.r[d] + at)
+        } else r[d] = Math.max(r[d], c.r[d] + at)
+      }
+    }
+    const x = (pos[0] + pos[pos.length - 1]) / 2 - anchor(n)
+    ks.forEach((k, i) => offset.set(k, pos[i] - x))
+    return { l: [bl, ...l.map((v) => v - x)], r: [br, ...r.map((v) => v - x)] }
+  }
+  walk(root)
+  const absolute = (n: N, x: number) => {
+    n.x = x
+    for (const k of kids(n)) absolute(k, x + offset.get(k)!)
+  }
+  absolute(root, 0)
 }

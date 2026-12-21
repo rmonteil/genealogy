@@ -27,6 +27,14 @@ describe('lieux de la carte', () => {
     expect(groups[2].events[0]).toMatchObject({ kind: 'mariage', personIds: ['jean', 'elise'] })
   })
 
+  it('fusionne les orthographes à tirets ou espaces et garde la plus fréquente', () => {
+    const ps = [person('a', 'Bettainvillers (Meurthe et Moselle)'), person('b', 'Bettainvillers (Meurthe-et-Moselle)'), person('c', 'Bettainvillers (Meurthe-et-Moselle)')]
+    const groups = placeGroups({ persons: ps, unions: [] })
+    expect(groups).toHaveLength(1)
+    expect(groups[0].name).toBe('Bettainvillers (Meurthe-et-Moselle)')
+    expect(groups[0].events).toHaveLength(3)
+  })
+
   it('peut se limiter à certaines personnes', () => {
     const groups = placeGroups({ persons, unions }, new Set(['enfant']))
     expect(groups.map((g) => g.name)).toEqual(['Figeac'])
@@ -45,7 +53,9 @@ describe('lieux de la carte', () => {
   })
 
   it('normalise les noms et résume les années', () => {
-    expect(placeKey('  Saint-Céré   (Lot) ')).toBe('saint-céré (lot)')
+    expect(placeKey('  Saint-Céré   (Lot) ')).toBe('saint céré (lot)')
+    expect(placeKey('Bettainvillers (Meurthe-et-Moselle)')).toBe(placeKey('Bettainvillers (Meurthe et Moselle)'))
+    expect(placeKey('L\u2019Isle-Jourdain')).toBe("l'isle jourdain")
     expect(yearsOf([{ kind: 'naissance', date: 'vers 1850', personIds: [] }, { kind: 'deces', date: '1921', personIds: [] }])).toBe('1850 – 1921')
     expect(yearsOf([])).toBe('')
   })

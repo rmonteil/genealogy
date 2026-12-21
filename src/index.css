@@ -1687,11 +1687,11 @@ body:has(.update-banner) .snackbar {
 
 /* en thème sombre, la carte détaillée est assombrie pour ne pas éblouir */
 :root[data-theme='dark'] .osm-tiles {
-  filter: brightness(0.7) invert(1) contrast(0.9) hue-rotate(200deg) saturate(0.4) brightness(0.8);
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85) saturate(0.6);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .osm-tiles {
-    filter: brightness(0.7) invert(1) contrast(0.9) hue-rotate(200deg) saturate(0.4) brightness(0.8);
+    filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85) saturate(0.6);
   }
 }
 

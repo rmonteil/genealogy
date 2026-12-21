@@ -37,6 +37,8 @@ struct Parsed {
     quality: &'static str,
     event: &'static str,
     extract: String,
+    /// « lu par Claude », « lu par l'IA » : lecture à vérifier sur l'image
+    ai_reading: &'static str,
 }
 
 macro_rules! re {
@@ -52,6 +54,19 @@ re!(PAGE, r"(?i)\b(acte (?:de \p{L}+ )?n ?° ?\s?\d+|(?:vue|image|page|folio|f°
 re!(SOURCES_BLOCK, r"(?m)^Sources? ?:[ \t]*(.*)$((?:\n- .*)*)");
 re!(PARENS, r"\s*\([^()]*\)");
 re!(PARENS_TAIL, r"\s*\([^()]*\)\s*$");
+re!(AI_READ, r"(?i)\b(?:lu|lue|transcrit|transcrite|transcription|lecture)\s+(?:faite\s+)?(?:par|avec)\s+(?:l[’']\s?)?(?:ia|claude|intelligence artificielle)\b");
+re!(AI_CHECKED, r"(?i)\b(?:vérifiée?|relue?)\s+(?:sur l[’']\s?(?:acte|image|original)|mot à mot)");
+
+/// Lecture par l'IA mentionnée dans le texte : à vérifier, sauf si une relecture est notée.
+fn ai_reading_of(text: &str) -> &'static str {
+    if !AI_READ.is_match(text) {
+        ""
+    } else if AI_CHECKED.is_match(text) {
+        "verifiee"
+    } else {
+        "a-verifier"
+    }
+}
 
 fn event_of(text: &str) -> &'static str {
     let t = text.to_lowercase();
@@ -114,7 +129,7 @@ fn parse(line: &str) -> Option<Parsed> {
         return None;
     }
     let (head, detail) = split_detail(line);
-    let mut p = Parsed { quality: "copie", event: event_of(head), extract: detail.to_string(), ..Default::default() };
+    let mut p = Parsed { quality: "copie", event: event_of(head), extract: detail.to_string(), ai_reading: ai_reading_of(line), ..Default::default() };
     let lower = line.to_lowercase();
     // sans les adresses web : « registres-paroissiaux » dans une URL ne dit rien de la source
     let lower_text = URL.replace_all(head, "").to_lowercase();
@@ -317,6 +332,7 @@ pub fn plan(conn: &Connection, tree_id: &str) -> Res<ImportPlan> {
             quality: p.quality.into(),
             extract: p.extract,
             created_at: ts.clone(),
+            ai_reading: p.ai_reading.into(),
         });
     };
 
@@ -342,6 +358,7 @@ pub fn plan(conn: &Connection, tree_id: &str) -> Res<ImportPlan> {
                 p.kind = if title.to_lowercase().contains("recensement") { "recensement" } else { "etat-civil" };
                 p.quality = "original";
             }
+            p.ai_reading = ai_reading_of(&format!("{title} {description}"));
             p.extract.clear();
             let event = if about_someone_else(&title, &person) { "general" } else { event_of(&title) };
             add(p, &person, Some(doc.clone()), Some(event));
@@ -383,6 +400,17 @@ pub fn apply(conn: &Connection, plan: &ImportPlan) -> Res<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reconnait_les_lectures_par_l_ia() {
+        let p = parse("Archives départementales du Lot, naissances 1861 (4 E 2386), acte n°13, vue 2. Lu par Claude, à vérifier.").unwrap();
+        assert_eq!(p.quality, "original");
+        assert_eq!(p.ai_reading, "a-verifier");
+        assert_eq!(ai_reading_of("Transcription par l’IA, relue sur l’acte par Robin le 22/12/2026"), "verifiee");
+        assert_eq!(ai_reading_of("Lecture avec Claude, vérifiée mot à mot"), "verifiee");
+        assert_eq!(ai_reading_of("Acte n° 13, lu par Robin"), "");
+        assert_eq!(ai_reading_of("Claude Monteil, cultivateur"), "");
+    }
 
     #[test]
     fn comprend_les_mentions_courantes() {

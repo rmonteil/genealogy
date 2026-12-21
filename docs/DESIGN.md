@@ -10,7 +10,7 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
   Aucune couleur, taille de police ou rayon en dur dans `src/index.css` ou les composants : utiliser les `--md-*`.
   Si Robliv fait évoluer ses jetons, recopier le fichier.
 - **Icônes** : `<Icon name>` (`src/components/icons.ts`), jamais d'emoji ni de caractère Unicode comme icône.
-- **Navigation** : rail à gauche à partir de 600 px, barre en bas sur téléphone (Arbre, Découvrir, Documents, Recherches, Célébrités, Vérifier, Sauvegarde, Réglages).
+- **Navigation** : rail à gauche à partir de 600 px, barre en bas sur téléphone (Arbre, Lignées, Découvrir, Documents, Carte, Recherches, Célébrités, Vérifier, Sauvegarde, Réglages).
   Chaque écran commence par une `<TopAppBar>` ; un écran enfant (fiche) a une flèche de retour, jamais de lien « ← Retour ».
 - **Fiches** : s'ouvrent en lecture (seulement les informations connues) ; « Modifier » (crayon) dans la barre d'app,
   actions rares ou destructrices dans le menu ⋮.

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useParams } from 'react-router-dom'
 import Icon from './components/Icon'
 import type { IconName } from './components/icons'
@@ -11,6 +11,7 @@ import UpdateBanner from './components/UpdateBanner'
 import DiscoverPage from './pages/DiscoverPage'
 import DocumentsPage from './pages/DocumentsPage'
 import FamousPage from './pages/FamousPage'
+import LineagePage from './pages/LineagePage'
 import KinshipPage from './pages/KinshipPage'
 import PersonPage from './pages/PersonPage'
 import SettingsPage from './pages/SettingsPage'
@@ -19,6 +20,9 @@ import CheckPage from './pages/CheckPage'
 import TreePage from './pages/TreePage'
 import TreesPage from './pages/TreesPage'
 import WorkspacePage from './pages/WorkspacePage'
+
+// la carte (Leaflet, fond du monde) n'est chargée qu'à la première ouverture
+const MapPage = lazy(() => import('./pages/MapPage'))
 
 export default function App() {
   useEffect(() => installRipple(), [])
@@ -54,8 +58,10 @@ function AppRoutes() {
         <Route index element={<TreePage />} />
         <Route path="personne/:personId" element={<PersonPage />} />
         <Route path="decouvrir" element={<DiscoverPage />} />
+        <Route path="lignees" element={<LineagePage />} />
         <Route path="parente" element={<KinshipPage />} />
         <Route path="documents" element={<DocumentsPage />} />
+        <Route path="carte" element={<Suspense fallback={<div className="page loading">Chargement de la carte…</div>}><MapPage /></Suspense>} />
         <Route path="recherches" element={<WorkspacePage />} />
         <Route path="connues" element={<FamousPage />} />
         <Route path="verifier" element={<CheckPage />} />
@@ -69,8 +75,10 @@ function AppRoutes() {
 
 const DESTINATIONS: Array<{ to: string; label: string; icon: IconName; iconOn: IconName; end?: boolean }> = [
   { to: '', label: 'Arbre', icon: 'tree', iconOn: 'tree-fill', end: true },
+  { to: 'lignees', label: 'Lignées', icon: 'fan', iconOn: 'fan' },
   { to: 'decouvrir', label: 'Découvrir', icon: 'explore', iconOn: 'explore-fill' },
   { to: 'documents', label: 'Documents', icon: 'folder', iconOn: 'folder-fill' },
+  { to: 'carte', label: 'Carte', icon: 'map', iconOn: 'map-fill' },
   { to: 'recherches', label: 'Recherches', icon: 'lightbulb', iconOn: 'lightbulb-fill' },
   { to: 'connues', label: 'Célébrités', icon: 'star', iconOn: 'star-fill' },
   { to: 'verifier', label: 'Vérifier', icon: 'fact-check', iconOn: 'fact-check-fill' },

@@ -985,10 +985,6 @@ dialog[open] {
   border-radius: var(--md-shape-md);
 }
 
-.union-edit {
-  padding: 0 var(--gutter) 8px 72px;
-}
-
 @media (max-width: 599px) {
   .person-header {
     flex-direction: column;
@@ -1009,7 +1005,9 @@ dialog[open] {
 
 .doc-tile {
   width: 100%;
-  height: auto;
+  /* même hauteur pour toutes les vignettes d'une rangée, quel que soit le titre */
+  height: 100%;
+  justify-content: flex-start;
   padding: 0 0 12px;
   flex-direction: column;
   align-items: stretch;
@@ -1042,7 +1040,7 @@ dialog[open] {
   font: var(--md-title-medium);
   overflow: hidden;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
 }
 
@@ -2804,7 +2802,8 @@ body:has(.update-banner) .snackbar {
 
 /* texte et boutons d'une section de fiche alignés sur son titre (titre et listes ont la marge --gutter) */
 .person-page > section > .supporting-text,
-.person-page > section > .chip-row {
+.person-page > section > .chip-row,
+.person-page > section > .proof-summary {
   margin-inline: var(--gutter);
 }
 
@@ -2816,4 +2815,40 @@ body:has(.update-banner) .snackbar {
 /* place pour le bouton flottant sous la fin de la liste */
 main.page:has(~ button.fab) {
   padding-bottom: 104px;
+}
+
+/* Une seule marge de lecture : dans un écran, textes et commandes commencent à --gutter du bord du contenu
+   (comme les titres de section et les listes) ; seules les cartes et bandeaux vont jusqu'au bord. */
+.page.narrow > p.supporting-text:not(.padded),
+.page.narrow > .segmented,
+.page > .chip-row.filters {
+  width: calc(100% - 2 * var(--gutter));
+  margin-inline: var(--gutter);
+}
+
+/* écran Arbre : arbre ouvert et retour vers « Mes arbres » (quand il y en a plusieurs) */
+.tree-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: var(--md-shape-full);
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  font: var(--md-label-large);
+  text-decoration: none;
+}
+.tree-switch-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tree-switch-action {
+  color: var(--md-primary);
+}
+.tree-switch:hover {
+  background: var(--md-surface-container-highest);
 }

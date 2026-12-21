@@ -1806,117 +1806,6 @@ body:has(.update-banner) .snackbar {
   margin: 4px 0 0;
 }
 
-.person-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.person-actions .wiki-button {
-  margin-top: 0;
-}
-
-/* ---------- Frise de vie ---------- */
-
-.timeline-head {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 8px var(--gutter) 16px;
-}
-
-.timeline-head-text {
-  flex: 1;
-}
-
-.timeline-head .headline {
-  margin: 0;
-}
-
-.timeline-head .supporting-text {
-  margin: 0;
-}
-
-.timeline {
-  list-style: none;
-  margin: 0;
-  padding: 0 var(--gutter) 32px;
-  position: relative;
-}
-
-.timeline::before {
-  content: '';
-  position: absolute;
-  top: 8px;
-  bottom: 32px;
-  left: calc(var(--gutter) + 6.5rem);
-  width: 2px;
-  background: var(--md-outline-variant);
-}
-
-.timeline-item {
-  display: grid;
-  grid-template-columns: 5.5rem 1fr;
-  gap: 2rem;
-  align-items: start;
-  padding: 6px 0;
-}
-
-.timeline-year {
-  display: grid;
-  justify-items: end;
-  text-align: right;
-  font: var(--md-title-large);
-  color: var(--md-on-surface);
-  padding-top: 10px;
-}
-
-.timeline-year small {
-  font: var(--md-body-medium);
-  color: var(--md-on-surface-variant);
-}
-
-.timeline-year .timeline-age {
-  color: var(--md-primary);
-}
-
-.timeline-card {
-  position: relative;
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  width: 100%;
-  justify-content: flex-start;
-  padding: 12px 16px;
-  border: none;
-  border-radius: var(--md-shape-md);
-  background: var(--md-surface-container-low);
-  color: var(--md-on-surface);
-  text-align: left;
-  font: inherit;
-}
-
-button.timeline-card {
-  cursor: pointer;
-}
-
-button.timeline-card:hover {
-  background: var(--md-surface-container);
-}
-
-.timeline-icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: var(--md-primary-container);
-  color: var(--md-on-primary-container);
-}
-
-.timeline-text {
 /* ---------- Lignées : éventail, sablier, descendance, liste Sosa ---------- */
 
 .lineage-views {
@@ -2140,6 +2029,153 @@ button.timeline-card:hover {
   gap: 2px;
 }
 
+.sosa-text strong {
+  font-weight: 600;
+}
+
+/* ---------- Rapports ---------- */
+
+.report-preview {
+  overflow: auto;
+  padding: 24px;
+  border-radius: var(--md-shape-xl);
+  background: var(--md-surface-container);
+}
+
+.report-preview .report-paper {
+  max-width: 210mm;
+  min-height: 297mm;
+  margin: 0 auto;
+  padding: 16mm 15mm;
+  box-shadow: var(--md-elev-1);
+}
+
+.report-preview .report-sheet + .report-sheet {
+  margin-top: 16mm;
+  padding-top: 16mm;
+  border-top: 1px dashed var(--md-outline-variant);
+}
+
+.field-static {
+  display: grid;
+  gap: 2px;
+}
+
+.person-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.person-actions .wiki-button {
+  margin-top: 0;
+}
+
+/* ---------- Frise de vie ---------- */
+
+.timeline-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px var(--gutter) 16px;
+}
+
+.timeline-head-text {
+  flex: 1;
+}
+
+.timeline-head .headline {
+  margin: 0;
+}
+
+.timeline-head .supporting-text {
+  margin: 0;
+}
+
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--gutter) 32px;
+  position: relative;
+}
+
+.timeline::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 32px;
+  left: calc(var(--gutter) + 6.5rem);
+  width: 2px;
+  background: var(--md-outline-variant);
+}
+
+.timeline-item {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr;
+  gap: 2rem;
+  align-items: start;
+  padding: 6px 0;
+}
+
+.timeline-year {
+  display: grid;
+  justify-items: end;
+  text-align: right;
+  font: var(--md-title-large);
+  color: var(--md-on-surface);
+  padding-top: 10px;
+}
+
+.timeline-year small {
+  font: var(--md-body-medium);
+  color: var(--md-on-surface-variant);
+}
+
+.timeline-year .timeline-age {
+  color: var(--md-primary);
+}
+
+.timeline-card {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  width: 100%;
+  justify-content: flex-start;
+  padding: 12px 16px;
+  border: none;
+  border-radius: var(--md-shape-md);
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+  text-align: left;
+  font: inherit;
+}
+
+button.timeline-card {
+  cursor: pointer;
+}
+
+button.timeline-card:hover {
+  background: var(--md-surface-container);
+}
+
+.timeline-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.timeline-text {
+  display: grid;
+  gap: 2px;
+}
+
 .timeline-title {
   font: var(--md-title-medium);
 }
@@ -2172,6 +2208,4 @@ button.timeline-card:hover {
 .kind-deces .timeline-icon {
   background: var(--md-surface-container-highest);
   color: var(--md-on-surface);
-.sosa-text strong {
-  font-weight: 600;
 }

@@ -337,6 +337,9 @@ select {
 }
 
 .nav-more {
+  /* comme les liens voisins : sinon la marge des boutons décale les onglets */
+  padding: 0;
+  min-width: 0;
   border: none;
   background: none;
   font: inherit;
@@ -889,6 +892,16 @@ dialog[open] {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Cartes de taille fixe : le texte ne dépasse pas la taille « Grand », c'est tout l'arbre qui est agrandi (baseZoom) */
+.person-card:not(.is-name, .is-dot),
+.placeholder-card {
+  font-size: min(1rem, 18px);
+  line-height: 1.5;
+}
+.person-card .person-card-dates {
+  font-size: min(0.875rem, 15.75px);
 }
 
 .person-card-text {
@@ -2323,6 +2336,80 @@ body:has(.update-banner) .snackbar {
   color: var(--md-on-error-container);
 }
 
+/* Long aperçu regroupé (« 79 nouvelles personnes ») */
+.change-groups {
+  display: grid;
+  gap: 8px;
+}
+
+.change-groups > .supporting-text {
+  margin: 0;
+}
+
+.change-group {
+  background: var(--md-surface-container-low);
+  border-radius: var(--md-shape-md);
+}
+
+.change-group summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  cursor: pointer;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.change-group summary::-webkit-details-marker {
+  display: none;
+}
+
+.change-group > summary {
+  padding: 8px 16px;
+  font: var(--md-title-medium);
+}
+
+.change-group summary > .icon {
+  flex: none;
+  margin-left: auto;
+  transition: transform var(--md-dur-short) linear;
+}
+
+.change-group details[open] > summary > .icon,
+.change-group[open] > summary > .icon {
+  transform: rotate(90deg);
+}
+
+.change-group .change-list {
+  gap: 0;
+  padding: 0 16px 8px;
+}
+
+.change-group .change-item {
+  padding: 8px 0;
+  border-radius: 0;
+  background: none;
+  border-top: 1px solid var(--md-outline-variant);
+  overflow-wrap: anywhere;
+}
+
+.change-group.remove .change-badge {
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
+}
+
+/* « Enregistrer » reste visible, même sous un long aperçu */
+.modal-body .preview-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 0 -24px -24px;
+  padding: 12px 24px;
+  background: var(--md-surface-container-high);
+  border-top: 1px solid var(--md-outline-variant);
+}
+
 .change-fields {
   width: 100%;
   border-collapse: collapse;
@@ -3098,11 +3185,12 @@ main.page:has(~ button.fab) {
 .update-report p {
   margin: 0;
 }
+.update-report button {
+  justify-self: start;
+}
 .update-diffs {
   margin: 0;
   padding-left: 1.25em;
   display: grid;
   gap: 4px;
-  max-height: 40vh;
-  overflow: auto;
 }

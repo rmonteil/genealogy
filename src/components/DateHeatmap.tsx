@@ -109,7 +109,7 @@ export default function DateHeatmap() {
                         role="gridcell"
                         className={`heatmap-cell level-${gridLevel(n, grid.thresholds)}${on ? ' on' : ''}`}
                         aria-label={label}
-                        aria-pressed={on}
+                        aria-selected={on}
                         title={label}
                         onClick={() => setPicked(on ? null : { month: m + 1, day: d + 1 })}
                       />

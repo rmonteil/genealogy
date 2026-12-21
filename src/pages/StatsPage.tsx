@@ -44,7 +44,7 @@ export default function StatsPage() {
 
   const section = (title: string, rows: Count[], empty: string, unit = '') => (
     <section className="stats-card card">
-      <h3 className="section-title flush">{title}</h3>
+      <h2 className="section-title flush">{title}</h2>
       {rows.length ? <Bars rows={rows} unit={unit} /> : <p className="supporting-text">{empty}</p>}
     </section>
   )
@@ -77,7 +77,7 @@ export default function StatsPage() {
         <div className="stats-grid">
           {root && (
             <section className="stats-card card wide">
-              <h3 className="section-title flush">Ancêtres retrouvés de {fullName(root)}</h3>
+              <h2 className="section-title flush">Ancêtres retrouvés de {fullName(root)}</h2>
               {s.generations.length ? (
                 <ul className="bars generations">
                   {s.generations.map((g) => {
@@ -107,7 +107,7 @@ export default function StatsPage() {
           {section('Métiers les plus fréquents', s.occupations, 'Aucun métier renseigné.')}
           {section('Lieux de naissance', s.birthPlaces, 'Aucun lieu de naissance renseigné.')}
           <section className="stats-card card">
-            <h3 className="section-title flush">Longévité : âge moyen au décès</h3>
+            <h2 className="section-title flush">Longévité : âge moyen au décès</h2>
             {s.longevity.length ? (
               <Bars rows={s.longevity.map((l) => ({ label: `Nés ${l.period.startsWith('A') ? l.period.toLowerCase() : `en ${l.period}`}`, count: l.average }))} unit=" ans" />
             ) : (
@@ -116,7 +116,7 @@ export default function StatsPage() {
           </section>
           {s.longestLives.length > 0 && (
             <section className="stats-card card">
-              <h3 className="section-title flush">Les plus longues vies</h3>
+              <h2 className="section-title flush">Les plus longues vies</h2>
               <ul className="list">
                 {s.longestLives.map(({ person, age }) => (
                   <li key={person.id}>

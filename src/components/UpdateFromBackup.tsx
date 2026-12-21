@@ -80,8 +80,13 @@ export default function UpdateFromBackup() {
   )
 }
 
+/** Différences montrées d'emblée ; les autres après un appui. */
+const DIFFS_SHOWN = 5
+
 function UpdateReport({ summary: s, treeUrl }: { summary: UpdateSummary; treeUrl: string }) {
   const parts = updateParts(s)
+  const [all, setAll] = useState(false)
+  const shown = all || s.differences.length <= DIFFS_SHOWN + 1 ? s.differences : s.differences.slice(0, DIFFS_SHOWN)
   return (
     <div className="update-report" role="status">
       <p>
@@ -96,13 +101,18 @@ function UpdateReport({ summary: s, treeUrl }: { summary: UpdateSummary; treeUrl
               : 'Ces informations diffèrent ; votre version a été gardée. À vérifier sur les actes :'}
           </p>
           <ul className="update-diffs">
-            {s.differences.map((d, i) => (
+            {shown.map((d, i) => (
               <li key={i}>
                 <strong>{d.person}</strong>, {d.field.toLowerCase()}{'\u00a0'}: «{'\u00a0'}{d.here}{'\u00a0'}» dans votre arbre, «{'\u00a0'}
                 {d.backup}{'\u00a0'}» dans la sauvegarde
               </li>
             ))}
           </ul>
+          {shown.length < s.differences.length && (
+            <button className="text" onClick={() => setAll(true)}>
+              Voir les {s.differences.length - shown.length} autres
+            </button>
+          )}
         </>
       )}
       {s.uncertain.length > 0 && (

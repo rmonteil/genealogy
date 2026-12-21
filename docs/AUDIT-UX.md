@@ -151,3 +151,28 @@ Ajoutées à `docs/DESIGN.md` :
 - Aucun texte sous 14 px à l'écran, y compris dans les dessins (éventail, sablier, frise).
 - Tout écran sans titre visible a un titre caché (`<TopAppBar title>` avec une barre de recherche le fait seul).
 - Vérifier chaque écran en texte « Énorme » et dans la fenêtre minimale (800 × 600).
+
+# Audit avant la 0.5.0
+
+21 décembre 2026. 25 vues (tous les écrans, plus l'aperçu et le bilan de « Mettre à jour cet arbre », le détail de
+l'historique et la synchronisation active), avec l'arbre réel (1 276 personnes) et une mise à jour simulée de 338 changements :
+79 personnes nouvelles, 24 fiches complétées. Interface dans Chromium, cœur Rust simulé. Cinq réglages : téléphone 360 × 740,
+tablette 800 × 1280, portable 1366 × 768 en clair et en sombre, fenêtre minimale 800 × 600 en texte « Énorme ».
+Contrôles : axe-core, débordements, textes de moins de 14 px, boutons de moins de 40 px, lecture des captures.
+
+| | Constat | Correction |
+|---|---|---|
+| P0 | L'aperçu d'une grosse mise à jour faisait 95 000 px de haut (222 000 sur téléphone), avec le bouton pour valider tout en bas sur ordinateur | À partir de 13 changements, regroupement par genre à déplier ; boutons toujours visibles ; de même dans l'historique et à la réception d'une synchronisation |
+| P1 | Texte « Très grand » et « Énorme » : noms et dates coupés dans les cartes de l'arbre | Texte des cartes limité à 18 px, et arbre agrandi d'autant au départ (`cardZoom`) |
+| P1 | Vérifier, téléphone : cartes d'alerte plus larges que l'écran | Grilles bornées (`minmax(0, 1fr)`) |
+| P1 | Avant / après sur téléphone : trois colonnes, mots coupés lettre par lettre | Nom du champ, puis « Avant : » et « Après : » l'un sous l'autre |
+| P1 | « Votre arbre est enregistré uniquement sur cet ordinateur », même synchronisé ou sur téléphone | Texte selon le cas |
+| P2 | Bilan de la mise à jour : liste qui défile dans la page qui défile | Cinq différences, puis « Voir les N autres » |
+| P2 | Barre du bas sur téléphone : « Plus » décalé | Quatre onglets de même largeur |
+| P2 | Noms des onglets et petites mentions à 13,5 px (12 px en texte « Normal ») | 14 px au moins (`--md-label-medium`, `--md-label-small`, `--md-body-small`) |
+| P2 | Titres coupés sur téléphone (« Historique des modifica… », fenêtres) | « Historique » ; le titre des fenêtres passe à la ligne |
+| P2 | Carte, téléphone : échelle cachée sous la mention des auteurs | Échelle masquée sur téléphone |
+| P2 | axe-core : cases de la grille des dates, titres des statistiques, éventail, aperçu des rapports au clavier | Rôles et niveaux corrigés ; plus aucune alerte |
+
+Laissé tel quel : les cases de la grille « Les dates qui reviennent » (19 à 25 px, voulu, le détail s'affiche en texte)
+et les liens de la mention OpenStreetMap.

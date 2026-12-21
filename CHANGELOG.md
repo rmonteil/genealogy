@@ -1,6 +1,6 @@
 # Nouveautés
 
-## Prochaine version
+## 0.5.0
 
 Mettre à jour un arbre depuis une sauvegarde
 - Dans **Réglages › Sauvegarde et partage › Mettre à jour cet arbre**, on choisit une sauvegarde (.zip) ou un
@@ -11,7 +11,22 @@ Mettre à jour un arbre depuis une sauvegarde
   vide ou moins précise est complétée ; une information différente est gardée et signalée (un interrupteur permet
   de prendre plutôt celle de la sauvegarde). Rien n'est supprimé.
 - Tout passe par l'aperçu, puis une seule entrée dans l'historique (annulable) ; la synchronisation (Google Drive ou
-  dossier partagé) l'envoie ensuite aux autres appareils.
+  dossier partagé) l'envoie ensuite aux autres ordinateurs.
+
+Des aperçus plus courts
+- Quand beaucoup de choses changent à la fois (mise à jour, synchronisation, historique), l'aperçu les **regroupe** :
+  « 79 nouvelles personnes », « 24 fiches modifiées »… On touche une ligne pour voir le détail.
+- Le bouton pour **enregistrer** reste toujours visible en bas de l'aperçu.
+
+Synchronisation
+- Les **lieux placés à la main** sur la carte passent eux aussi d'un ordinateur à l'autre.
+
+Plus lisible
+- Texte « Très grand » ou « Énorme » : les noms et les dates ne sont plus coupés dans les cartes de l'arbre, qui
+  s'agrandissent avec le texte.
+- Plus aucun texte minuscule : les noms des onglets et les petites mentions sont un peu plus grands.
+- Sur téléphone : les onglets du bas sont bien répartis, les alertes de « Vérifier » ne touchent plus le bord, et
+  l'avant / après d'une modification se lit en entier.
 
 ## 0.4.0
 

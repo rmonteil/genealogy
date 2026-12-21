@@ -5,7 +5,8 @@ import SyncSection from '../components/SyncSection'
 import TopAppBar from '../components/TopAppBar'
 import UpdateFromBackup from '../components/UpdateFromBackup'
 import { useUi } from '../components/ui'
-import { exportArchive, exportGedcom, exportSite, listPlaces } from '../lib/api'
+import { exportArchive, exportGedcom, exportSite, isMobile, listPlaces } from '../lib/api'
+import { useSync } from '../lib/sync'
 import { placeGroups } from '../lib/places'
 import type { LivingMode } from '../lib/site'
 import { useChangePreview } from '../components/ChangePreview'
@@ -16,6 +17,7 @@ export default function BackupPage() {
   const { data } = useTree()
   const { change } = useChangePreview()
   const { snackbar } = useUi()
+  const { status: sync } = useSync()
   const removeTree = useDeleteTree()
   const navigate = useNavigate()
   const [name, setName] = useState(data.tree.name)
@@ -71,8 +73,12 @@ export default function BackupPage() {
         <div className="banner">
           <Icon name="info" />
           <p>
-            Votre arbre est enregistré uniquement sur cet ordinateur. Faites régulièrement une sauvegarde sur une clé USB
-            ou un disque externe : elle permet aussi de l’envoyer à quelqu’un de la famille.
+            {isMobile
+              ? 'Votre arbre est enregistré uniquement sur cet appareil. Faites régulièrement une sauvegarde et gardez-la ailleurs'
+              : sync?.link
+                ? 'Votre arbre est synchronisé avec vos autres ordinateurs. Gardez tout de même une sauvegarde de temps en temps, sur une clé USB ou un disque externe'
+                : 'Votre arbre est enregistré uniquement sur cet ordinateur. Faites régulièrement une sauvegarde sur une clé USB ou un disque externe'}{' '}
+            : elle permet aussi de l’envoyer à quelqu’un de la famille.
           </p>
         </div>
 

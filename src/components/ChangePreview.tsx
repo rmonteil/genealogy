@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
-import { applyOps, describeRows, previewOps, undoChanges, type Applied, type ChangeLine, type Op, type RowChange, type UndoPreview } from '../lib/changes'
+import { applyOps, describeRows, GROUP_FROM, groupLines, previewOps, undoChanges, type Applied, type ChangeLine, type Op, type RowChange, type UndoPreview } from '../lib/changes'
 import { useTree } from '../lib/TreeContext'
 import Icon from './Icon'
 import Modal from './Modal'
@@ -137,7 +137,7 @@ export function ChangePreviewProvider({ children }: { children: ReactNode }) {
             <p className="dialog-text">{pending.intro ?? 'Vérifiez les changements ci-dessous avant de les enregistrer. Vous pourrez toujours revenir en arrière depuis l’historique.'}</p>
           )}
           <ChangeList lines={pending.conflicts.length ? pending.conflicts : pending.lines} />
-          <div className="form-actions">
+          <div className="form-actions preview-actions">
             <button className="text" onClick={() => pending.resolve(false)}>
               {pending.conflicts.length ? 'Fermer' : 'Ne rien changer'}
             </button>
@@ -157,11 +157,64 @@ export function ChangePreviewProvider({ children }: { children: ReactNode }) {
 const KIND_ICON = { add: 'add', edit: 'edit', remove: 'delete' } as const
 const KIND_TEXT = { add: 'Ajout', edit: 'Modification', remove: 'Suppression' } as const
 
-/** Liste des changements, avec pour chaque champ l'ancienne et la nouvelle valeur. */
+/**
+ * Liste des changements, avec pour chaque champ l'ancienne et la nouvelle valeur.
+ * Une longue liste est regroupée (« 79 nouvelles personnes ») : on ouvre ce qu'on veut vérifier.
+ */
 export function ChangeList({ lines }: { lines: ChangeLine[] }) {
+  if (lines.length < GROUP_FROM) return <ChangeLines lines={lines} />
+  return (
+    <div className="change-groups">
+      <p className="supporting-text">Touchez une ligne pour voir le détail.</p>
+      {groupLines(lines).map((g) => (
+        <Fold
+          key={g.key}
+          className={`change-group ${g.kind}`}
+          summary={
+            <>
+              <span className="change-badge">
+                <Icon name={KIND_ICON[g.kind]} size={20} />
+              </span>
+              <span>{g.title}</span>
+            </>
+          }
+        >
+          <ChangeLines lines={g.lines} foldAdded />
+        </Fold>
+      ))}
+    </div>
+  )
+}
+
+/** Bloc repliable ; le contenu n'est dessiné qu'une fois ouvert (il peut y avoir des centaines de fiches). */
+function Fold({ className, summary, children }: { className: string; summary: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <details className={className} open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>
+        {summary}
+        <Icon name="chevron-right" />
+      </summary>
+      {open && children}
+    </details>
+  )
+}
+
+function ChangeLines({ lines, foldAdded }: { lines: ChangeLine[]; foldAdded?: boolean }) {
   return (
     <ul className="change-list">
-      {lines.map((l, i) => (
+      {lines.map((l, i) =>
+        foldAdded && l.kind === 'add' ? (
+          <li key={i} className="change-item add">
+            {l.fields.length ? (
+              <Fold className="change-added" summary={<span>{l.title}</span>}>
+                <ChangeFields line={l} />
+              </Fold>
+            ) : (
+              l.title
+            )}
+          </li>
+        ) : (
         <li key={i} className={`change-item ${l.kind}`}>
           <div className="change-title">
             <span className="change-badge" title={KIND_TEXT[l.kind]}>
@@ -169,30 +222,35 @@ export function ChangeList({ lines }: { lines: ChangeLine[] }) {
             </span>
             <span>{l.title}</span>
           </div>
-          {l.fields.length > 0 && (
-            <table className="change-fields">
-              <thead>
-                <tr>
-                  <th scope="col">
-                    <span className="visually-hidden">Champ</span>
-                  </th>
-                  {l.kind !== 'add' && <th scope="col">Avant</th>}
-                  <th scope="col">{l.kind === 'add' ? 'Valeur' : 'Après'}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {l.fields.map((f) => (
-                  <tr key={f.label}>
-                    <th scope="row">{f.label}</th>
-                    {l.kind !== 'add' && <td className={f.before ? 'before' : 'before empty'}>{f.before || <em>(vide)</em>}</td>}
-                    <td className="after">{f.after || <em>(vide)</em>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+          {l.fields.length > 0 && <ChangeFields line={l} />}
         </li>
-      ))}
+        ),
+      )}
     </ul>
+  )
+}
+
+function ChangeFields({ line: l }: { line: ChangeLine }) {
+  return (
+    <table className="change-fields">
+      <thead>
+        <tr>
+          <th scope="col">
+            <span className="visually-hidden">Champ</span>
+          </th>
+          {l.kind !== 'add' && <th scope="col">Avant</th>}
+          <th scope="col">{l.kind === 'add' ? 'Valeur' : 'Après'}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {l.fields.map((f) => (
+          <tr key={f.label}>
+            <th scope="row">{f.label}</th>
+            {l.kind !== 'add' && <td className={f.before ? 'before' : 'before empty'}>{f.before || <em>(vide)</em>}</td>}
+            <td className="after">{f.after || <em>(vide)</em>}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }

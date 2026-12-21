@@ -120,6 +120,8 @@ export interface FieldChange {
 
 export interface ChangeLine {
   kind: 'add' | 'edit' | 'remove'
+  /** table touchée, pour regrouper un long aperçu */
+  tbl: string
   title: string
   fields: FieldChange[]
 }
@@ -226,62 +228,108 @@ const VERB = { insert: 'add', update: 'edit', delete: 'remove' } as const
 /** Traduit les lignes touchées en phrases (« Nouvelle personne : Jean Monteil », champ par champ). */
 export function describeRows(rows: RowChange[], data?: TreeData): ChangeLine[] {
   const n = namer(rows, data)
-  return rows.map((r) => {
-    const v = (r.after ?? r.before ?? {}) as Row
-    const kind = VERB[r.op]
-    const add = r.op === 'insert'
-    const del = r.op === 'delete'
-    switch (r.tbl) {
-      case 'persons': {
-        const name = n.person(v.id)
-        return { kind, title: add ? `Nouvelle personne : ${name}` : del ? `Suppression de ${name}` : `Fiche de ${name}`, fields: del ? [] : fieldsOf(r, n) }
-      }
-      case 'parent_links': {
-        const p = n.person(v.parent_id)
-        const c = n.person(v.child_id)
-        return { kind, title: add ? `${p} devient parent de ${c}` : `${p} n’est plus parent de ${c}`, fields: [] }
-      }
-      case 'unions': {
-        const t = `${n.person(v.person1_id)} et ${n.person(v.person2_id)}`
-        return { kind, title: add ? `Nouvelle union : ${t}` : del ? `Union retirée : ${t}` : `Union de ${t}`, fields: del ? [] : fieldsOf(r, n, ['person1_id', 'person2_id']) }
-      }
-      case 'documents': {
-        const t = `« ${n.doc(v.id)} »`
-        return { kind, title: add ? `Nouveau document ${t}` : del ? `Suppression du document ${t}` : `Document ${t}`, fields: del || add ? [] : fieldsOf(r, n) }
-      }
-      case 'document_persons': {
-        const t = `« ${n.doc(v.document_id)} »`
-        return { kind, title: add ? `Document ${t} rattaché à ${n.person(v.person_id)}` : `Document ${t} détaché de ${n.person(v.person_id)}`, fields: [] }
-      }
-      case 'trees':
-        return { kind, title: 'Réglages de l’arbre', fields: fieldsOf(r, n) }
-      case 'finds':
-        return { kind, title: add ? `Nouvelle trouvaille « ${v.title} »` : del ? `Suppression de la trouvaille « ${v.title} »` : `Trouvaille « ${v.title} »`, fields: del ? [] : fieldsOf(r, n) }
-      case 'hypotheses':
-        return { kind, title: add ? `Nouvelle hypothèse « ${v.title} »` : del ? `Suppression de l’hypothèse « ${v.title} »` : `Hypothèse « ${v.title} »`, fields: del ? [] : fieldsOf(r, n) }
-      case 'hypothesis_candidates': {
-        const t = `${v.first_names ?? ''} ${v.last_name ?? ''}`.trim() || n.person(v.person_id)
-        return { kind, title: add ? `Nouvelle piste : ${t}` : del ? `Piste retirée : ${t}` : `Piste : ${t}`, fields: del ? [] : fieldsOf(r, n, ['hypothesis_id']) }
-      }
-      case 'sources':
-        return { kind, title: add ? `Nouvelle source « ${v.title} »` : del ? `Suppression de la source « ${v.title} »` : `Source « ${v.title} »`, fields: del ? [] : fieldsOf(r, n) }
-      case 'citations': {
-        const t = `« ${n.source(v.source_id)} » pour ${n.person(v.person_id)}`
-        return { kind, title: add ? `Source ${t}` : del ? `Source retirée : ${t}` : `Source ${t}`, fields: del || add ? [] : fieldsOf(r, n, ['person_id']) }
-      }
-      case 'document_readings': {
-        const t = `« ${n.doc(v.document_id)} »`
-        const who = v.tool ? String(v.tool) : 'un outil d’IA'
-        return {
-          kind,
-          title: add ? `Lecture par ${who} de ${t} (à vérifier)` : del ? `Lecture de ${t} retirée` : `Lecture de ${t}`,
-          fields: [],
-        }
-      }
-      default:
-        return { kind, title: `${add ? 'Ajout' : del ? 'Suppression' : 'Modification'} (${r.tbl})`, fields: del ? [] : fieldsOf(r, n) }
+  return rows.map((r) => ({ tbl: r.tbl, ...describeRow(r, n) }))
+}
+
+function describeRow(r: RowChange, n: ReturnType<typeof namer>): Omit<ChangeLine, 'tbl'> {
+  const v = (r.after ?? r.before ?? {}) as Row
+  const kind = VERB[r.op]
+  const add = r.op === 'insert'
+  const del = r.op === 'delete'
+  switch (r.tbl) {
+    case 'persons': {
+      const name = n.person(v.id)
+      return { kind, title: add ? `Nouvelle personne : ${name}` : del ? `Suppression de ${name}` : `Fiche de ${name}`, fields: del ? [] : fieldsOf(r, n) }
     }
-  })
+    case 'parent_links': {
+      const p = n.person(v.parent_id)
+      const c = n.person(v.child_id)
+      return { kind, title: add ? `${p} devient parent de ${c}` : `${p} n’est plus parent de ${c}`, fields: [] }
+    }
+    case 'unions': {
+      const t = `${n.person(v.person1_id)} et ${n.person(v.person2_id)}`
+      return { kind, title: add ? `Nouvelle union : ${t}` : del ? `Union retirée : ${t}` : `Union de ${t}`, fields: del ? [] : fieldsOf(r, n, ['person1_id', 'person2_id']) }
+    }
+    case 'documents': {
+      const t = `« ${n.doc(v.id)} »`
+      return { kind, title: add ? `Nouveau document ${t}` : del ? `Suppression du document ${t}` : `Document ${t}`, fields: del || add ? [] : fieldsOf(r, n) }
+    }
+    case 'document_persons': {
+      const t = `« ${n.doc(v.document_id)} »`
+      return { kind, title: add ? `Document ${t} rattaché à ${n.person(v.person_id)}` : `Document ${t} détaché de ${n.person(v.person_id)}`, fields: [] }
+    }
+    case 'trees':
+      return { kind, title: 'Réglages de l’arbre', fields: fieldsOf(r, n) }
+    case 'finds':
+      return { kind, title: add ? `Nouvelle trouvaille « ${v.title} »` : del ? `Suppression de la trouvaille « ${v.title} »` : `Trouvaille « ${v.title} »`, fields: del ? [] : fieldsOf(r, n) }
+    case 'hypotheses':
+      return { kind, title: add ? `Nouvelle hypothèse « ${v.title} »` : del ? `Suppression de l’hypothèse « ${v.title} »` : `Hypothèse « ${v.title} »`, fields: del ? [] : fieldsOf(r, n) }
+    case 'hypothesis_candidates': {
+      const t = `${v.first_names ?? ''} ${v.last_name ?? ''}`.trim() || n.person(v.person_id)
+      return { kind, title: add ? `Nouvelle piste : ${t}` : del ? `Piste retirée : ${t}` : `Piste : ${t}`, fields: del ? [] : fieldsOf(r, n, ['hypothesis_id']) }
+    }
+    case 'sources':
+      return { kind, title: add ? `Nouvelle source « ${v.title} »` : del ? `Suppression de la source « ${v.title} »` : `Source « ${v.title} »`, fields: del ? [] : fieldsOf(r, n) }
+    case 'citations': {
+      const t = `« ${n.source(v.source_id)} » pour ${n.person(v.person_id)}`
+      return { kind, title: add ? `Source ${t}` : del ? `Source retirée : ${t}` : `Source ${t}`, fields: del || add ? [] : fieldsOf(r, n, ['person_id']) }
+    }
+    case 'document_readings': {
+      const t = `« ${n.doc(v.document_id)} »`
+      const who = v.tool ? String(v.tool) : 'un outil d’IA'
+      return {
+        kind,
+        title: add ? `Lecture par ${who} de ${t} (à vérifier)` : del ? `Lecture de ${t} retirée` : `Lecture de ${t}`,
+        fields: [],
+      }
+    }
+    default:
+      return { kind, title: `${add ? 'Ajout' : del ? 'Suppression' : 'Modification'} (${r.tbl})`, fields: del ? [] : fieldsOf(r, n) }
+  }
+}
+
+/** Au-delà, l'aperçu est regroupé par genre de changement (une mise à jour peut en avoir des centaines). */
+export const GROUP_FROM = 13
+
+export interface ChangeGroup {
+  key: string
+  kind: ChangeLine['kind']
+  /** « 79 nouvelles personnes », « 24 fiches modifiées » */
+  title: string
+  lines: ChangeLine[]
+}
+
+const GROUP_TEXT: Record<string, Partial<Record<ChangeLine['kind'], [string, string]>>> = {
+  persons: { add: ['nouvelle personne', 'nouvelles personnes'], edit: ['fiche modifiée', 'fiches modifiées'], remove: ['personne supprimée', 'personnes supprimées'] },
+  parent_links: { add: ['nouveau lien de parenté', 'nouveaux liens de parenté'], remove: ['lien de parenté retiré', 'liens de parenté retirés'] },
+  unions: { add: ['nouvelle union', 'nouvelles unions'], edit: ['union modifiée', 'unions modifiées'], remove: ['union retirée', 'unions retirées'] },
+  documents: { add: ['nouveau document', 'nouveaux documents'], edit: ['document modifié', 'documents modifiés'], remove: ['document supprimé', 'documents supprimés'] },
+  document_persons: { add: ['document rattaché à une personne', 'documents rattachés à des personnes'], remove: ['document détaché d’une personne', 'documents détachés de personnes'] },
+  sources: { add: ['nouvelle source', 'nouvelles sources'], edit: ['source modifiée', 'sources modifiées'], remove: ['source supprimée', 'sources supprimées'] },
+  citations: { add: ['source citée sur une fiche', 'sources citées sur les fiches'], edit: ['citation modifiée', 'citations modifiées'], remove: ['citation retirée', 'citations retirées'] },
+  document_readings: { add: ['lecture d’acte', 'lectures d’actes'], edit: ['lecture d’acte modifiée', 'lectures d’actes modifiées'], remove: ['lecture d’acte retirée', 'lectures d’actes retirées'] },
+}
+const OTHER_TEXT: Record<ChangeLine['kind'], [string, string]> = {
+  add: ['autre ajout', 'autres ajouts'],
+  edit: ['autre modification', 'autres modifications'],
+  remove: ['autre suppression', 'autres suppressions'],
+}
+const KIND_ORDER = { remove: 0, edit: 1, add: 2 } as const
+
+/** Regroupe un long aperçu : d'abord ce qui est supprimé ou modifié, puis les ajouts. */
+export function groupLines(lines: ChangeLine[]): ChangeGroup[] {
+  const tables = Object.keys(GROUP_TEXT)
+  const groups = new Map<string, { kind: ChangeLine['kind']; text: [string, string]; order: number; lines: ChangeLine[] }>()
+  for (const l of lines) {
+    const text = GROUP_TEXT[l.tbl]?.[l.kind]
+    const key = `${l.kind}:${text ? l.tbl : 'autre'}`
+    const group = groups.get(key)
+    if (group) group.lines.push(l)
+    else groups.set(key, { kind: l.kind, text: text ?? OTHER_TEXT[l.kind], order: KIND_ORDER[l.kind] * 100 + (text ? tables.indexOf(l.tbl) : 99), lines: [l] })
+  }
+  return [...groups]
+    .sort(([, a], [, b]) => a.order - b.order)
+    .map(([key, g]) => ({ key, kind: g.kind, title: `${g.lines.length} ${g.text[g.lines.length > 1 ? 1 : 0]}`, lines: g.lines }))
 }
 
 /** « aujourd'hui à 14 h 05 », « hier à 9 h 30 », « le 3 mars 2026 à 18 h 00 » */

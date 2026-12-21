@@ -49,6 +49,8 @@ const DRAG_THRESHOLD = 6
 interface Options {
   /** zoom minimal (par défaut 25 %) : plus bas pour voir tout un grand arbre */
   minZoom?: number
+  /** zoom de départ, et de retour (Ctrl + 0) : plus de 1 quand le texte est réglé très grand */
+  baseZoom?: number
 }
 
 /**
@@ -66,8 +68,9 @@ interface Options {
  */
 export function useZoomPan(scroller: RefObject<HTMLElement | null>, contentWidth: number | undefined, options: Options = {}) {
   const minZoom = options.minZoom ?? MIN_ZOOM
-  const [zoom, setZoom] = useState(1)
-  const zoomRef = useRef(1)
+  const baseZoom = options.baseZoom ?? 1
+  const [zoom, setZoom] = useState(baseZoom)
+  const zoomRef = useRef(baseZoom)
   const anchor = useRef<{ cx: number; cy: number; mx: number; my: number } | null>(null)
   const [view, setView] = useState({ scrollLeft: 0, scrollTop: 0, width: 0, height: 0 })
 
@@ -122,10 +125,10 @@ export function useZoomPan(scroller: RefObject<HTMLElement | null>, contentWidth
     show(next, cx, cy, mx, my)
   }
 
-  /** Revient à 100 % sans ancrage (à combiner avec un recentrage). */
+  /** Revient au zoom de départ sans ancrage (à combiner avec un recentrage). */
   const resetZoom = () => {
-    zoomRef.current = 1
-    setZoom(1)
+    zoomRef.current = baseZoom
+    setZoom(baseZoom)
   }
 
   const zoomAtRef = useRef(zoomAt)
@@ -179,13 +182,13 @@ export function useZoomPan(scroller: RefObject<HTMLElement | null>, contentWidth
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return
       if (e.key === '+' || e.key === '=') zoomAtRef.current(zoomRef.current * 1.2)
       else if (e.key === '-') zoomAtRef.current(zoomRef.current / 1.2)
-      else if (e.key === '0') zoomAtRef.current(1)
+      else if (e.key === '0') zoomAtRef.current(baseZoom)
       else return
       e.preventDefault()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [baseZoom])
 
   // ---------- glisser et pincer ----------
   // points d'appui en cours (souris ou doigts), en coordonnées de la zone

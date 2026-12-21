@@ -17,6 +17,7 @@ import { CARD_H, CARD_W, ROW, computeLayout, type LayoutNode, type PlaceholderKi
 import type { CardDetail } from '../components/PersonCard'
 import { useTree } from '../lib/TreeContext'
 import { listTrees } from '../lib/api'
+import { cardZoom } from '../lib/preferences'
 import { intersects, offsetX, useZoomPan, visibleRect } from '../lib/useZoomPan'
 import { PROBABLE_HELP } from '../lib/proof'
 
@@ -80,7 +81,7 @@ export default function TreePage() {
   // une branche dépliée reste sous le doigt : on retient où était sa carte à l'écran
   const keepInPlace = useRef<{ personId: string; sx: number; sy: number } | null>(null)
 
-  const { zoom, zoomRef, zoomAt, resetZoom, panHandlers, view } = useZoomPan(scroller, layout?.width, { minZoom: TREE_MIN_ZOOM })
+  const { zoom, zoomRef, zoomAt, resetZoom, panHandlers, view } = useZoomPan(scroller, layout?.width, { minZoom: TREE_MIN_ZOOM, baseZoom: cardZoom() })
   const area = layout && view.width ? visibleRect(view, zoom, layout.width) : null
   const shownNodes = layout ? (area ? layout.nodes.filter((n) => intersects(area, n.x - CARD_W / 2, n.y, CARD_W, CARD_H)) : []) : []
   // personnes encore repliées (un ancêtre commun à deux branches repliées compte deux fois : ordre de grandeur)

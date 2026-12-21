@@ -319,7 +319,7 @@ function fanDrawing(index: FamilyIndex, rootId: string, generations: number) {
 function FanView({ fan, probable, onPick }: { fan: ReturnType<typeof fanDrawing>; probable: Set<string>; onPick: (id: string) => void }) {
   const { index } = useTree()
   return (
-    <svg className="fan-chart" width={fan.width} height={fan.height} role="img" aria-label="Éventail des ancêtres">
+    <svg className="fan-chart" width={fan.width} height={fan.height} role="group" aria-label="Éventail des ancêtres">
       <g transform={`translate(${fan.cx},${fan.cy})`}>
         {fan.slots.map((s) => (
           <FanSector key={s.sosa} slot={s} person={s.personId ? index.byId.get(s.personId) : undefined} probable={Boolean(s.personId && probable.has(s.personId))} onPick={onPick} />

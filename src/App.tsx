@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom'
+import { BrowserRouter, HashRouter, Link, Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import Icon from './components/Icon'
 import Modal from './components/Modal'
 import type { IconName } from './components/icons'
 import { UiProvider } from './components/ui'
 import { installRipple } from './lib/ripple'
-import { isDesktop } from './lib/api'
+import { isDesktop, isSite } from './lib/api'
+import { siteBundle } from './lib/site'
 import { TreeProvider } from './lib/TreeContext'
 import { UpdateProvider } from './lib/updates'
 import UpdateBanner from './components/UpdateBanner'
@@ -38,6 +39,7 @@ const MapPage = lazy(() => import('./pages/MapPage'))
 
 export default function App() {
   useEffect(() => installRipple(), [])
+  if (isSite) return <SiteApp />
   if (!isDesktop) {
     return (
       <main className="page narrow">
@@ -57,6 +59,42 @@ export default function App() {
         </BrowserRouter>
         <UpdateBanner />
       </UpdateProvider>
+    </UiProvider>
+  )
+}
+
+/**
+ * Site familial (export en lecture seule, ouvert depuis un fichier) : la même interface, sans les écrans
+ * qui modifient l'arbre ou qui ont besoin de l'ordinateur. Adresses après « # » : elles marchent sans serveur.
+ */
+function SiteApp() {
+  const { id: treeId, name } = siteBundle().tree.tree
+  useEffect(() => {
+    document.title = name
+  }, [name])
+  return (
+    <UiProvider>
+      <HashRouter>
+        <Routes>
+          <Route path="arbre/:treeId" element={<TreeRoute />}>
+            <Route index element={<TreePage />} />
+            <Route path="personne/:personId" element={<PersonPage />} />
+            <Route path="personne/:personId/frise" element={<TimelinePage />} />
+            <Route path="personne/:personId/histoire" element={<StoryPage />} />
+            <Route path="decouvrir" element={<DiscoverPage />} />
+            <Route path="lignees" element={<LineagePage />} />
+            <Route path="parente" element={<KinshipPage />} />
+            <Route path="rapports" element={<ReportsPage />} />
+            <Route path="statistiques" element={<StatsPage />} />
+            <Route path="documents" element={<DocumentsPage />} />
+            <Route path="carte" element={<Suspense fallback={<div className="page loading">Chargement de la carte…</div>}><MapPage /></Suspense>} />
+            <Route path="connues" element={<FamousPage />} />
+            <Route path="sources" element={<SourcesPage />} />
+            <Route path="reglages" element={<SettingsPage />} />
+          </Route>
+          <Route path="*" element={<Navigate to={`/arbre/${treeId}`} replace />} />
+        </Routes>
+      </HashRouter>
     </UiProvider>
   )
 }
@@ -98,7 +136,8 @@ function AppRoutes() {
  * qui lui correspond, pas dans un nouvel onglet. `also` : écrans enfants qui allument l'onglet.
  * `phone` : gardé dans la barre du bas sur téléphone ; les autres sont dans « Plus ».
  */
-const DESTINATIONS: Array<{ to: string; label: string; icon: IconName; iconOn: IconName; also?: string[]; phone?: boolean }> = [
+type Destination = { to: string; label: string; icon: IconName; iconOn: IconName; also?: string[]; phone?: boolean }
+const APP_DESTINATIONS: Destination[] = [
   { phone: true, to: '', label: 'Arbre', icon: 'tree', iconOn: 'tree-fill', also: ['personne'] },
   { to: 'lignees', label: 'Lignées', icon: 'fan', iconOn: 'fan' },
   { phone: true, to: 'decouvrir', label: 'Découvrir', icon: 'explore', iconOn: 'explore-fill', also: ['parente', 'rapports', 'connues', 'statistiques', 'impression'] },
@@ -108,6 +147,16 @@ const DESTINATIONS: Array<{ to: string; label: string; icon: IconName; iconOn: I
   { to: 'verifier', label: 'Vérifier', icon: 'fact-check', iconOn: 'fact-check-fill', also: ['fusionner'] },
   { to: 'reglages', label: 'Réglages', icon: 'settings', iconOn: 'settings-fill', also: ['sauvegarde', 'historique'] },
 ]
+/** Site familial : seulement ce qui se consulte. */
+const SITE_DESTINATIONS: Destination[] = [
+  { phone: true, to: '', label: 'Arbre', icon: 'tree', iconOn: 'tree-fill', also: ['personne'] },
+  { to: 'lignees', label: 'Lignées', icon: 'fan', iconOn: 'fan' },
+  { phone: true, to: 'decouvrir', label: 'Découvrir', icon: 'explore', iconOn: 'explore-fill', also: ['parente', 'rapports', 'connues', 'statistiques'] },
+  { phone: true, to: 'documents', label: 'Documents', icon: 'folder', iconOn: 'folder-fill', also: ['sources'] },
+  { to: 'carte', label: 'Carte', icon: 'map', iconOn: 'map-fill' },
+  { to: 'reglages', label: 'Affichage', icon: 'settings', iconOn: 'settings-fill' },
+]
+const DESTINATIONS = isSite ? SITE_DESTINATIONS : APP_DESTINATIONS
 
 /** « Aller au contenu » : place le focus sur le premier élément utilisable de l'écran. */
 function skipToContent(e: React.MouseEvent) {

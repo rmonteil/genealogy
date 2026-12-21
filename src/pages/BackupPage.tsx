@@ -1,10 +1,12 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon'
 import SyncSection from '../components/SyncSection'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
-import { exportArchive, exportGedcom, exportSite } from '../lib/api'
+import { exportArchive, exportGedcom, exportSite, listPlaces } from '../lib/api'
+import { placeGroups } from '../lib/places'
+import type { LivingMode } from '../lib/site'
 import { useChangePreview } from '../components/ChangePreview'
 import { useTree } from '../lib/TreeContext'
 import { useDeleteTree } from '../lib/useDeleteTree'
@@ -18,18 +20,27 @@ export default function BackupPage() {
   const [name, setName] = useState(data.tree.name)
   const [busy, setBusy] = useState<null | 'zip' | 'ged'>(null)
   const [error, setError] = useState<string | null>(null)
-  const [hideLiving, setHideLiving] = useState(true)
+  const [living, setLiving] = useState<LivingMode>('nom')
   const [withDocs, setWithDocs] = useState(true)
   const [siteBusy, setSiteBusy] = useState(false)
   const [siteError, setSiteError] = useState<string | null>(null)
+  // lieux pas encore placés : la carte du site ne cherche rien elle-même
+  const [unplaced, setUnplaced] = useState(0)
+  useEffect(() => {
+    const names = placeGroups(data).map((g) => g.name)
+    listPlaces(names)
+      .then((known) => setUnplaced(names.length - known.filter((p) => p.lat != null || p.status === 'introuvable').length))
+      .catch(() => setUnplaced(0))
+  }, [data])
 
   async function shareSite() {
     setSiteBusy(true)
     setSiteError(null)
     try {
-      const r = await exportSite(data.tree, { hide_living: hideLiving, include_documents: withDocs })
+      const r = await exportSite(data.tree, { living, include_documents: withDocs })
       if (r) {
-        const hidden = r.hidden ? `, dont ${r.hidden} vivante${r.hidden > 1 ? 's' : ''} réduite${r.hidden > 1 ? 's' : ''} au nom` : ''
+        const s = r.hidden > 1 ? 's' : ''
+        const hidden = r.hidden ? `, dont ${r.hidden} vivante${s} ${living === 'anonyme' ? `rendue${s} anonyme${s}` : `réduite${s} au nom`}` : ''
         snackbar(`Site familial enregistré : ${r.persons} personne${r.persons > 1 ? 's' : ''}${hidden}.`)
       }
     } catch (e) {
@@ -96,14 +107,31 @@ export default function BackupPage() {
         <h2 className="section-title">Partager avec la famille</h2>
         <div className="settings-block stretch">
           <p>
-            Crée un petit site à consulter dans un navigateur, sans installer l’application : fiches, liens de famille,
-            photos et documents, en lecture seule. Envoyez le fichier .zip (clé USB, e-mail, Dropbox…) ; il suffit de le
-            décompresser puis d’ouvrir <strong>index.html</strong>.
+            Crée un site à consulter dans un navigateur, sans installer l’application ni Internet, sur ordinateur, tablette ou
+            téléphone : l’arbre, les fiches avec leurs sources, les photos et documents avec leurs lectures, la frise et
+            l’histoire de chaque vie, les lignées, la carte, les statistiques… en lecture seule. Envoyez le fichier .zip
+            (clé USB, e-mail, Dropbox…) ; il suffit de le décompresser puis d’ouvrir <strong>index.html</strong>.
           </p>
-          <label className="switch-row">
-            <span>Ne montrer que le nom des personnes vivantes</span>
-            <input type="checkbox" role="switch" className="switch" checked={hideLiving} onChange={(e) => setHideLiving(e.target.checked)} />
+          <label className="field">
+            <span>Personnes vivantes</span>
+            <select value={living} onChange={(e) => setLiving(e.target.value as LivingMode)}>
+              <option value="nom">Seulement leur nom (conseillé)</option>
+              <option value="anonyme">Sans leur nom : « Personne vivante »</option>
+              <option value="tout">Tout montrer (dates, lieux, photos…)</option>
+            </select>
           </label>
+          {living === 'tout' && (
+            <p className="supporting-text">
+              Les dates, lieux, photos et documents des personnes vivantes partiront avec le site. Demandez-leur d’abord leur accord.
+            </p>
+          )}
+          {unplaced > 0 && (
+            <p className="supporting-text">
+              {unplaced === 1 ? 'Un lieu n’est' : `${unplaced} lieux ne sont`} pas encore sur la carte. Ouvrez une fois la{' '}
+              <Link to={`/arbre/${data.tree.id}/carte`}>Carte</Link> avec Internet pour {unplaced === 1 ? 'le' : 'les'} placer :{' '}
+              {unplaced === 1 ? 'il sera' : 'ils seront'} aussi sur la carte du site.
+            </p>
+          )}
           <label className="switch-row">
             <span>Joindre les photos et documents</span>
             <input type="checkbox" role="switch" className="switch" checked={withDocs} onChange={(e) => setWithDocs(e.target.checked)} />

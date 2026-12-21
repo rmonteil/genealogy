@@ -2,6 +2,16 @@
 
 ## Prochaine version
 
+Site familial
+- Le **site familial** montre maintenant tout l'arbre, comme dans l'application, en lecture seule : l'arbre à
+  déplier et à zoomer (probables en pointillés), les lignées (éventail, sablier, descendance, liste Sosa), chaque
+  fiche avec ses sources, ses documents et les lectures d'actes (marquées « à vérifier » tant qu'elles n'ont pas été
+  relues), la frise et l'histoire de chaque vie, la carte des lieux, les statistiques, le lien de parenté, le livre
+  de famille à imprimer, la recherche, le clair et le sombre, la taille du texte. Il marche sans Internet, sur
+  ordinateur, tablette et téléphone.
+- Personnes vivantes : au choix, seulement leur nom (conseillé, comme avant), « Personne vivante » sans nom, ou tout.
+  Ce qui les concerne (dates, lieux, notes, sources, photos, documents) reste sur l'ordinateur.
+
 Mes arbres
 - On peut **supprimer un arbre** directement depuis la liste « Mes arbres » (menu ⋮ au bout de chaque arbre), avec
   la même confirmation que dans l'arbre (recopier son nom).

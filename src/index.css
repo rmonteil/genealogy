@@ -3079,3 +3079,10 @@ main.page:has(~ button.fab) {
   flex: 1;
   min-width: 0;
 }
+
+/* Site familial : personne vivante dont seul le nom est partagé */
+.private-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

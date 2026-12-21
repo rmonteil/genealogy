@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
-import { appInfo, isMobile, openDataFolder } from '../lib/api'
+import { appInfo, isMobile, isSite, openDataFolder } from '../lib/api'
+import { siteBundle } from '../lib/site'
 import { useUpdates } from '../lib/updates'
 import { getTextSize, getTheme, setTextSize, setTheme, TEXT_SIZES, type Theme } from '../lib/preferences'
 
@@ -29,16 +30,16 @@ export default function SettingsPage() {
   }
   const [info, setInfo] = useState<{ data_dir: string; version: string } | null>(null)
   useEffect(() => {
-    appInfo().then(setInfo).catch(() => {})
+    if (!isSite) appInfo().then(setInfo).catch(() => {})
   }, [])
   const [size, setSize] = useState(getTextSize)
   const [theme, setThemeState] = useState(getTheme)
 
   return (
     <>
-      <TopAppBar title="Réglages" onBack={treeId ? undefined : () => navigate('/')} />
+      <TopAppBar title={isSite ? 'Affichage' : 'Réglages'} onBack={treeId ? undefined : () => navigate('/')} />
       <main className="page narrow">
-        {treeId && (
+        {treeId && !isSite && (
           <>
             <h2 className="section-title">Cet arbre</h2>
             <ul className="list">
@@ -87,6 +88,10 @@ export default function SettingsPage() {
           </div>
         </div>
 
+        {isSite ? (
+          <SiteAbout />
+        ) : (
+        <>
         <h2 className="section-title">Application</h2>
         <ul className="list">
           <li>
@@ -122,7 +127,37 @@ export default function SettingsPage() {
           )}
         </ul>
         {info && <p className="supporting-text padded">Arbre de famille, version {info.version}</p>}
+        </>
+        )}
       </main>
+    </>
+  )
+}
+
+/** Site familial : d'où vient ce site et ce qu'il montre. */
+function SiteAbout() {
+  const b = siteBundle()
+  const [y, m, d] = b.generated_at.split('-')
+  const living =
+    b.living === 'tout'
+      ? 'Les personnes vivantes y sont montrées avec toutes leurs informations.'
+      : b.living === 'anonyme'
+        ? 'Les personnes vivantes y apparaissent sans leur nom ni aucune information, pour protéger leur vie privée.'
+        : 'Pour protéger leur vie privée, les personnes vivantes n’y apparaissent que par leur nom : ni dates, ni lieux, ni photos, ni documents.'
+  return (
+    <>
+      <h2 className="section-title">À propos de ce site</h2>
+      <div className="settings-block">
+        <p>
+          Ce site présente l’arbre « {b.tree.tree.name} » tel qu’il était le {d && m ? `${Number(d)}/${m}/${y}` : b.generated_at}. Il se consulte
+          seulement : pour corriger ou compléter l’arbre, adressez-vous à la personne qui vous l’a envoyé.
+        </p>
+        <p>{living}</p>
+        <p className="supporting-text">
+          Il fonctionne sans Internet, sur ordinateur, tablette ou téléphone. Seul le fond détaillé de la carte vient d’Internet
+          (OpenStreetMap). Créé avec l’application « Arbre de famille ».
+        </p>
+      </div>
     </>
   )
 }

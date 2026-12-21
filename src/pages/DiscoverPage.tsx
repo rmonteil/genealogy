@@ -4,6 +4,7 @@ import Avatar from '../components/Avatar'
 import Icon from '../components/Icon'
 import TopAppBar from '../components/TopAppBar'
 import { upcomingAnniversaries, type Anniversary } from '../lib/anniversaries'
+import { isSite } from '../lib/api'
 import { MOIS } from '../lib/dates'
 import { fullName } from '../lib/family'
 import { useTree } from '../lib/TreeContext'
@@ -113,7 +114,7 @@ export default function DiscoverPage() {
               </span>
             </button>
           </li>
-          <li>
+          {!isSite && <li>
             <button className="list-item" onClick={() => navigate(`/arbre/${data.tree.id}/impression`)}>
               <span className="list-icon"><Icon name="print" /></span>
               <span className="text">
@@ -121,7 +122,7 @@ export default function DiscoverPage() {
                 <span className="supporting">En PDF, du A4 à la grande affiche</span>
               </span>
             </button>
-          </li>
+          </li>}
         </ul>
 
         <h2 className="section-title">

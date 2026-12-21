@@ -554,7 +554,13 @@ async fn export_site(
     dest: String,
     options: site::SiteOptions,
 ) -> Res<site::SiteSummary> {
-    files::write_to(&app, &dest, |d| site::export_site(&*state.db()?, &state.docs_dir, &tree_id, d, options))
+    // la visionneuse est construite avec l'interface (npm run build) et embarquée avec elle
+    let viewer = app
+        .asset_resolver()
+        .get("site-familial.txt".into())
+        .map(|a| String::from_utf8_lossy(&a.bytes).into_owned())
+        .unwrap_or_default();
+    files::write_to(&app, &dest, |d| site::export_site(&*state.db()?, &state.docs_dir, &tree_id, d, options, &viewer))
 }
 
 #[tauri::command(rename_all = "snake_case")]

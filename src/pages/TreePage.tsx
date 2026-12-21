@@ -8,8 +8,8 @@ import PersonCard from '../components/PersonCard'
 import PersonForm, { emptyPerson } from '../components/PersonForm'
 import PersonSearch from '../components/PersonSearch'
 import TopAppBar from '../components/TopAppBar'
-import { useUi } from '../components/ui'
-import { createPerson, setRootPerson } from '../lib/api'
+import { useChangePreview } from '../components/ChangePreview'
+import { newId } from '../lib/history'
 import { fullName, lifeSpan } from '../lib/family'
 import { CARD_H, CARD_W, computeLayout, type PlaceholderKind } from '../lib/layout'
 import { useTree } from '../lib/TreeContext'
@@ -28,8 +28,8 @@ const placeholderIcon: Record<PlaceholderKind, IconName> = {
 }
 
 export default function TreePage() {
-  const { data, index, canEdit, reload, documentsOf } = useTree()
-  const { snackbar } = useUi()
+  const { data, index, canEdit, documentsOf } = useTree()
+  const { change } = useChangePreview()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const [ancestors, setAncestors] = useState(() => Number(localStorage.getItem('gen.up') ?? 3))
@@ -128,11 +128,11 @@ export default function TreePage() {
           {canEdit && data.tree.root_person_id !== focus.id && (
             <button
               className="text"
-              onClick={async () => {
-                await setRootPerson(data.tree.id, focus.id)
-                await reload()
-                snackbar(`${fullName(focus)} s’affichera à l’ouverture de l’arbre.`)
-              }}
+              onClick={() =>
+                change(`${fullName(focus)} affiché à l’ouverture`, [{ op: 'set_root_person', person_id: focus.id }], {
+                  doneText: `${fullName(focus)} s’affichera à l’ouverture de l’arbre.`,
+                })
+              }
             >
               <Icon name="home" />
               Afficher à l’ouverture
@@ -224,10 +224,7 @@ export default function TreePage() {
           kind={adding.kind}
           relativeId={adding.relativeId}
           onClose={() => setAdding(null)}
-          onDone={async () => {
-            setAdding(null)
-            await reload()
-          }}
+          onDone={() => setAdding(null)}
         />
       )}
     </div>
@@ -235,7 +232,8 @@ export default function TreePage() {
 }
 
 function FirstPerson() {
-  const { data, reload, canEdit } = useTree()
+  const { data, canEdit } = useTree()
+  const { change } = useChangePreview()
   const navigate = useNavigate()
   return (
     <>
@@ -261,9 +259,12 @@ function FirstPerson() {
                 submitLabel="Créer la première personne"
                 onCancel={() => navigate('/')}
                 onSubmit={async (v) => {
-                  const p = await createPerson(data.tree.id, v)
-                  await setRootPerson(data.tree.id, p.id)
-                  await reload()
+                  const id = newId()
+                  const who = [v.first_names, v.last_name].filter(Boolean).join(' ').trim() || 'Sans nom'
+                  await change(`Ajout de ${who}`, [
+                    { op: 'create_person', person: { ...v, id } },
+                    { op: 'set_root_person', person_id: id },
+                  ])
                 }}
               />
             </div>

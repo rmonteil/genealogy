@@ -119,12 +119,6 @@ pub fn add_document(conn: &Connection, docs_dir: &Path, meta: NewDocument, bytes
     Ok(doc)
 }
 
-pub fn remove_file(docs_dir: &Path, storage_path: &str) {
-    if let Some(p) = resolve(docs_dir, storage_path) {
-        let _ = std::fs::remove_file(p);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -2031,6 +2031,34 @@ body:has(.update-banner) .snackbar {
   font-weight: 600;
 }
 
+/* ---------- Rapports ---------- */
+
+.report-preview {
+  overflow: auto;
+  padding: 24px;
+  border-radius: var(--md-shape-xl);
+  background: var(--md-surface-container);
+}
+
+.report-preview .report-paper {
+  max-width: 210mm;
+  min-height: 297mm;
+  margin: 0 auto;
+  padding: 16mm 15mm;
+  box-shadow: var(--md-elev-1);
+}
+
+.report-preview .report-sheet + .report-sheet {
+  margin-top: 16mm;
+  padding-top: 16mm;
+  border-top: 1px dashed var(--md-outline-variant);
+}
+
+.field-static {
+  display: grid;
+  gap: 2px;
+}
+
 /* ---------- Aperçu et historique des modifications ---------- */
 
 .visually-hidden {

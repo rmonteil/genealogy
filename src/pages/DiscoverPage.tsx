@@ -113,6 +113,15 @@ export default function DiscoverPage() {
               </span>
             </button>
           </li>
+          <li>
+            <button className="list-item" onClick={() => navigate(`/arbre/${data.tree.id}/impression`)}>
+              <span className="list-icon"><Icon name="print" /></span>
+              <span className="text">
+                <span className="headline">Imprimer l’arbre</span>
+                <span className="supporting">En PDF, du A4 à la grande affiche</span>
+              </span>
+            </button>
+          </li>
         </ul>
 
         <h2 className="section-title">

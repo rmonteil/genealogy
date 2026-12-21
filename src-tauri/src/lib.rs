@@ -15,6 +15,7 @@ mod merge;
 mod sources;
 mod sources_import;
 mod site;
+mod pdf;
 mod storage;
 mod sync;
 mod workspace;
@@ -274,6 +275,24 @@ fn open_wikipedia(app: tauri::AppHandle, url: String) -> Res<()> {
 async fn save_document_copy(state: S<'_>, id: String, dest: PathBuf) -> Res<()> {
     let (_, path) = document_file(&state, &id)?;
     std::fs::copy(path, dest).map(|_| ()).map_err(err)
+}
+
+// ---------- Impression ----------
+/// Enregistre un dessin SVG (arbre à imprimer…) en PDF vectoriel à l'endroit choisi.
+#[tauri::command(rename_all = "snake_case")]
+async fn save_svg_pdf(svg: String, dest: PathBuf) -> Res<()> {
+    let bytes = pdf::svg_to_pdf(&svg)?;
+    std::fs::write(dest, bytes).map_err(err)
+}
+
+/// Ouvre un PDF qui vient d'être enregistré, avec le lecteur habituel de l'ordinateur.
+#[tauri::command(rename_all = "snake_case")]
+fn open_pdf(app: tauri::AppHandle, path: PathBuf) -> Res<()> {
+    let is_pdf = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
+    if !is_pdf || !path.is_file() {
+        return Err("Ce fichier n’est pas un PDF.".into());
+    }
+    app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(err)
 }
 
 // ---------- Espace de travail : trouvailles et hypothèses ----------
@@ -651,6 +670,8 @@ pub fn run() {
             open_document,
             open_wikipedia,
             save_document_copy,
+            save_svg_pdf,
+            open_pdf,
             app_info,
             open_data_folder,
             export_archive,

@@ -45,7 +45,7 @@ pub fn export_zip(conn: &Connection, docs_dir: &Path, tree_id: &str, dest: &Path
             .compression_method(zip::CompressionMethod::Deflated)
             .large_file(true);
         zip.start_file("arbre.ged", opts).map_err(err)?;
-        zip.write_all(gedcom::export(&data, true).as_bytes()).map_err(err)?;
+        zip.write_all(gedcom::export(&data, &src, true).as_bytes()).map_err(err)?;
         for d in &data.documents {
             let Some(src) = storage::resolve(docs_dir, &d.storage_path) else {
                 continue;
@@ -79,7 +79,8 @@ pub fn export_zip(conn: &Connection, docs_dir: &Path, tree_id: &str, dest: &Path
 
 pub fn export_gedcom(conn: &Connection, tree_id: &str, dest: &Path) -> Res<()> {
     let data = db::load_tree(conn, tree_id)?;
-    std::fs::write(dest, gedcom::export(&data, false)).map_err(err)
+    let src = sources::load(conn, tree_id)?;
+    std::fs::write(dest, gedcom::export(&data, &src, false)).map_err(err)
 }
 
 /// Nom libre pour l'arbre importé (« Famille X (2) » si « Famille X » existe déjà).
@@ -135,6 +136,7 @@ pub fn import_gedcom(conn: &mut Connection, text: &str, name: &str) -> Res<Tree>
     for l in g.parent_links {
         db::add_parent_link(&tx, &tree.id, &ids[&l.parent_id], &ids[&l.child_id])?;
     }
+    let sids: HashMap<String, String> = g.sources.iter().map(|s| (s.id.clone(), new_id())).collect();
     for u in g.unions {
         db::insert_union(
             &tx,
@@ -146,6 +148,13 @@ pub fn import_gedcom(conn: &mut Connection, text: &str, name: &str) -> Res<Tree>
                 ..u
             },
         )?;
+    }
+    for src in g.sources {
+        sources::insert_source(&tx, &sources::Source { id: sids[&src.id].clone(), tree_id: tree.id.clone(), created_at: now(), updated_at: now(), ..src })?;
+    }
+    for c in g.citations {
+        let (Some(sid), Some(pid)) = (sids.get(&c.source_id), ids.get(&c.person_id)) else { continue };
+        sources::insert_citation(&tx, &sources::Citation { id: new_id(), tree_id: tree.id.clone(), source_id: sid.clone(), person_id: pid.clone(), created_at: now(), ..c })?;
     }
     tx.commit().map_err(err)?;
     Ok(tree)

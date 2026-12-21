@@ -34,6 +34,17 @@ export function setTheme(t: Theme) {
   applyPreferences()
 }
 
+/** Hauteur des cartes de l'arbre : une rangée par génération, ou l'année de naissance. */
+export type TreeArrangement = 'generations' | 'dates'
+
+export function getTreeArrangement(): TreeArrangement {
+  return localStorage.getItem('tree.arrangement') === 'dates' ? 'dates' : 'generations'
+}
+
+export function setTreeArrangement(a: TreeArrangement) {
+  localStorage.setItem('tree.arrangement', a)
+}
+
 export function applyPreferences() {
   const root = document.documentElement
   root.style.fontSize = `${TEXT_SIZES[getTextSize()].px}px`

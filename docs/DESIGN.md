@@ -21,6 +21,9 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
   actions rares ou destructrices dans le menu ⋮.
 - **Confirmations** : dialogue M3 (`useUi().confirm`) avec un verbe précis ; messages brefs en snackbar
   (`useUi().snackbar`). Jamais `alert`, `confirm`, `prompt`.
+- **Arbre par dates** (`src/lib/timeLayout.ts`) : le haut d'une carte tombe sur l'année de naissance, à échelle constante.
+  Une année estimée (`src/lib/birthYears.ts`) est toujours signalée, n'est jamais enregistrée, et n'est pas écrite pour
+  une personne peut-être vivante. Les cases « Ajouter… » n'existent que dans l'arbre par générations.
 - **Choix exclusif** : `.segmented` ; filtres : `.chip` ; listes : `.list` > `.list-item`.
 
 ## Écarts assumés par rapport à Robliv (public âgé)

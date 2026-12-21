@@ -4,20 +4,23 @@ import AddRelativeDialog from '../components/AddRelativeDialog'
 import Avatar from '../components/Avatar'
 import Icon from '../components/Icon'
 import type { IconName } from '../components/icons'
-import PersonCard from '../components/PersonCard'
+import PersonCard, { DatingTag } from '../components/PersonCard'
 import PersonForm, { emptyPerson } from '../components/PersonForm'
 import PersonSearch from '../components/PersonSearch'
 import ProbableLegend from '../components/ProbableLegend'
 import { useProbable } from '../components/sources'
+import TimeAxis, { TimeLines } from '../components/TimeAxis'
 import TopAppBar from '../components/TopAppBar'
 import { useChangePreview } from '../components/ChangePreview'
+import { birthYears } from '../lib/birthYears'
 import { newId } from '../lib/changes'
-import { fullName, lifeSpan } from '../lib/family'
+import { fullName, lifeSpan, yearOf } from '../lib/family'
 import { CARD_H, CARD_W, ROW, computeLayout, type LayoutNode, type PlaceholderKind } from '../lib/layout'
 import type { CardDetail } from '../components/PersonCard'
 import { useTree } from '../lib/TreeContext'
 import { listTrees } from '../lib/api'
-import { cardZoom } from '../lib/preferences'
+import { cardZoom, getTreeArrangement, setTreeArrangement, type TreeArrangement } from '../lib/preferences'
+import { computeTimeLayout, tickStep, ticks, YEAR_H } from '../lib/timeLayout'
 import { intersects, offsetX, useZoomPan, visibleRect } from '../lib/useZoomPan'
 import { PROBABLE_HELP } from '../lib/proof'
 
@@ -26,6 +29,11 @@ const TREE_MIN_ZOOM = 0.03
 /** générations affichées d'emblée au-dessus et au-dessous de la personne centrale */
 const ANCESTORS = 4
 const DESCENDANTS = 3
+
+const ARRANGEMENTS: Array<{ value: TreeArrangement; label: string }> = [
+  { value: 'generations', label: 'Générations' },
+  { value: 'dates', label: 'Dates' },
+]
 
 const placeholderText: Record<PlaceholderKind, string> = {
   father: 'Ajouter le père',
@@ -66,18 +74,19 @@ export default function TreePage() {
   // seules les cartes proches de la zone visible sont dessinées, même pour des milliers de personnes
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
   const [unfoldAll, setUnfoldAll] = useState(false)
-  const layout = useMemo(
-    () =>
-      focusId
-        ? computeLayout(index, focusId, {
-            ancestors: unfoldAll ? Infinity : ANCESTORS,
-            descendants: unfoldAll ? Infinity : DESCENDANTS,
-            placeholders: canEdit,
-            expanded,
-          })
-        : null,
-    [index, focusId, canEdit, expanded, unfoldAll],
-  )
+  // hauteur des cartes : une rangée par génération, ou l'année de naissance (échelle de temps à gauche)
+  const [arrangement, setArrangement] = useState<TreeArrangement>(getTreeArrangement)
+  const byDates = arrangement === 'dates'
+  const years = useMemo(() => (byDates ? birthYears(index) : null), [byDates, index])
+  const layout = useMemo(() => {
+    if (!focusId) return null
+    const opts = {
+      ancestors: unfoldAll ? Infinity : ANCESTORS,
+      descendants: unfoldAll ? Infinity : DESCENDANTS,
+      expanded,
+    }
+    return (years && computeTimeLayout(index, focusId, opts, years)) ?? computeLayout(index, focusId, { ...opts, placeholders: canEdit })
+  }, [index, focusId, canEdit, expanded, unfoldAll, years])
   // une branche dépliée reste sous le doigt : on retient où était sa carte à l'écran
   const keepInPlace = useRef<{ personId: string; sx: number; sy: number } | null>(null)
 
@@ -95,6 +104,31 @@ export default function TreePage() {
           (e) => (detail === 'full' || e.persons.length === 2) && intersects(area, e.box[0], e.box[1], e.box[2], e.box[3]),
         )
       : []
+
+  const scale = layout?.scale
+  const marks = useMemo(() => {
+    if (!layout || !scale) return []
+    const step = tickStep(YEAR_H * zoom)
+    return ticks(scale.yearAt(0), scale.yearAt(layout.height), step).map((year) => ({ year, y: scale.yOf(year) * zoom }))
+  }, [layout, scale, zoom])
+  /** la plus ancienne naissance écrite sur une fiche, parmi les cartes affichées */
+  const oldest = useMemo(
+    () =>
+      scale
+        ? layout!.nodes.reduce<LayoutNode | null>((a, n) => (n.dating?.kind !== 'estimated' && (!a || n.y < a.y) ? n : a), null)
+        : null,
+    [layout, scale],
+  )
+  const goTo = (n: LayoutNode) => {
+    const el = scroller.current
+    if (!el || !layout) return
+    const z = zoomRef.current
+    el.scrollTo({
+      left: n.x * z + offsetX(el.clientWidth, layout.width * z) - el.clientWidth / 2,
+      top: (n.y + CARD_H / 2) * z - el.clientHeight / 2,
+      behavior: 'smooth',
+    })
+  }
 
   /** Réduit le dessin pour voir tout l'arbre (ou le plus possible) d'un coup. */
   const showAll = () => {
@@ -206,6 +240,43 @@ export default function TreePage() {
             </button>
           )}
 
+          <div className="tree-arrangement">
+            <p className="supporting-text" id="arrangement-label">Ranger l’arbre par</p>
+            <div className="segmented" role="radiogroup" aria-labelledby="arrangement-label">
+              {ARRANGEMENTS.map((a) => (
+                <button
+                  key={a.value}
+                  role="radio"
+                  aria-checked={arrangement === a.value}
+                  className={arrangement === a.value ? 'on' : ''}
+                  onClick={() => {
+                    setTreeArrangement(a.value)
+                    setArrangement(a.value)
+                  }}
+                >
+                  {arrangement === a.value && <Icon name="check" size={18} />}
+                  {a.label}
+                </button>
+              ))}
+            </div>
+            {scale && (
+              <p className="supporting-text">
+                Plus une carte est haute, plus la naissance est ancienne.
+                {layout.nodes.some((n) => n.dating?.kind === 'estimated') &&
+                  ' Une année suivie d’un « ? » est estimée d’après la famille.'}
+              </p>
+            )}
+            {byDates && !scale && (
+              <p className="supporting-text">Aucune date dans cette famille : l’arbre reste rangé par générations.</p>
+            )}
+            {oldest && !oldest.isFocus && (
+              <button className="text" onClick={() => goTo(oldest)}>
+                <Icon name="expand-less" />
+                Aller au plus ancien ({yearOf(index.byId.get(oldest.personId!)!.birth_date)})
+              </button>
+            )}
+          </div>
+
           <div className="tree-unfold">
             <p className="supporting-text">
               {layout.persons} personne{layout.persons > 1 ? 's' : ''} affichée{layout.persons > 1 ? 's' : ''}, sur{' '}
@@ -246,68 +317,74 @@ export default function TreePage() {
           </p>
         </aside>
 
-        <div
-          className="tree-canvas"
-          ref={scroller}
-          {...panHandlers}
-        >
-          <div style={{ width: layout.width * zoom, height: layout.height * zoom, minWidth: '100%', minHeight: '100%', position: 'relative' }}>
-            <div
-              className="tree-inner"
-              style={{
-                width: layout.width,
-                height: layout.height,
-                transform: `scale(${zoom})`,
-                left: `max(0px, calc(50% - ${(layout.width * zoom) / 2}px))`,
-              }}
-            >
-              <svg
-                className="tree-lines"
-                width={layout.width}
-                height={layout.height}
-                style={{ '--line-w': Math.max(2, 1.5 / zoom) } as React.CSSProperties}
-                aria-hidden
+        <div className={`tree-stage${scale ? ' has-axis' : ''}`}>
+          {scale && <TimeAxis marks={marks} scroller={scroller} />}
+          <div
+            className="tree-canvas"
+            ref={scroller}
+            {...panHandlers}
+          >
+            <div style={{ width: layout.width * zoom, height: layout.height * zoom, minWidth: '100%', minHeight: '100%', position: 'relative' }}>
+              {scale && <TimeLines marks={marks} />}
+              <div
+                className="tree-inner"
+                style={{
+                  width: layout.width,
+                  height: layout.height,
+                  transform: `scale(${zoom})`,
+                  left: `max(0px, calc(50% - ${(layout.width * zoom) / 2}px))`,
+                }}
               >
-                {shownEdges.map((e) => (
-                  <polyline
-                    key={e.key}
-                    className={`${e.kind === 'union' ? 'line-union' : 'line-parent'}${e.persons.some((id) => probable.has(id)) ? ' is-probable' : ''}`}
-                    points={e.points.map((p) => p.join(',')).join(' ')}
-                  />
-                ))}
-              </svg>
-              {shownNodes.map((n) => {
-                const style = { left: n.x - CARD_W / 2, top: n.y, width: CARD_W, height: CARD_H }
-                if (n.placeholder && detail !== 'full') return null
-                if (n.placeholder) {
-                  const ph = n.placeholder
-                  return (
-                    <button key={n.key} className="placeholder-card" style={style} onClick={() => setAdding(ph)}>
-                      <Icon name={placeholderIcon[ph.kind]} size={28} />
-                      {placeholderText[ph.kind]}
-                    </button>
-                  )
-                }
-                const p = index.byId.get(n.personId!)!
-                return (
-                  <Fragment key={n.key}>
-                    <PersonCard
-                      person={p}
-                      focus={n.isFocus}
-                      probable={probable.has(p.id)}
-                      detail={detail}
-                      style={style}
-                      onClick={() => (n.isFocus ? openPerson(p.id) : setFocus(p.id))}
+                <svg
+                  className="tree-lines"
+                  width={layout.width}
+                  height={layout.height}
+                  style={{ '--line-w': Math.max(2, 1.5 / zoom) } as React.CSSProperties}
+                  aria-hidden
+                >
+                  {shownEdges.map((e) => (
+                    <polyline
+                      key={e.key}
+                      className={`${e.kind === 'union' ? 'line-union' : 'line-parent'}${e.persons.some((id) => probable.has(id)) ? ' is-probable' : ''}`}
+                      points={e.points.map((p) => p.join(',')).join(' ')}
                     />
-                    {n.moreUp && (
-                      <UnfoldButton up count={n.moreUp} node={n} far={detail !== 'full'} name={fullName(p)} onClick={() => unfold(n)} />
-                    )}
-                    {n.moreDown && (
-                      <UnfoldButton count={n.moreDown} node={n} far={detail !== 'full'} name={fullName(p)} onClick={() => unfold(n)} />
-                    )}
-                  </Fragment>
-                )
-              })}
+                  ))}
+                </svg>
+                {shownNodes.map((n) => {
+                  const style = { left: n.x - CARD_W / 2, top: n.y, width: CARD_W, height: CARD_H }
+                  if (n.placeholder && detail !== 'full') return null
+                  if (n.placeholder) {
+                    const ph = n.placeholder
+                    return (
+                      <button key={n.key} className="placeholder-card" style={style} onClick={() => setAdding(ph)}>
+                        <Icon name={placeholderIcon[ph.kind]} size={28} />
+                        {placeholderText[ph.kind]}
+                      </button>
+                    )
+                  }
+                  const p = index.byId.get(n.personId!)!
+                  return (
+                    <Fragment key={n.key}>
+                      <PersonCard
+                        person={p}
+                        focus={n.isFocus}
+                        probable={probable.has(p.id)}
+                        detail={detail}
+                        dating={n.dating}
+                        style={style}
+                        onClick={() => (n.isFocus ? openPerson(p.id) : setFocus(p.id))}
+                      />
+                      {n.dating && detail === 'full' && <DatingTag dating={n.dating} person={p} x={n.x - CARD_W / 2} y={n.y} />}
+                      {n.moreUp && (
+                        <UnfoldButton up count={n.moreUp} node={n} far={detail !== 'full'} name={fullName(p)} onClick={() => unfold(n)} />
+                      )}
+                      {n.moreDown && (
+                        <UnfoldButton count={n.moreDown} node={n} far={detail !== 'full'} name={fullName(p)} onClick={() => unfold(n)} />
+                      )}
+                    </Fragment>
+                  )
+                })}
+              </div>
             </div>
           </div>
         </div>

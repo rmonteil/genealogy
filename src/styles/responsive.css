@@ -78,6 +78,7 @@ button.list-item,
     padding: 0 8px 8px;
   }
 
+  .tree-stage,
   .tree-canvas,
   .map-canvas {
     height: auto;
@@ -105,6 +106,10 @@ button.list-item,
   .report-preview {
     overflow: visible;
     padding: 12px;
+  }
+
+  .tree-stage .tree-canvas {
+    order: 0;
   }
 
   .side-pane .focus-summary .avatar {
@@ -151,7 +156,8 @@ button.list-item,
   }
 }
 
-@media (min-width: 600px) and (max-width: 899px) {
+/* à partir de 600 px, les onglets sont à gauche : l'écran prend toute la hauteur */
+@media (min-width: 600px) {
   .tree-screen {
     height: 100dvh;
   }

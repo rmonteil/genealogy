@@ -796,6 +796,71 @@ dialog[open] {
   cursor: grabbing;
 }
 
+/* Arbre et, à sa gauche, l'échelle de temps (arbre rangé par dates) */
+.tree-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+.tree-stage.has-axis {
+  grid-template-columns: 3.75rem minmax(0, 1fr);
+}
+
+.time-axis {
+  position: relative;
+  overflow: hidden;
+}
+
+.time-axis span {
+  position: absolute;
+  right: 8px;
+  transform: translateY(-50%);
+  font: var(--md-label-large);
+  color: var(--md-on-surface-variant);
+}
+
+.time-axis .is-century {
+  font-weight: 700;
+  color: var(--md-primary);
+}
+
+.time-lines span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--md-outline-variant);
+}
+
+.time-lines .is-century {
+  border-top: 2px solid var(--md-primary);
+  opacity: 0.6;
+}
+
+.tree-arrangement {
+  display: grid;
+  gap: 8px;
+}
+
+.tree-arrangement p {
+  margin: 0;
+}
+
+/* Année approximative ou estimée, à cheval sur le bord haut de la carte (qui tombe sur l'année) */
+.dating-tag {
+  position: absolute;
+  pointer-events: none;
+  padding: 0 8px;
+  border: 1px solid var(--md-outline);
+  border-radius: var(--md-shape-full);
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  font-size: 15px;
+  line-height: 22px;
+  white-space: nowrap;
+}
+
 .tree-inner {
   position: absolute;
   top: 0;

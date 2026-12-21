@@ -2,6 +2,12 @@
 
 ## Prochaine version
 
+Carte des lieux
+- La **vraie carte** (villes, routes, relief) s'affiche de nouveau : la terre n'est plus un aplat gris. Le fond
+  simplifié des pays ne sert plus que sans Internet. En thème sombre, la carte reste lisible, mer et terre distinctes.
+- Un lieu écrit de deux façons (« Meurthe-et-Moselle » et « Meurthe et Moselle », apostrophes droites ou
+  courbes) n'apparaît plus qu'une fois, sous l'orthographe la plus fréquente.
+
 Sur téléphone et tablette
 - La **carte des lieux** s'affiche enfin sur téléphone et sur tablette tenue en hauteur (elle était invisible) :
   la carte en haut, la liste des lieux dessous.

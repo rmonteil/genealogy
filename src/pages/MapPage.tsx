@@ -97,7 +97,9 @@ export default function MapPage() {
     L.control.zoom({ position: 'topright', zoomInTitle: 'Zoomer', zoomOutTitle: 'Dézoomer' }).addTo(m)
     L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(m)
     m.attributionControl.setPrefix(false)
-    // fond simplifié du monde, toujours disponible sans Internet
+    // fond simplifié du monde, toujours disponible sans Internet. Il a son propre plan, sous celui
+    // des tuiles : sinon ses pays opaques recouvrent la carte détaillée et la terre reste un aplat gris.
+    m.createPane('fond-simple').style.zIndex = '150'
     let gone = false
     void import('world-atlas/countries-50m.json').then((mod) => {
       // l'écran a pu être quitté avant la fin du chargement
@@ -106,8 +108,9 @@ export default function MapPage() {
       const t = topo as Parameters<typeof feature>[0] & { objects: { countries: Parameters<typeof feature>[1] } }
       L.geoJSON(feature(t, t.objects.countries) as GeoJSON.FeatureCollection, {
         interactive: false,
+        pane: 'fond-simple',
         style: { color: cssVar('--md-outline'), weight: 0.8, fillColor: cssVar('--md-surface-container-highest'), fillOpacity: 1 },
-      }).addTo(m).bringToBack()
+      }).addTo(m)
     })
     // carte détaillée d'OpenStreetMap, gardée en cache par l'application
     L.tileLayer(tileUrlTemplate(), {

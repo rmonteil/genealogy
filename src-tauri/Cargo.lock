@@ -1190,6 +1190,7 @@ name = "genealogie"
 version = "0.3.0"
 dependencies = [
  "percent-encoding",
+ "regex",
  "reqwest",
  "rusqlite",
  "rustls",

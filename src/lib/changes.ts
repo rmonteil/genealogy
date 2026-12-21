@@ -157,12 +157,20 @@ const FIELD_LABELS: Record<string, string> = {
   hypothesis_id: 'Hypothèse',
   document_id: 'Document',
   chosen_candidate_id: 'Piste retenue',
+  repository: 'Lieu de conservation',
+  cote: 'Cote',
+  page: 'Page, vue ou numéro d’acte',
+  quality: 'Qualité de la preuve',
+  event: 'Événement',
+  extract: 'Ce que dit la source',
+  source_id: 'Source',
 }
 
 /** Colonnes techniques jamais montrées. */
 const HIDDEN = new Set(['id', 'tree_id', 'created_at', 'updated_at', 'storage_path', 'mime_type', 'size_bytes'])
 
 const SEX: Record<string, string> = { F: 'Femme', M: 'Homme', U: 'Inconnu' }
+const QUALITY_LABELS: Record<string, string> = { original: 'Acte original', copie: 'Copie ou relevé', indirect: 'Arbre ou témoignage', supposition: 'Supposition' }
 
 type Row = Record<string, unknown>
 
@@ -170,6 +178,7 @@ type Row = Record<string, unknown>
 function namer(rows: RowChange[], data?: TreeData) {
   const persons = new Map<string, string>()
   const docs = new Map<string, string>()
+  const sources = new Map<string, string>()
   for (const p of data?.persons ?? []) persons.set(p.id, fullName(p))
   for (const d of data?.documents ?? []) docs.set(d.id, d.title || 'Sans titre')
   for (const r of rows) {
@@ -179,10 +188,12 @@ function namer(rows: RowChange[], data?: TreeData) {
       if (!persons.has(String(v.id)) || r.after) persons.set(String(v.id), n || 'Sans nom')
     }
     if (r.tbl === 'documents') docs.set(String(v.id), String(v.title || 'Sans titre'))
+    if (r.tbl === 'sources') sources.set(String(v.id), String(v.title || 'Sans titre'))
   }
   return {
     person: (id: unknown) => (id ? (persons.get(String(id)) ?? 'une personne') : ''),
     doc: (id: unknown) => (id ? (docs.get(String(id)) ?? 'un document') : ''),
+    source: (id: unknown) => (id ? (sources.get(String(id)) ?? 'une source') : ''),
   }
 }
 
@@ -192,6 +203,8 @@ function formatValue(field: string, v: unknown, n: ReturnType<typeof namer>): st
   if (field === 'is_deceased' || field === 'ended') return v === 1 || v === true ? 'Oui' : 'Non'
   if (field === 'root_person_id' || field === 'person_id' || field === 'person1_id' || field === 'person2_id') return n.person(v)
   if (field === 'photo_document_id' || field === 'document_id') return n.doc(v)
+  if (field === 'source_id') return n.source(v)
+  if (field === 'quality') return QUALITY_LABELS[String(v)] ?? String(v)
   return String(v)
 }
 
@@ -246,6 +259,12 @@ export function describeRows(rows: RowChange[], data?: TreeData): ChangeLine[] {
       case 'hypothesis_candidates': {
         const t = `${v.first_names ?? ''} ${v.last_name ?? ''}`.trim() || n.person(v.person_id)
         return { kind, title: add ? `Nouvelle piste : ${t}` : del ? `Piste retirée : ${t}` : `Piste : ${t}`, fields: del ? [] : fieldsOf(r, n, ['hypothesis_id']) }
+      }
+      case 'sources':
+        return { kind, title: add ? `Nouvelle source « ${v.title} »` : del ? `Suppression de la source « ${v.title} »` : `Source « ${v.title} »`, fields: del ? [] : fieldsOf(r, n) }
+      case 'citations': {
+        const t = `« ${n.source(v.source_id)} » pour ${n.person(v.person_id)}`
+        return { kind, title: add ? `Source ${t}` : del ? `Source retirée : ${t}` : `Source ${t}`, fields: del || add ? [] : fieldsOf(r, n, ['person_id']) }
       }
       default:
         return { kind, title: `${add ? 'Ajout' : del ? 'Suppression' : 'Modification'} (${r.tbl})`, fields: del ? [] : fieldsOf(r, n) }

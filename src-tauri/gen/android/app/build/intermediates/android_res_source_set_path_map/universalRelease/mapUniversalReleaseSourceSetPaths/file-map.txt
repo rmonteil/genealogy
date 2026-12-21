@@ -1,0 +1,11 @@
+fr.robinmonteil.genealogie.app-universal-0 /home/user/genealogy/src-tauri/gen/android/app/build/generated/res/pngs/universal/release
+fr.robinmonteil.genealogie.app-updated_navigation_xml-1 /home/user/genealogy/src-tauri/gen/android/app/build/generated/updated_navigation_xml/universalRelease
+fr.robinmonteil.genealogie.app-packageUniversalReleaseResources-2 /home/user/genealogy/src-tauri/gen/android/app/build/intermediates/incremental/universalRelease/packageUniversalReleaseResources/merged.dir
+fr.robinmonteil.genealogie.app-packageUniversalReleaseResources-3 /home/user/genealogy/src-tauri/gen/android/app/build/intermediates/incremental/universalRelease/packageUniversalReleaseResources/stripped.dir
+fr.robinmonteil.genealogie.app-universal-4 /home/user/genealogy/src-tauri/gen/android/app/build/intermediates/merged-not-compiled-resources/universal/release
+fr.robinmonteil.genealogie.app-universalRelease-5 /home/user/genealogy/src-tauri/gen/android/app/build/intermediates/merged_res/universalRelease/mergeUniversalReleaseResources
+fr.robinmonteil.genealogie.app-main-6 /home/user/genealogy/src-tauri/gen/android/app/src/main/res
+fr.robinmonteil.genealogie.app-release-7 /home/user/genealogy/src-tauri/gen/android/app/src/release/res
+fr.robinmonteil.genealogie.app-universal-8 /home/user/genealogy/src-tauri/gen/android/app/src/universal/res
+fr.robinmonteil.genealogie.app-universalRelease-9 /home/user/genealogy/src-tauri/gen/android/app/src/universalRelease/res
+gradleHome-0 /root/.gradle

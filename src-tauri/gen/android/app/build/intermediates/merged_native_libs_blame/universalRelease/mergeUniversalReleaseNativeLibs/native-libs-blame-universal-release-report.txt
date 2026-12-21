@@ -1,0 +1,1 @@
+lib/arm64-v8a/libgenealogie_lib.so->Project

@@ -1,0 +1,80 @@
+/* Site public de l'application (page d'accueil, confidentialité, conditions).
+   Mêmes jetons que l'application (src/styles/m3.css, repris de Robliv), clair et sombre selon le système. */
+:root {
+  --md-primary: #3e5f90;
+  --md-on-primary: #ffffff;
+  --md-primary-container: #d5e3ff;
+  --md-on-primary-container: #244777;
+  --md-surface: #f9f9ff;
+  --md-on-surface: #191c20;
+  --md-on-surface-variant: #43474e;
+  --md-surface-container-low: #f3f3fa;
+  --md-outline-variant: #c4c6cf;
+  --md-shape-md: 12px;
+  --md-shape-lg: 16px;
+  --md-shape-full: 999px;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --md-primary: #a7c8ff;
+    --md-on-primary: #03305f;
+    --md-primary-container: #244777;
+    --md-on-primary-container: #d5e3ff;
+    --md-surface: #111318;
+    --md-on-surface: #e1e2e9;
+    --md-on-surface-variant: #c4c6cf;
+    --md-surface-container-low: #191c20;
+    --md-outline-variant: #43474e;
+  }
+}
+* { box-sizing: border-box; }
+html { font-size: 112.5%; } /* 18 px, comme le réglage « Grand » de l'application */
+body {
+  margin: 0;
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+  font-family: Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.6;
+}
+a { color: var(--md-primary); }
+a:focus-visible, .button:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 3px; }
+header.top {
+  display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;
+  max-width: 52rem; margin: 0 auto; padding: 1.25rem 1.25rem 0;
+}
+header.top a.brand {
+  display: flex; align-items: center; gap: 0.75rem;
+  color: var(--md-on-surface); text-decoration: none; font-size: 1.25rem; font-weight: 500;
+}
+header.top img { width: 2.5rem; height: 2.5rem; }
+header.top nav { margin-left: auto; display: flex; gap: 1.25rem; flex-wrap: wrap; }
+main { max-width: 52rem; margin: 0 auto; padding: 1rem 1.25rem 3rem; }
+h1 { font-size: 2rem; line-height: 1.25; font-weight: 400; margin: 1.5rem 0 0.75rem; }
+h2 { font-size: 1.375rem; font-weight: 500; margin: 2.25rem 0 0.5rem; }
+h3 { font-size: 1.125rem; font-weight: 500; margin: 1.5rem 0 0.25rem; }
+p, li { max-width: 46rem; }
+.lead { font-size: 1.125rem; color: var(--md-on-surface-variant); }
+.card {
+  background: var(--md-surface-container-low);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--md-shape-lg);
+  padding: 0.5rem 1.5rem 1rem;
+  margin: 1.5rem 0;
+}
+.button {
+  display: inline-flex; align-items: center; min-height: 48px; padding: 0 1.5rem;
+  border-radius: var(--md-shape-full);
+  background: var(--md-primary); color: var(--md-on-primary);
+  font-weight: 500; text-decoration: none;
+}
+.button.tonal { background: var(--md-primary-container); color: var(--md-on-primary-container); }
+.actions { display: flex; gap: 0.75rem; flex-wrap: wrap; margin: 1.5rem 0; }
+.muted { color: var(--md-on-surface-variant); }
+footer {
+  max-width: 52rem; margin: 0 auto; padding: 1.5rem 1.25rem 2.5rem;
+  border-top: 1px solid var(--md-outline-variant);
+  color: var(--md-on-surface-variant);
+}
+footer nav { display: flex; gap: 1.25rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+.card > h2:first-child { margin-top: 1rem; }

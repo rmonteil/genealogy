@@ -104,6 +104,8 @@ directement à l'API de Google Drive avec le compte de la personne.
 - **Limite** : `drive.file` ne donne accès qu'aux fichiers créés par l'application pour ce compte. Pour partager avec
   quelqu'un qui a un **autre** compte, utiliser le dossier partagé (par exemple Google Drive pour ordinateur, Dropbox).
 
+Pages publiques exigées par Google (accueil, confidentialité, conditions) : docs/SITE.md.
+
 Identifiants de l'application chez Google : client OAuth « Application de bureau », fourni à la compilation par les secrets
 GitHub `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` (pour essayer en local : variables `GENEALOGIE_GOOGLE_CLIENT_ID` et
 `GENEALOGIE_GOOGLE_CLIENT_SECRET` au lancement). Sans eux, Google Drive n'est simplement pas proposé. Création pas à pas :

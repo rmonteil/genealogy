@@ -20,7 +20,9 @@ mais ne propose pas Google Drive (seulement le dossier partagé). Fonctionnement
 4. **Accès aux données** › **Ajouter ou supprimer des champs d'application** › cocher
    `https://www.googleapis.com/auth/drive.file` (« Afficher, créer et supprimer ses propres fichiers… ») ›
    **Mettre à jour** › **Enregistrer**. Ne rien ajouter d'autre.
-5. **Audience** › **Publier l'application** › Confirmer : état **En production**.
+5. **Branding** : page d'accueil, règles de confidentialité et conditions d'utilisation (adresses dans docs/SITE.md),
+   domaine autorisé `robinmonteil.fr` (vérifié au préalable dans Google Search Console). Google refuse de publier sans.
+6. **Audience** › **Publier l'application** › Confirmer : état **En production**.
    Important : en « Test », Google coupe l'accès au bout de 7 jours et seules les adresses de test peuvent se connecter.
    Le droit `drive.file` est « non sensible » : pas de vérification Google à demander. Ne pas ajouter de logo
    (un logo déclenche une vérification de la marque).

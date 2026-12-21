@@ -1676,3 +1676,152 @@ body:has(.update-banner) .snackbar {
 .person-kin {
   margin: 4px 0 0;
 }
+
+.person-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.person-actions .wiki-button {
+  margin-top: 0;
+}
+
+/* ---------- Frise de vie ---------- */
+
+.timeline-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px var(--gutter) 16px;
+}
+
+.timeline-head-text {
+  flex: 1;
+}
+
+.timeline-head .headline {
+  margin: 0;
+}
+
+.timeline-head .supporting-text {
+  margin: 0;
+}
+
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--gutter) 32px;
+  position: relative;
+}
+
+.timeline::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 32px;
+  left: calc(var(--gutter) + 6.5rem);
+  width: 2px;
+  background: var(--md-outline-variant);
+}
+
+.timeline-item {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr;
+  gap: 2rem;
+  align-items: start;
+  padding: 6px 0;
+}
+
+.timeline-year {
+  display: grid;
+  justify-items: end;
+  text-align: right;
+  font: var(--md-title-large);
+  color: var(--md-on-surface);
+  padding-top: 10px;
+}
+
+.timeline-year small {
+  font: var(--md-body-medium);
+  color: var(--md-on-surface-variant);
+}
+
+.timeline-year .timeline-age {
+  color: var(--md-primary);
+}
+
+.timeline-card {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  width: 100%;
+  justify-content: flex-start;
+  padding: 12px 16px;
+  border: none;
+  border-radius: var(--md-shape-md);
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+  text-align: left;
+  font: inherit;
+}
+
+button.timeline-card {
+  cursor: pointer;
+}
+
+button.timeline-card:hover {
+  background: var(--md-surface-container);
+}
+
+.timeline-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.timeline-text {
+  display: grid;
+  gap: 2px;
+}
+
+.timeline-title {
+  font: var(--md-title-medium);
+}
+
+.timeline-date {
+  font: var(--md-body-medium);
+  color: var(--md-primary);
+}
+
+.timeline-detail {
+  font: var(--md-body-medium);
+  color: var(--md-on-surface-variant);
+}
+
+.kind-histoire .timeline-card {
+  background: transparent;
+  border: 1px dashed var(--md-outline-variant);
+}
+
+.kind-histoire .timeline-icon {
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+}
+
+.kind-histoire .timeline-year {
+  font: var(--md-title-medium);
+  color: var(--md-on-surface-variant);
+}
+
+.kind-deces .timeline-icon {
+  background: var(--md-surface-container-highest);
+  color: var(--md-on-surface);
+}

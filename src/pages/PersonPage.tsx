@@ -170,13 +170,19 @@ export default function PersonPage() {
                 ))}
               </dl>
             )}
-            {person.wikipedia_url && (
-              <button className="tonal wiki-button" onClick={() => showWiki(person.wikipedia_url)}>
-                <Icon name="public" />
-                Voir sa page Wikipédia
-                <Icon name="open" size={18} />
+            <div className="person-actions">
+              <button className="tonal" onClick={() => navigate(`${treeUrl}/personne/${person.id}/frise`)}>
+                <Icon name="timeline" />
+                Frise de sa vie
               </button>
-            )}
+              {person.wikipedia_url && (
+                <button className="tonal wiki-button" onClick={() => showWiki(person.wikipedia_url)}>
+                  <Icon name="public" />
+                  Voir sa page Wikipédia
+                  <Icon name="open" size={18} />
+                </button>
+              )}
+            </div>
           </div>
         </header>
 

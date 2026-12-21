@@ -15,6 +15,7 @@ import KinshipPage from './pages/KinshipPage'
 import PersonPage from './pages/PersonPage'
 import SettingsPage from './pages/SettingsPage'
 import BackupPage from './pages/BackupPage'
+import TimelinePage from './pages/TimelinePage'
 import TreePage from './pages/TreePage'
 import TreesPage from './pages/TreesPage'
 import WorkspacePage from './pages/WorkspacePage'
@@ -52,6 +53,7 @@ function AppRoutes() {
       <Route path="arbre/:treeId" element={<TreeRoute />}>
         <Route index element={<TreePage />} />
         <Route path="personne/:personId" element={<PersonPage />} />
+        <Route path="personne/:personId/frise" element={<TimelinePage />} />
         <Route path="decouvrir" element={<DiscoverPage />} />
         <Route path="parente" element={<KinshipPage />} />
         <Route path="documents" element={<DocumentsPage />} />

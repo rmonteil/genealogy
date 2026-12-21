@@ -25,6 +25,9 @@ import type { InseeAccount, InseeDeath, InseeQuery } from './insee'
 /** Vrai quand l'interface tourne dans l'application de bureau (et non dans un simple navigateur). */
 export const isDesktop = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
 
+/** Vrai sur téléphone ou tablette (Android, iOS) : pas de mises à jour intégrées ni de dossier de données à ouvrir. */
+export const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad/i.test(navigator.userAgent)
+
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   try {
     return await invoke<T>(cmd, args)
@@ -364,6 +367,25 @@ export function forgetPlace(name: string): Promise<void> {
 /** Adresse des tuiles de carte, servies (et gardées en cache) par l'application. */
 export function tileUrlTemplate(): string {
   return isDesktop ? convertFileSrc('', 'tuile') + '{z}/{x}/{y}.png' : ''
+}
+
+// ---------- Aide à la lecture (Claude Code installé sur l'ordinateur) ----------
+export interface ClaudeInfo {
+  path: string
+  version: string
+}
+
+let claudeCheck: Promise<ClaudeInfo | null> | null = null
+/** Claude Code est-il installé ? (vérifié une fois par lancement de l'application) */
+export function claudeStatus(): Promise<ClaudeInfo | null> {
+  if (!isDesktop) return Promise.resolve(null)
+  claudeCheck ??= call<ClaudeInfo | null>('claude_status').catch(() => null)
+  return claudeCheck
+}
+
+/** Transcription d'un acte par Claude Code (abonnement de la personne) ; rien n'est écrit. */
+export function readDocumentWithClaude(id: string): Promise<string> {
+  return call('read_document_with_claude', { id })
 }
 
 // ---------- Fusion de deux fiches ----------

@@ -6,8 +6,9 @@ puis en texte « Énorme » et dans la fenêtre minimale (800 × 600). Contrôle
 (WCAG 2.1 A/AA et bonnes pratiques) sur 17 écrans × 2 thèmes, par un parcours au clavier (Tab) et par une
 mesure des tailles de texte et de cibles.
 
-Pas encore dans `main` au moment de l'audit, donc non vus : Statistiques, Histoire de sa vie, Impression de
-l'arbre, Synchronisation, Aide à la lecture. Les règles ci-dessous s'appliquent aussi à eux.
+Statistiques et Synchronisation, arrivés dans `main` pendant l'audit, ont été vérifiés ensuite : ils suivent déjà
+les règles. Pas encore dans `main`, donc non vus : Histoire de sa vie, Impression de l'arbre. Les règles ci-dessous
+s'appliquent aussi à eux.
 
 Statut : **fait** = corrigé dans la PR de l'audit ; **plus tard** = recommandé, pas encore fait.
 

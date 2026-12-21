@@ -8,6 +8,7 @@ mod dates;
 mod db;
 mod gedcom;
 mod online;
+mod reading;
 mod history;
 mod places;
 mod merge;
@@ -15,6 +16,7 @@ mod sources;
 mod sources_import;
 mod site;
 mod storage;
+mod sync;
 mod workspace;
 
 use db::{err, Document, Person, Res, Tree, TreeData, TreeSummary, Union};
@@ -126,6 +128,24 @@ fn insee_account(state: S) -> Option<online::InseeAccountInfo> {
 #[tauri::command(rename_all = "snake_case")]
 fn insee_forget_account(state: S) {
     online::forget_account(&state.data_dir)
+}
+
+// ---------- Aide à la lecture (Claude Code de l'ordinateur) ----------
+/// Claude Code est-il installé ? (sa version, sinon rien)
+#[tauri::command(rename_all = "snake_case")]
+async fn claude_status() -> Option<reading::ClaudeInfo> {
+    reading::claude_info().await
+}
+
+/// Fait lire un document (image ou PDF) par Claude Code ; rien n'est écrit dans l'arbre.
+#[tauri::command(rename_all = "snake_case")]
+async fn read_document_with_claude(state: S<'_>, id: String) -> Res<String> {
+    let (doc, path) = document_file(&state, &id)?;
+    if !(doc.mime_type.starts_with("image/") || doc.mime_type == "application/pdf") {
+        return Err("Seuls les photos, images et PDF peuvent être lus.".into());
+    }
+    let ext = path.extension().and_then(|e| e.to_str()).map(storage::clean_ext).unwrap_or_default();
+    reading::read_document(&path, &ext, &doc.title, &doc.kind).await
 }
 
 // ---------- Personnes et liens ----------
@@ -497,6 +517,52 @@ async fn import_file(state: S<'_>, path: PathBuf) -> Res<Tree> {
     archive::import(&mut *state.db()?, &state.docs_dir, &path)
 }
 
+// ---------- Synchronisation par dossier partagé (voir src-tauri/src/sync.rs) ----------
+#[tauri::command(rename_all = "snake_case")]
+fn sync_status(state: S, tree_id: String) -> Res<sync::Status> {
+    sync::status(&*state.db()?, &tree_id)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn sync_default_device_name() -> String {
+    sync::default_device_name()
+}
+
+#[tauri::command(rename_all = "snake_case")]
+async fn sync_share(state: S<'_>, tree_id: String, folder: PathBuf, device_name: String) -> Res<sync::Link> {
+    sync::share(&*state.db()?, &state.docs_dir, &tree_id, &folder, &device_name)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+async fn sync_join(state: S<'_>, folder: PathBuf, device_name: String) -> Res<Tree> {
+    sync::join(&mut *state.db()?, &state.docs_dir, &folder, &device_name)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+async fn sync_send(state: S<'_>, tree_id: String) -> Res<usize> {
+    sync::send(&*state.db()?, &state.docs_dir, &tree_id)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+async fn sync_incoming(state: S<'_>, tree_id: String) -> Res<sync::Incoming> {
+    sync::incoming(&mut *state.db()?, &tree_id)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+async fn sync_receive(state: S<'_>, tree_id: String, uids: Vec<String>) -> Res<Option<history::ChangeSummary>> {
+    sync::receive(&mut *state.db()?, &state.docs_dir, &tree_id, &uids)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn sync_rename_device(state: S, tree_id: String, name: String) -> Res<()> {
+    sync::rename_device(&*state.db()?, &tree_id, &name)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn sync_unlink(state: S, tree_id: String) -> Res<()> {
+    sync::unlink(&*state.db()?, &tree_id)
+}
+
 // ---------- Fichiers servis à l'interface : doc://localhost/<chemin de stockage> ----------
 fn serve_document(app: &tauri::AppHandle, uri_path: &str) -> tauri::http::Response<Vec<u8>> {
     let not_found = || tauri::http::Response::builder().status(404).body(Vec::new()).unwrap();
@@ -590,6 +656,15 @@ pub fn run() {
             export_archive,
             export_gedcom,
             export_site,
+            sync_status,
+            sync_default_device_name,
+            sync_share,
+            sync_join,
+            sync_send,
+            sync_incoming,
+            sync_receive,
+            sync_rename_device,
+            sync_unlink,
             import_file,
             load_workspace,
             create_find,
@@ -613,6 +688,8 @@ pub fn run() {
             revert_targets,
             open_link,
             search_insee_deaths,
+            claude_status,
+            read_document_with_claude,
             insee_request_code,
             insee_confirm_code,
             insee_account,

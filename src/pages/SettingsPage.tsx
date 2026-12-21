@@ -47,7 +47,7 @@ export default function SettingsPage() {
                   <span className="list-icon"><Icon name="save" /></span>
                   <span className="text">
                     <span className="headline">Sauvegarde et partage</span>
-                    <span className="supporting">Copie sur clé USB, fichier GEDCOM, site familial, renommer l’arbre</span>
+                    <span className="supporting">Copie sur clé USB, GEDCOM, site familial, synchronisation entre ordinateurs</span>
                   </span>
                   <Icon name="chevron-right" />
                 </Link>

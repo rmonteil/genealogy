@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon'
+import SyncSection from '../components/SyncSection'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
 import { deleteTree, exportArchive, exportGedcom, exportSite } from '../lib/api'
@@ -111,6 +112,8 @@ export default function BackupPage() {
           </button>
           {siteError && <p className="error-text" role="alert">{siteError}</p>}
         </div>
+
+        <SyncSection />
 
         <h2 className="section-title">Arbre</h2>
         <div className="settings-block stretch">

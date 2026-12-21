@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Droits de la fenêtre principale",
+  "description": "Droits de la fenêtre principale (ordinateur et mobile)",
   "windows": ["main"],
-  "permissions": ["core:default", "dialog:default", "updater:default", "process:allow-restart", "core:webview:allow-print"]
+  "permissions": ["core:default", "dialog:default", "core:webview:allow-print"]
 }

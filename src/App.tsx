@@ -1,6 +1,7 @@
-import { lazy, Suspense, useEffect } from 'react'
-import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useParams } from 'react-router-dom'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import Icon from './components/Icon'
+import Modal from './components/Modal'
 import type { IconName } from './components/icons'
 import { UiProvider } from './components/ui'
 import { installRipple } from './lib/ripple'
@@ -88,11 +89,13 @@ function AppRoutes() {
   )
 }
 
-const DESTINATIONS: Array<{ to: string; label: string; icon: IconName; iconOn: IconName; end?: boolean }> = [
-  { to: '', label: 'Arbre', icon: 'tree', iconOn: 'tree-fill', end: true },
+// Sur téléphone, la barre du bas ne garde que les destinations marquées `phone` ;
+// les autres sont dans « Plus ».
+const DESTINATIONS: Array<{ to: string; label: string; icon: IconName; iconOn: IconName; end?: boolean; phone?: boolean }> = [
+  { phone: true, to: '', label: 'Arbre', icon: 'tree', iconOn: 'tree-fill', end: true },
   { to: 'lignees', label: 'Lignées', icon: 'fan', iconOn: 'fan' },
-  { to: 'decouvrir', label: 'Découvrir', icon: 'explore', iconOn: 'explore-fill' },
-  { to: 'documents', label: 'Documents', icon: 'folder', iconOn: 'folder-fill' },
+  { phone: true, to: 'decouvrir', label: 'Découvrir', icon: 'explore', iconOn: 'explore-fill' },
+  { phone: true, to: 'documents', label: 'Documents', icon: 'folder', iconOn: 'folder-fill' },
   { to: 'carte', label: 'Carte', icon: 'map', iconOn: 'map-fill' },
   { to: 'recherches', label: 'Recherches', icon: 'lightbulb', iconOn: 'lightbulb-fill' },
   { to: 'connues', label: 'Célébrités', icon: 'star', iconOn: 'star-fill' },
@@ -112,7 +115,12 @@ function TreeRoute() {
       <div className="shell">
         <nav className="nav" aria-label="Navigation principale">
           {DESTINATIONS.map((d) => (
-            <NavLink key={d.label} to={d.to ? `${base}/${d.to}` : base} end={d.end} className={({ isActive }) => (isActive ? 'nav-item on' : 'nav-item')}>
+            <NavLink
+              key={d.label}
+              to={d.to ? `${base}/${d.to}` : base}
+              end={d.end}
+              className={({ isActive }) => ['nav-item', isActive && 'on', !d.phone && 'secondary'].filter(Boolean).join(' ')}
+            >
               {({ isActive }) => (
                 <>
                   <span className="indicator">
@@ -123,6 +131,7 @@ function TreeRoute() {
               )}
             </NavLink>
           ))}
+          <MoreDestinations base={base} />
         </nav>
         <div className="content">
           <Outlet />
@@ -132,5 +141,39 @@ function TreeRoute() {
       </SyncProvider>
       </ChangePreviewProvider>
     </TreeProvider>
+  )
+}
+
+/** Bouton « Plus » de la barre du bas (téléphone) : les destinations qui n'y tiennent pas. */
+function MoreDestinations({ base }: { base: string }) {
+  const [open, setOpen] = useState(false)
+  const { pathname } = useLocation()
+  const others = DESTINATIONS.filter((d) => !d.phone)
+  const current = others.some((d) => pathname.startsWith(`${base}/${d.to}`))
+  return (
+    <>
+      <button className={current ? 'nav-item nav-more on' : 'nav-item nav-more'} onClick={() => setOpen(true)} aria-haspopup="dialog">
+        <span className="indicator">
+          <Icon name="more" />
+        </span>
+        <span className="label">Plus</span>
+      </button>
+      {open && (
+        <Modal title="Aller à…" onClose={() => setOpen(false)}>
+          <ul className="list">
+            {others.map((d) => (
+              <li key={d.label}>
+                <NavLink to={`${base}/${d.to}`} className="list-item ripple" onClick={() => setOpen(false)}>
+                  <span className="list-icon"><Icon name={d.icon} /></span>
+                  <span className="text">
+                    <span className="headline">{d.label}</span>
+                  </span>
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </Modal>
+      )}
+    </>
   )
 }

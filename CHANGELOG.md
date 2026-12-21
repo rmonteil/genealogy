@@ -19,7 +19,14 @@
   la carte marche aussi sans connexion. Un lieu mal placé se corrige à la main.
 - **Zoom de l'arbre avec Ctrl + molette**, centré sur la souris (et Ctrl + « + », « - », 0 au clavier).
 - **Photos dans l'arbre** : sans photo de profil choisie, la première photo où la personne est seule s'affiche dans sa case.
-- **Découvrir** : les anniversaires de la famille du jour et de la semaine.
+- **Découvrir** : les anniversaires de la famille du jour et de la semaine, et des outils pour explorer l'arbre.
+- **Lien de parenté** : on choisit deux personnes et l'app dit leur lien (cousin germain, grand-oncle,
+  cousin issu de germain, à la mode de Bretagne, par alliance…) avec le chemin dessiné.
+- **Frise de sa vie** : sur la fiche, la vie d'une personne année par année, avec ses âges et, si on veut,
+  les grands événements de l'histoire de France de son vivant.
+- **Histoire de sa vie** : un petit récit écrit à partir de la fiche (sans IA ni Internet), à relire et copier.
+- **Statistiques** : prénoms et métiers les plus fréquents, communes, longévité, ancêtres retrouvés par génération.
+- **Imprimer l'arbre** : l'arbre d'une personne en PDF, du A4 à la grande affiche A0, prêt pour l'imprimeur.
 
 ## 0.2.0
 

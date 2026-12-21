@@ -332,6 +332,17 @@ select {
   text-decoration: none;
 }
 
+.nav-item.secondary {
+  display: none;
+}
+
+.nav-more {
+  border: none;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
 .nav-item .indicator {
   width: 64px;
   height: 32px;
@@ -381,6 +392,13 @@ select {
     text-align: center;
   }
 
+  .nav-item.secondary {
+    display: flex;
+  }
+
+  .nav-more {
+    display: none;
+  }
 
   .shell .content {
     margin-left: var(--rail-w);

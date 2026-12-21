@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
-import { appInfo, openDataFolder } from '../lib/api'
+import { appInfo, isMobile, openDataFolder } from '../lib/api'
 import { useUpdates } from '../lib/updates'
 import { getTextSize, getTheme, setTextSize, setTheme, TEXT_SIZES, type Theme } from '../lib/preferences'
 
@@ -98,24 +98,28 @@ export default function SettingsPage() {
               </span>
             </Link>
           </li>
-          <li>
-            <button className="list-item ripple" onClick={() => openDataFolder().catch((e: Error) => snackbar(e.message))}>
-              <span className="list-icon"><Icon name="folder" /></span>
-              <span className="text">
-                <span className="headline">Dossier des données</span>
-                <span className="supporting">{info?.data_dir ?? 'Là où l’arbre et les documents sont enregistrés'}</span>
-              </span>
-            </button>
-          </li>
-          <li>
-            <button className="list-item ripple" onClick={searchUpdate} disabled={checking}>
-              <span className="list-icon"><Icon name="download" /></span>
-              <span className="text">
-                <span className="headline">Rechercher une mise à jour</span>
-                <span className="supporting">{checking ? 'Recherche en cours…' : 'L’application vérifie aussi toute seule à chaque ouverture'}</span>
-              </span>
-            </button>
-          </li>
+          {!isMobile && (
+            <>
+              <li>
+                <button className="list-item ripple" onClick={() => openDataFolder().catch((e: Error) => snackbar(e.message))}>
+                  <span className="list-icon"><Icon name="folder" /></span>
+                  <span className="text">
+                    <span className="headline">Dossier des données</span>
+                    <span className="supporting">{info?.data_dir ?? 'Là où l’arbre et les documents sont enregistrés'}</span>
+                  </span>
+                </button>
+              </li>
+              <li>
+                <button className="list-item ripple" onClick={searchUpdate} disabled={checking}>
+                  <span className="list-icon"><Icon name="download" /></span>
+                  <span className="text">
+                    <span className="headline">Rechercher une mise à jour</span>
+                    <span className="supporting">{checking ? 'Recherche en cours…' : 'L’application vérifie aussi toute seule à chaque ouverture'}</span>
+                  </span>
+                </button>
+              </li>
+            </>
+          )}
         </ul>
         {info && <p className="supporting-text padded">Arbre de famille, version {info.version}</p>}
       </main>

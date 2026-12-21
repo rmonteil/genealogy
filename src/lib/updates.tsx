@@ -5,7 +5,7 @@
 import { relaunch } from '@tauri-apps/plugin-process'
 import { check, type Update } from '@tauri-apps/plugin-updater'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { isDesktop } from './api'
+import { isDesktop, isMobile } from './api'
 
 export type UpdateState =
   | { step: 'idle' }
@@ -51,7 +51,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   const busy = useRef(false)
 
   const checkNow = useCallback(async () => {
-    if (!isDesktop || busy.current) return update.current?.version ?? null
+    if (!isDesktop || isMobile || busy.current) return update.current?.version ?? null
     setState((s) => (s.step === 'idle' ? { step: 'checking' } : s))
     try {
       const found = await check()
@@ -95,7 +95,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    if (!isDesktop) return
+    if (!isDesktop || isMobile) return
     // Hors connexion ou GitHub injoignable : on se tait, l'application fonctionne normalement.
     const timer = window.setTimeout(() => checkNow().catch(() => {}), FIRST_CHECK_DELAY_MS)
     return () => window.clearTimeout(timer)

@@ -86,3 +86,66 @@ jobs:
           releaseName: 'Arbre de famille ${{ github.ref_name }}'
           releaseBody: 'Installeurs : .msi ou -setup.exe (Windows), .dmg (macOS), .AppImage, .deb ou .rpm (Linux).'
           releaseDraft: true
+
+  android:
+    name: Android (APK)
+    # Attend les installeurs d'ordinateur : sur une étiquette, ce sont eux qui créent le brouillon de version.
+    needs: installeur
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: android
+      - run: npm ci
+      - name: Construire l'APK
+        run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          npx tauri android build --apk
+      - name: Signer l'APK
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          APK=$(find src-tauri/gen/android/app/build/outputs/apk -name '*-unsigned.apk' | head -1)
+          VERSION=$(node -p "require('./package.json').version")
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > cle.jks
+            PASS="$KEYSTORE_PASSWORD"
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "::error::Secret ANDROID_KEYSTORE absent : une version publiée doit être signée toujours avec la même clé (voir docs/ANDROID.md)."
+            exit 1
+          else
+            # essai seulement : clé jetable (un APK signé autrement ne pourra pas le mettre à jour)
+            echo "::warning::Secret ANDROID_KEYSTORE absent : APK signé avec une clé d'essai."
+            PASS=essai-essai
+            keytool -genkeypair -keystore cle.jks -storepass "$PASS" -alias genealogie -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Essai"
+          fi
+          "$TOOLS/zipalign" -f -p 4 "$APK" aligne.apk
+          "$TOOLS/apksigner" sign --ks cle.jks --ks-pass "pass:$PASS" --ks-key-alias genealogie --out "Arbre-de-famille-$VERSION.apk" aligne.apk
+          "$TOOLS/apksigner" verify "Arbre-de-famille-$VERSION.apk"
+          rm -f cle.jks aligne.apk
+          echo "APK=Arbre-de-famille-$VERSION.apk" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Arbre-de-famille-android
+          path: ${{ env.APK }}
+      - name: Joindre l'APK au brouillon de version
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$GITHUB_REF_NAME" "$APK" --clobber

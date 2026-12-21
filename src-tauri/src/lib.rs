@@ -6,6 +6,7 @@
 mod archive;
 mod dates;
 mod db;
+mod files;
 mod gedcom;
 mod online;
 mod reading;
@@ -272,17 +273,17 @@ fn open_wikipedia(app: tauri::AppHandle, url: String) -> Res<()> {
 }
 
 #[tauri::command(rename_all = "snake_case")]
-async fn save_document_copy(state: S<'_>, id: String, dest: PathBuf) -> Res<()> {
+async fn save_document_copy(app: tauri::AppHandle, state: S<'_>, id: String, dest: String) -> Res<()> {
     let (_, path) = document_file(&state, &id)?;
-    std::fs::copy(path, dest).map(|_| ()).map_err(err)
+    files::write_to(&app, &dest, |d| std::fs::copy(&path, d).map(|_| ()).map_err(err))
 }
 
 // ---------- Impression ----------
 /// Enregistre un dessin SVG (arbre à imprimer…) en PDF vectoriel à l'endroit choisi.
 #[tauri::command(rename_all = "snake_case")]
-async fn save_svg_pdf(svg: String, dest: PathBuf) -> Res<()> {
+async fn save_svg_pdf(app: tauri::AppHandle, svg: String, dest: String) -> Res<()> {
     let bytes = pdf::svg_to_pdf(&svg)?;
-    std::fs::write(dest, bytes).map_err(err)
+    files::write_to(&app, &dest, |d| std::fs::write(d, bytes).map_err(err))
 }
 
 /// Ouvre un PDF qui vient d'être enregistré, avec le lecteur habituel de l'ordinateur.
@@ -517,23 +518,29 @@ fn open_data_folder(app: tauri::AppHandle, state: S) -> Res<()> {
 }
 
 #[tauri::command(rename_all = "snake_case")]
-async fn export_archive(state: S<'_>, tree_id: String, dest: PathBuf) -> Res<()> {
-    archive::export_zip(&*state.db()?, &state.docs_dir, &tree_id, &dest)
+async fn export_archive(app: tauri::AppHandle, state: S<'_>, tree_id: String, dest: String) -> Res<()> {
+    files::write_to(&app, &dest, |d| archive::export_zip(&*state.db()?, &state.docs_dir, &tree_id, d))
 }
 
 #[tauri::command(rename_all = "snake_case")]
-async fn export_gedcom(state: S<'_>, tree_id: String, dest: PathBuf) -> Res<()> {
-    archive::export_gedcom(&*state.db()?, &tree_id, &dest)
+async fn export_gedcom(app: tauri::AppHandle, state: S<'_>, tree_id: String, dest: String) -> Res<()> {
+    files::write_to(&app, &dest, |d| archive::export_gedcom(&*state.db()?, &tree_id, d))
 }
 
 #[tauri::command(rename_all = "snake_case")]
-async fn export_site(state: S<'_>, tree_id: String, dest: PathBuf, options: site::SiteOptions) -> Res<site::SiteSummary> {
-    site::export_site(&*state.db()?, &state.docs_dir, &tree_id, &dest, options)
+async fn export_site(
+    app: tauri::AppHandle,
+    state: S<'_>,
+    tree_id: String,
+    dest: String,
+    options: site::SiteOptions,
+) -> Res<site::SiteSummary> {
+    files::write_to(&app, &dest, |d| site::export_site(&*state.db()?, &state.docs_dir, &tree_id, d, options))
 }
 
 #[tauri::command(rename_all = "snake_case")]
-async fn import_file(state: S<'_>, path: PathBuf) -> Res<Tree> {
-    archive::import(&mut *state.db()?, &state.docs_dir, &path)
+async fn import_file(app: tauri::AppHandle, state: S<'_>, path: String) -> Res<Tree> {
+    files::read_import(&app, &path, |p| archive::import(&mut *state.db()?, &state.docs_dir, p))
 }
 
 // ---------- Synchronisation par dossier partagé (voir src-tauri/src/sync.rs) ----------
@@ -604,12 +611,17 @@ fn serve_document(app: &tauri::AppHandle, uri_path: &str) -> tauri::http::Respon
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Mises à jour : voir src/lib/updates.tsx et docs/MISES-A-JOUR.md (sur Android, c'est le magasin
+    // d'applications ou un nouvel APK qui s'en charge)
+    #[cfg(desktop)]
+    let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init());
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        // Mises à jour : voir src/lib/updates.tsx et docs/MISES-A-JOUR.md
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_fs::init())
         .register_uri_scheme_protocol("doc", |ctx, request| serve_document(ctx.app_handle(), request.uri().path()))
         // tuiles de la carte : tuile://localhost/<z>/<x>/<y>.png, gardées en cache sur l'ordinateur
         .register_asynchronous_uri_scheme_protocol("tuile", |ctx, request, responder| {

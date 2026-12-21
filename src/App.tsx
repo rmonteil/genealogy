@@ -1,6 +1,7 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import Icon from './components/Icon'
+import Modal from './components/Modal'
 import type { IconName } from './components/icons'
 import { UiProvider } from './components/ui'
 import { installRipple } from './lib/ripple'
@@ -95,12 +96,13 @@ function AppRoutes() {
 /**
  * Barre de navigation : 8 entrées au plus (voir docs/AUDIT-UX.md). Un nouvel outil va dans l'écran
  * qui lui correspond, pas dans un nouvel onglet. `also` : écrans enfants qui allument l'onglet.
+ * `phone` : gardé dans la barre du bas sur téléphone ; les autres sont dans « Plus ».
  */
-const DESTINATIONS: Array<{ to: string; label: string; icon: IconName; iconOn: IconName; also?: string[] }> = [
-  { to: '', label: 'Arbre', icon: 'tree', iconOn: 'tree-fill', also: ['personne'] },
+const DESTINATIONS: Array<{ to: string; label: string; icon: IconName; iconOn: IconName; also?: string[]; phone?: boolean }> = [
+  { phone: true, to: '', label: 'Arbre', icon: 'tree', iconOn: 'tree-fill', also: ['personne'] },
   { to: 'lignees', label: 'Lignées', icon: 'fan', iconOn: 'fan' },
-  { to: 'decouvrir', label: 'Découvrir', icon: 'explore', iconOn: 'explore-fill', also: ['parente', 'rapports', 'connues', 'statistiques', 'impression'] },
-  { to: 'documents', label: 'Documents', icon: 'folder', iconOn: 'folder-fill', also: ['sources'] },
+  { phone: true, to: 'decouvrir', label: 'Découvrir', icon: 'explore', iconOn: 'explore-fill', also: ['parente', 'rapports', 'connues', 'statistiques', 'impression'] },
+  { phone: true, to: 'documents', label: 'Documents', icon: 'folder', iconOn: 'folder-fill', also: ['sources'] },
   { to: 'carte', label: 'Carte', icon: 'map', iconOn: 'map-fill' },
   { to: 'recherches', label: 'Recherches', icon: 'lightbulb', iconOn: 'lightbulb-fill' },
   { to: 'verifier', label: 'Vérifier', icon: 'fact-check', iconOn: 'fact-check-fill', also: ['fusionner'] },
@@ -135,7 +137,7 @@ function TreeRoute() {
           {DESTINATIONS.map((d) => {
             const isActive = active === d.to
             return (
-              <Link key={d.label} to={d.to ? `${base}/${d.to}` : base} className={isActive ? 'nav-item on' : 'nav-item'} aria-current={isActive ? 'page' : undefined}>
+              <Link key={d.label} to={d.to ? `${base}/${d.to}` : base} className={['nav-item', isActive && 'on', !d.phone && 'secondary'].filter(Boolean).join(' ')} aria-current={isActive ? 'page' : undefined}>
                 <span className="indicator">
                   <Icon name={isActive ? d.iconOn : d.icon} />
                 </span>
@@ -143,6 +145,7 @@ function TreeRoute() {
               </Link>
             )
           })}
+          <MoreDestinations base={base} active={active} />
         </nav>
         <div className="content" id="contenu" tabIndex={-1}>
           <Outlet />
@@ -152,5 +155,38 @@ function TreeRoute() {
       </SyncProvider>
       </ChangePreviewProvider>
     </TreeProvider>
+  )
+}
+
+/** Bouton « Plus » de la barre du bas (téléphone) : les destinations qui n'y tiennent pas. */
+function MoreDestinations({ base, active }: { base: string; active: string }) {
+  const [open, setOpen] = useState(false)
+  const others = DESTINATIONS.filter((d) => !d.phone)
+  const current = others.some((d) => d.to === active)
+  return (
+    <>
+      <button className={current ? 'nav-item nav-more on' : 'nav-item nav-more'} onClick={() => setOpen(true)} aria-haspopup="dialog">
+        <span className="indicator">
+          <Icon name="more" />
+        </span>
+        <span className="label">Plus</span>
+      </button>
+      {open && (
+        <Modal title="Aller à…" onClose={() => setOpen(false)}>
+          <ul className="list">
+            {others.map((d) => (
+              <li key={d.label}>
+                <Link to={`${base}/${d.to}`} className="list-item ripple" onClick={() => setOpen(false)}>
+                  <span className="list-icon"><Icon name={d.icon} /></span>
+                  <span className="text">
+                    <span className="headline">{d.label}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Modal>
+      )}
+    </>
   )
 }

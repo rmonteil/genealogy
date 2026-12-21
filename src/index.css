@@ -2546,6 +2546,30 @@ body:has(.update-banner) .snackbar {
   margin: 16px 0;
 }
 
+.reading-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 16px 0 0;
+  color: var(--md-on-surface-variant);
+}
+.reading-badge {
+  font: var(--md-label-large);
+  padding: 4px 12px;
+  border-radius: var(--md-shape-full);
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+}
+.reading-badge.ok {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+.reading-pick select {
+  min-height: 48px;
+  font: var(--md-body-large);
+}
+
 /* ---------- Fusionner deux fiches ---------- */
 .merge-page {
   display: grid;

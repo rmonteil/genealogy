@@ -148,6 +148,24 @@ Absent des anciennes sauvegardes (il est alors vide).
   `""` (une personne), `a-verifier` (une IA, pas encore relue) ou `verifiee` (une IA, puis relue sur l’image).
   Absent des sauvegardes plus anciennes : vaut alors `""`.
 
+### Lectures d’actes par une IA (`readings`, facultatif)
+
+Les transcriptions faites par *Aide à la lecture*, gardées pour ne pas redemander. Absent des anciennes sauvegardes
+(il est alors vide).
+
+```json
+"readings": [
+  {
+    "id": "r1", "tree_id": "t1", "document_id": "d1", "tool": "Claude",
+    "text": "TRANSCRIPTION\nL’an mil huit cent…", "status": "a-verifier", "created_at": "2026-12-21T11:30:00.000Z"
+  }
+]
+```
+
+- `document_id` : le document lu (une lecture dont le document manque est ignorée) ; `tool` : l’outil qui a lu ;
+  `text` : la réponse complète (transcription puis résumé) ; `status` : `a-verifier` (pas encore relue) ou `verifiee`
+  (relue par une personne sur l’image).
+
 ## GEDCOM
 
 Correspondances propres à l’application, en plus des balises habituelles (`NAME`, `SEX`, `BIRT`, `DEAT`, `OCCU`, `NOTE`,

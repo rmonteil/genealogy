@@ -8,8 +8,10 @@
 //! Le document est copié dans un dossier temporaire ; Claude Code n'a que l'outil de
 //! lecture de fichiers (pas de commandes, pas d'écriture, pas de web) et ne voit que ce dossier.
 
-use crate::db::Res;
-use serde::Serialize;
+use crate::db::{err, new_id, now, Res};
+use rusqlite::{params, Connection};
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -178,6 +180,117 @@ pub async fn read_document(file: &Path, ext: &str, title: &str, kind: &str) -> R
     result
 }
 
+// ---------- Lectures gardées ----------
+// Chaque lecture faite par un outil d'IA est enregistrée avec son document, pour ne pas
+// avoir à la redemander. Elle reste « à vérifier » tant qu'on ne l'a pas relue sur l'original.
+// La table est suivie par l'historique (donc annulable et synchronisée) et fait partie
+// des sauvegardes .zip.
+
+const SCHEMA: &str = r#"
+create table if not exists document_readings (
+  id          text primary key,
+  tree_id     text not null references trees(id) on delete cascade,
+  document_id text not null references documents(id) on delete cascade,
+  tool        text not null,
+  text        text not null,
+  status      text not null default 'a-verifier' check (status in ('a-verifier', 'verifiee')),
+  created_at  text not null
+);
+create index if not exists document_readings_doc on document_readings(document_id);
+"#;
+
+pub fn init(conn: &Connection) -> Res<()> {
+    conn.execute_batch(SCHEMA).map_err(err)
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(default)]
+pub struct Reading {
+    pub id: String,
+    pub tree_id: String,
+    pub document_id: String,
+    /// outil qui a lu : « Claude » (par Claude Code)
+    pub tool: String,
+    pub text: String,
+    /// « a-verifier » ou « verifiee »
+    pub status: String,
+    pub created_at: String,
+}
+
+fn from_row(r: &rusqlite::Row) -> rusqlite::Result<Reading> {
+    Ok(Reading {
+        id: r.get("id")?,
+        tree_id: r.get("tree_id")?,
+        document_id: r.get("document_id")?,
+        tool: r.get("tool")?,
+        text: r.get("text")?,
+        status: r.get("status")?,
+        created_at: r.get("created_at")?,
+    })
+}
+
+pub fn insert(conn: &Connection, r: &Reading) -> Res<()> {
+    let status = if r.status == "verifiee" { "verifiee" } else { "a-verifier" };
+    conn.execute(
+        "insert into document_readings (id, tree_id, document_id, tool, text, status, created_at)
+         values (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![r.id, r.tree_id, r.document_id, r.tool, r.text, status, r.created_at],
+    )
+    .map_err(err)?;
+    Ok(())
+}
+
+/// Garde une nouvelle lecture d'un document (la plus récente est montrée en premier).
+pub fn save(conn: &Connection, tree_id: &str, document_id: &str, tool: &str, text: &str) -> Res<Reading> {
+    let r = Reading {
+        id: new_id(),
+        tree_id: tree_id.into(),
+        document_id: document_id.into(),
+        tool: tool.into(),
+        text: text.trim().into(),
+        status: "a-verifier".into(),
+        created_at: now(),
+    };
+    insert(conn, &r)?;
+    Ok(r)
+}
+
+fn query(conn: &Connection, sql: &str, arg: &str) -> Res<Vec<Reading>> {
+    let mut st = conn.prepare(sql).map_err(err)?;
+    let rows = st.query_map([arg], from_row).map_err(err)?;
+    rows.collect::<Result<_, _>>().map_err(err)
+}
+
+/// Lectures d'un document, la plus récente d'abord.
+pub fn list(conn: &Connection, document_id: &str) -> Res<Vec<Reading>> {
+    query(conn, "select * from document_readings where document_id = ?1 order by created_at desc, rowid desc", document_id)
+}
+
+/// Toutes les lectures d'un arbre (sauvegarde .zip).
+pub fn load_all(conn: &Connection, tree_id: &str) -> Res<Vec<Reading>> {
+    query(conn, "select * from document_readings where tree_id = ?1 order by created_at, rowid", tree_id)
+}
+
+pub fn set_status(conn: &Connection, id: &str, status: &str) -> Res<()> {
+    if !["a-verifier", "verifiee"].contains(&status) {
+        return Err(format!("État inconnu : {status}"));
+    }
+    let n = conn.execute("update document_readings set status = ?2 where id = ?1", params![id, status]).map_err(err)?;
+    if n == 0 {
+        return Err("Cette lecture n’existe plus.".into());
+    }
+    Ok(())
+}
+
+/// Reprend les lectures d'une sauvegarde, avec les nouveaux identifiants des documents.
+pub fn import_into(conn: &Connection, tree_id: &str, readings: &[Reading], did: &HashMap<String, String>) -> Res<()> {
+    for r in readings {
+        let Some(doc) = did.get(&r.document_id) else { continue };
+        insert(conn, &Reading { id: new_id(), tree_id: tree_id.into(), document_id: doc.clone(), ..r.clone() })?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -225,5 +338,32 @@ printf '%s' '{\"is_error\":false,\"result\":\"TRANSCRIPTION ok\"}'\n",
         let r = tauri::async_runtime::block_on(read_document(&doc, "jpg", "Naissance", "acte"));
         std::env::set_var("PATH", old);
         assert_eq!(r.unwrap(), "TRANSCRIPTION ok");
+    }
+
+    #[test]
+    fn lectures_gardees() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::db::init(&conn).unwrap();
+        let tree = crate::db::create_tree(&conn, "Famille").unwrap();
+        conn.execute(
+            "insert into documents (id, tree_id, title, kind, description, doc_date, storage_path, mime_type, size_bytes, created_at)
+             values ('d1', ?1, 'Acte', 'acte', '', '', 'x.jpg', 'image/jpeg', 1, '')",
+            [&tree.id],
+        )
+        .unwrap();
+        let (first, change) = crate::history::record(&mut conn, "Lecture", "ia", |c| save(c, &tree.id, "d1", "Claude", " premier ")).unwrap();
+        assert!(change.is_some(), "la lecture figure dans l'historique");
+        assert_eq!(first.text, "premier");
+        assert_eq!(first.status, "a-verifier");
+        save(&conn, &tree.id, "d1", "Claude", "second").unwrap();
+        let l = list(&conn, "d1").unwrap();
+        assert_eq!(l.len(), 2);
+        assert_eq!(l[0].text, "second");
+        set_status(&conn, &first.id, "verifiee").unwrap();
+        assert!(set_status(&conn, &first.id, "autre").is_err());
+        assert_eq!(load_all(&conn, &tree.id).unwrap().len(), 2);
+        // le document supprimé emporte ses lectures
+        conn.execute("delete from documents where id = 'd1'", []).unwrap();
+        assert!(list(&conn, "d1").unwrap().is_empty());
     }
 }

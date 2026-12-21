@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import {
   claudeStatus,
+  listDocumentReadings,
   guessKind,
   MAX_FILE_MB,
   openDocument,
@@ -84,9 +85,12 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
   const [addId, setAddId] = useState('')
   const [reading, setReading] = useState(false)
   const [claude, setClaude] = useState(false)
+  const [saved, setSaved] = useState(0)
   useEffect(() => {
-    if (isImage(doc) || isPdf(doc)) claudeStatus().then((c) => setClaude(!!c))
-  }, [doc])
+    if (!isImage(doc) && !isPdf(doc)) return
+    claudeStatus().then((c) => setClaude(!!c))
+    listDocumentReadings(doc.id).then((r) => setSaved(r.length)).catch(() => setSaved(0))
+  }, [doc, reading])
 
   const linked = data.documentPersons.filter((dp) => dp.document_id === doc.id).map((dp) => dp.person_id)
   const others = data.persons
@@ -119,10 +123,10 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
             </div>
           )}
           <div className="form-actions">
-            {claude && (
+            {(claude || saved > 0) && (
               <button className="tonal" onClick={() => setReading(true)}>
                 <Icon name="description" />
-                Aide à la lecture
+                {saved > 0 ? 'Voir la lecture' : 'Aide à la lecture'}
               </button>
             )}
             <button onClick={() => openDocument(doc).catch((e: Error) => snackbar(e.message))}>

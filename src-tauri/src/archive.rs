@@ -32,12 +32,16 @@ struct Manifest {
     /// sources structurées et citations ; absentes des anciennes sauvegardes
     #[serde(default)]
     sources: Sources,
+    /// lectures d'actes faites par un outil d'IA ; absentes des anciennes sauvegardes
+    #[serde(default)]
+    readings: Vec<crate::reading::Reading>,
 }
 
 pub fn export_zip(conn: &Connection, docs_dir: &Path, tree_id: &str, dest: &Path) -> Res<()> {
     let data = db::load_tree(conn, tree_id)?;
     let ws = workspace::load(conn, tree_id)?;
     let src = sources::load(conn, tree_id)?;
+    let readings = crate::reading::load_all(conn, tree_id)?;
     let tmp = dest.with_extension("zip.partiel");
     let result = (|| -> Res<()> {
         let mut zip = zip::ZipWriter::new(File::create(&tmp).map_err(err)?);
@@ -61,6 +65,7 @@ pub fn export_zip(conn: &Connection, docs_dir: &Path, tree_id: &str, dest: &Path
             data,
             workspace: ws,
             sources: src,
+            readings,
         };
         zip.start_file("arbre.json", opts).map_err(err)?;
         zip.write_all(serde_json::to_string_pretty(&manifest).map_err(err)?.as_bytes())
@@ -186,6 +191,7 @@ fn import_zip(conn: &mut Connection, docs_dir: &Path, path: &Path) -> Res<Tree> 
     let data = manifest.data;
     let ws = manifest.workspace;
     let src = manifest.sources;
+    let readings = manifest.readings;
 
     // Nouveaux identifiants partout : on peut importer deux fois la même sauvegarde.
     let tx = conn.transaction().map_err(err)?;
@@ -273,6 +279,7 @@ fn import_zip(conn: &mut Connection, docs_dir: &Path, path: &Path) -> Res<Tree> 
         }
         workspace::import_into(&tx, &tree.id, &ws, &pid, &did)?;
         sources::import_into(&tx, &tree.id, &src, &pid, &did)?;
+        crate::reading::import_into(&tx, &tree.id, &readings, &did)?;
         Ok(())
     })();
 
@@ -345,6 +352,7 @@ mod tests {
         let mut m = serde_json::Map::new();
         m.insert("photo_document_id".into(), d.id.clone().into());
         db::update_person(&c, &a.id, &m).unwrap();
+        crate::reading::save(&c, &t.id, &d.id, "Claude", "TRANSCRIPTION\nL'an mil…").unwrap();
 
         let zip_path = dir.path().join("sauvegarde.zip");
         export_zip(&c, &docs, &t.id, &zip_path).unwrap();
@@ -361,6 +369,9 @@ mod tests {
         assert!(data.tree.root_person_id.is_some());
         let copy = std::fs::read(storage::resolve(&docs, &data.documents[0].storage_path).unwrap()).unwrap();
         assert_eq!(copy, b"contenu de la photo");
+        let lus = crate::reading::list(&c, &data.documents[0].id).unwrap();
+        assert_eq!(lus.len(), 1, "la lecture suit le document dans la sauvegarde");
+        assert_eq!(lus[0].tree_id, t2.id);
 
         // GEDCOM seul
         let ged = dir.path().join("Dupont.ged");

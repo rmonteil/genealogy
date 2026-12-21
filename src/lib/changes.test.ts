@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeRows, formatWhen, type RowChange } from './changes'
+import { describeRows, formatWhen, groupLines, type RowChange } from './changes'
 import type { TreeData } from './types'
 
 const person = (id: string, first: string, extra: Record<string, unknown> = {}) => ({
@@ -63,5 +63,20 @@ describe('formatWhen', () => {
     const now = new Date(2026, 11, 21, 15, 0)
     expect(formatWhen(new Date(2026, 11, 21, 9, 5).toISOString(), now)).toBe('aujourd’hui à 9 h 05')
     expect(formatWhen(new Date(2026, 11, 20, 18, 30).toISOString(), now)).toBe('hier à 18 h 30')
+  })
+})
+
+describe('groupLines', () => {
+  it('regroupe un long aperçu : suppressions, modifications, puis ajouts', () => {
+    const rows: RowChange[] = [
+      { tbl: 'parent_links', op: 'insert', key: {}, before: null, after: { parent_id: 'b', child_id: 'a' } },
+      { tbl: 'persons', op: 'insert', key: {}, before: null, after: person('b', 'Paul') },
+      { tbl: 'persons', op: 'insert', key: {}, before: null, after: person('c', 'Marie') },
+      { tbl: 'persons', op: 'update', key: {}, before: person('a', 'Jean'), after: person('a', 'Jean', { birth_date: '1888' }) },
+      { tbl: 'finds', op: 'delete', key: {}, before: { title: 'Note' }, after: null },
+    ]
+    const groups = groupLines(describeRows(rows, data))
+    expect(groups.map((g) => g.title)).toEqual(['1 autre suppression', '1 fiche modifiée', '2 nouvelles personnes', '1 nouveau lien de parenté'])
+    expect(groups.flatMap((g) => g.lines)).toHaveLength(rows.length)
   })
 })

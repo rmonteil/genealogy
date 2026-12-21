@@ -121,10 +121,10 @@
   --md-title-small: 500 0.875rem/1.25rem var(--md-font);
   --md-body-large: 400 1rem/1.5rem var(--md-font);
   --md-body-medium: 400 0.875rem/1.25rem var(--md-font);
-  --md-body-small: 400 0.75rem/1rem var(--md-font);
+  --md-body-small: 400 max(0.75rem, 14px)/1.35 var(--md-font);
   --md-label-large: 500 0.875rem/1.25rem var(--md-font);
-  --md-label-medium: 500 0.75rem/1rem var(--md-font);
-  --md-label-small: 500 0.6875rem/1rem var(--md-font);
+  --md-label-medium: 500 max(0.75rem, 14px)/1.35 var(--md-font);
+  --md-label-small: 500 max(0.6875rem, 14px)/1.35 var(--md-font);
 
   --md-shape-xs: 4px;
   --md-shape-sm: 8px;

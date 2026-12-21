@@ -153,7 +153,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       } else {
         const devices = [...new Set(inc.entries.map((e) => e.device_name))].join(', ')
         const n = inc.entries.length
-        const both = describeRows(inc.conflicts, data).map((l) => l.title)
+        const titles = describeRows(inc.conflicts, data).map((l) => l.title)
+        const both = titles.length > 6 ? [...titles.slice(0, 5), `et ${titles.length - 5} autres`] : titles
         const intro =
           `${n} modification${n > 1 ? 's' : ''} faite${n > 1 ? 's' : ''} sur ${devices}. Vérifiez-les avant de les enregistrer ; vous pourrez les annuler depuis l’historique.` +
           (both.length

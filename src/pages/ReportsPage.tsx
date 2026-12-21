@@ -188,7 +188,7 @@ export default function ReportsPage() {
             « Imprimer » ouvre la fenêtre d’impression de l’ordinateur : choisissez votre imprimante, ou « Enregistrer en PDF » pour garder un fichier.
           </p>
         </aside>
-        <div className="report-preview">{doc}</div>
+        <div className="report-preview" tabIndex={0} role="region" aria-label="Aperçu du rapport">{doc}</div>
       </div>
       <PrintPortal>{doc}</PrintPortal>
     </main>

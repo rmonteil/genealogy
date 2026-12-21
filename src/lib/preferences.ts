@@ -14,6 +14,11 @@ export function getTextSize(): number {
   return Number.isInteger(i) && i >= 0 && i < TEXT_SIZES.length ? i : 1
 }
 
+/** Les cartes de l'arbre sont dessinées pour le texte « Grand » (18 px) : au-delà, c'est l'arbre qu'on agrandit. */
+export function cardZoom(): number {
+  return Math.max(1, TEXT_SIZES[getTextSize()].px / 18)
+}
+
 export function setTextSize(i: number) {
   localStorage.setItem('text.size', String(i))
   applyPreferences()

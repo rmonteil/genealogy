@@ -15,6 +15,8 @@
    faisait déborder toute la page vers la droite). */
 .sources-page,
 .check-page,
+.check-list,
+.check-item,
 .workspace,
 .modal-body {
   grid-template-columns: minmax(0, 1fr);
@@ -223,11 +225,16 @@ button.list-item,
     padding-bottom: var(--inset-bottom);
   }
 
+  .modal-head h2 {
+    white-space: normal;
+  }
+
   .modal-body {
     padding: 8px var(--gutter) 24px;
   }
 
-  .modal-body .form-actions {
+  .modal-body .form-actions,
+  .modal-body .preview-actions {
     position: sticky;
     bottom: 0;
     z-index: 1;
@@ -244,6 +251,41 @@ button.list-item,
 
   .dialog-actions {
     flex-wrap: wrap;
+  }
+
+  /* Aperçu avant / après : le nom du champ au-dessus de ses deux valeurs, au lieu de trois colonnes trop étroites */
+  .change-fields,
+  .change-fields tbody,
+  .change-fields tbody :is(tr, th, td) {
+    display: block;
+    width: auto;
+  }
+
+  .change-fields tbody tr {
+    padding: 6px 0;
+    border-top: 1px solid var(--md-outline-variant);
+  }
+
+  .change-fields tbody :is(th, td) {
+    padding: 0;
+    border-top: none;
+  }
+
+  .change-fields thead {
+    display: none;
+  }
+
+  .change-fields td.before::before {
+    content: 'Avant : ';
+  }
+
+  .change-fields td.before + td.after::before {
+    content: 'Après : ';
+  }
+
+  /* L'échelle de la carte passait sous la mention des auteurs, qui prend toute la largeur */
+  .map-canvas .leaflet-control-scale {
+    display: none;
   }
 
   /* Choix exclusifs (segmented) : la coche prend trop de place, la couleur suffit à montrer le choix */

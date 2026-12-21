@@ -1,6 +1,7 @@
 import { ageBetween, formatDate, parseDate } from './dates'
 import { childrenSorted, fullName, orderedParents, partners, siblings, unionBetween, type FamilyIndex } from './family'
-import { eventsBetween } from './history'
+import { staysOf } from './countries'
+import { eventsDuring } from './history'
 import type { DocumentRow, Person } from './types'
 
 /**
@@ -123,11 +124,11 @@ export function lifeStory(index: FamilyIndex, personId: string, documents: Docum
   // ---------- Dans l'histoire ----------
   if (birth.year) {
     const end = death.year ?? (p.is_deceased ? birth.year + 70 : new Date().getFullYear())
-    const big = eventsBetween(birth.year, end).filter((h) => /guerre|république|révolution|empire|grippe|covid/i.test(h.title))
+    const big = eventsDuring(end >= birth.year ? staysOf(index, personId, birth.year, end) : []).filter((h) => /guerre|république|révolution|empire|royaume|indépendance|annexion|grippe|covid/i.test(h.title))
     const lines = big.slice(0, 5).map((h) => {
       const age = h.year - birth.year!
       const ageText = age <= 0 ? 'l’année de sa naissance' : `${il} a ${age} an${age > 1 ? 's' : ''}`
-      const mobilised = /guerre/i.test(h.title) && p.sex === 'M' && age >= 18 && age <= 45 ? ` ${Il} a l’âge d’être mobilisé.` : ''
+      const mobilised = /guerre/i.test(h.title) && h.drafted !== false && p.sex === 'M' && age >= 18 && age <= 45 ? ` ${Il} a l’âge d’être mobilisé.` : ''
       return `${h.year}${h.end ? `-${h.end}` : ''}, ${h.title} : ${ageText}.${mobilised}`
     })
     if (lines.length) {

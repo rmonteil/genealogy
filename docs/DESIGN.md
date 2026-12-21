@@ -24,6 +24,9 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
 - **Arbre par dates** (`src/lib/timeLayout.ts`) : le haut d'une carte tombe sur l'année de naissance, à échelle constante.
   Une année estimée (`src/lib/birthYears.ts`) est toujours signalée, n'est jamais enregistrée, et n'est pas écrite pour
   une personne peut-être vivante. Les cases « Ajouter… » n'existent que dans l'arbre par générations.
+- **Frise de vie** (`src/lib/countries.ts`, `src/lib/history.ts`) : les événements historiques suivent le pays où la personne
+  vivait, déduit des lieux écrits dans l'arbre (rien en ligne, rien d'enregistré). Départ non daté : les deux pays sont
+  montrés et l'écran le dit. Une vie en France n'affiche aucune mention de pays. Nouveau pays : une liste dans `history.ts`.
 - **Choix exclusif** : `.segmented` ; filtres : `.chip` ; listes : `.list` > `.list-item`.
 
 ## Écarts assumés par rapport à Robliv (public âgé)

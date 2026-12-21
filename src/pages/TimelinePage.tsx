@@ -8,7 +8,7 @@ import { useUi } from '../components/ui'
 import { openDocument } from '../lib/api'
 import { formatDate } from '../lib/dates'
 import { fullName, lifeSpan } from '../lib/family'
-import { lifeTimeline, type TimelineItem, type TimelineKind } from '../lib/timeline'
+import { historyNote, lifeTimeline, type TimelineItem, type TimelineKind } from '../lib/timeline'
 import { useTree } from '../lib/TreeContext'
 import '../styles/frise.css'
 
@@ -32,6 +32,7 @@ export default function TimelinePage() {
   const person = personId ? index.byId.get(personId) : undefined
   const docs = person ? documentsOf(person.id) : []
   const items = useMemo(() => (person ? lifeTimeline(index, person.id, docs, { history }) : []), [index, person, docs, history])
+  const note = person && history ? historyNote(index, person.id, items) : ''
   const treeUrl = `/arbre/${data.tree.id}`
 
   if (!person) {
@@ -74,6 +75,12 @@ export default function TimelinePage() {
             Événements historiques
           </button>
         </header>
+        {note && (
+          <p className="supporting-text timeline-note">
+            <Icon name="public" size={20} />
+            <span>{note}</span>
+          </p>
+        )}
 
         {items.filter((i) => i.kind !== 'histoire').length === 0 ? (
           <div className="empty-state">
@@ -90,6 +97,7 @@ export default function TimelinePage() {
                   <span className="timeline-icon"><Icon name={icons[it.kind]} size={20} /></span>
                   <span className="timeline-text">
                     <span className="timeline-title">{it.title}</span>
+                    {it.country && <span className="timeline-date">{it.country}</span>}
                     {it.date && formatDate(it.date) !== String(it.year) && <span className="timeline-date">{formatDate(it.date)}</span>}
                     {it.detail && <span className="timeline-detail">{it.detail}</span>}
                   </span>

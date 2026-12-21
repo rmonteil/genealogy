@@ -1,6 +1,7 @@
 import { parseDate, type ParsedDate } from './dates'
 import { childrenSorted, fullName, orderedParents, partners, unionBetween, type FamilyIndex } from './family'
-import { eventsBetween } from './history'
+import { describeStays, staysOf, TERRITORY_LABEL, type Stay } from './countries'
+import { eventsDuring } from './history'
 import type { DocumentRow, UnionKind } from './types'
 
 export type TimelineKind = 'naissance' | 'union' | 'enfant' | 'deces' | 'famille' | 'document' | 'histoire'
@@ -22,6 +23,8 @@ export interface TimelineItem {
   documentId?: string
   /** période : année de fin */
   end?: number
+  /** pays d'un événement historique, quand la vie ne se passe pas entièrement en France */
+  country?: string
 }
 
 const unionWord: Record<UnionKind, string> = { mariage: 'Mariage', pacs: 'PACS', union: 'Union', autre: 'Union' }
@@ -31,6 +34,20 @@ function ageAt(birth: ParsedDate, at: ParsedDate): number | null {
   let age = at.year - birth.year
   if (birth.month && at.month && (at.month < birth.month || (at.month === birth.month && birth.day && at.day && at.day < birth.day))) age -= 1
   return age >= 0 ? age : null
+}
+
+/** Pays successifs d'une vie, entre les années de la frise (vide si aucune date n'est connue). */
+function staysBetween(index: FamilyIndex, personId: string, years: number[], now = new Date().getFullYear()): Stay[] {
+  const p = index.byId.get(personId)
+  if (!p) return []
+  const from = parseDate(p.birth_date).year ?? Math.min(...years)
+  const to = parseDate(p.death_date).year ?? (p.is_deceased ? Math.max(from, ...years) : now)
+  return Number.isFinite(from) && Number.isFinite(to) && from <= to ? staysOf(index, personId, from, to) : []
+}
+
+/** Explique d'où viennent les événements historiques de la frise ; vide pour une vie passée en France. */
+export function historyNote(index: FamilyIndex, personId: string, items: TimelineItem[]): string {
+  return describeStays(staysBetween(index, personId, items.filter((i) => i.kind !== 'histoire').map((i) => i.year)))
 }
 
 /**
@@ -94,19 +111,26 @@ export function lifeTimeline(
   push('deces', p.death_date, `Décès${p.death_place ? ` à ${p.death_place}` : ''}`)
 
   if (opts.history) {
-    const known = items.map((i) => i.year)
-    const from = birth.year ?? Math.min(...known)
-    const now = opts.now ?? new Date().getFullYear()
-    const to = death.year ?? (p.is_deceased ? Math.max(...known) : now)
-    if (Number.isFinite(from) && Number.isFinite(to)) {
-      for (const h of eventsBetween(from, to)) {
-        const age = birth.year && h.year >= birth.year ? h.year - birth.year : null
-        let detail = h.detail
-        if (/guerre/i.test(h.title) && p.sex === 'M' && age !== null && age >= 18 && age <= 45) {
-          detail = `${detail ? `${detail} ` : ''}Il avait l’âge d’être mobilisé.`
-        }
-        items.push({ key: `h${h.year}-${h.title}`, kind: 'histoire', year: h.year, end: h.end, date: '', order: -1, title: h.title, detail, age })
+    const stays = staysBetween(index, personId, items.map((i) => i.year), opts.now)
+    const abroad = describeStays(stays) !== ''
+    for (const h of eventsDuring(stays)) {
+      const age = birth.year && h.year >= birth.year ? h.year - birth.year : null
+      let detail = h.detail
+      if (/guerre/i.test(h.title) && h.drafted !== false && p.sex === 'M' && age !== null && age >= 18 && age <= 45) {
+        detail = `${detail ? `${detail} ` : ''}Il avait l’âge d’être mobilisé.`
       }
+      items.push({
+        key: `h${h.year}-${h.country ?? 'monde'}-${h.title}`,
+        kind: 'histoire',
+        year: h.year,
+        end: h.end,
+        date: '',
+        order: -1,
+        title: h.title,
+        detail,
+        age,
+        country: abroad && h.country ? TERRITORY_LABEL[h.country] : undefined,
+      })
     }
   }
   return items.sort((a, b) => a.year - b.year || a.order - b.order)

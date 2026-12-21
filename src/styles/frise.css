@@ -31,6 +31,18 @@
   margin: 0;
 }
 
+.timeline-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 0 var(--gutter) 16px;
+}
+
+.timeline-note .icon {
+  flex: none;
+}
+
 .timeline {
   list-style: none;
   margin: 0;

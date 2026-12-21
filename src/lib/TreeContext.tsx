@@ -8,7 +8,7 @@ interface TreeCtx {
   index: FamilyIndex
   canEdit: boolean
   reload: () => Promise<void>
-  /** photo de profil d'une personne (document) */
+  /** photo de profil d'une personne : celle choisie, sinon son premier portrait (photo où elle est seule) */
   photoOf: (personId: string) => DocumentRow | undefined
   documentsOf: (personId: string) => DocumentRow[]
 }
@@ -43,6 +43,14 @@ export function TreeProvider({ treeId, children }: { treeId: string; children: R
       if (!d) continue
       docsByPerson.set(dp.person_id, [...(docsByPerson.get(dp.person_id) ?? []), d])
     }
+    // sans photo de profil choisie : la première photo où la personne apparaît seule
+    const peopleOnDoc = new Map<string, number>()
+    for (const dp of data.documentPersons) peopleOnDoc.set(dp.document_id, (peopleOnDoc.get(dp.document_id) ?? 0) + 1)
+    const portraitOf = new Map<string, DocumentRow>()
+    for (const [personId, docs] of docsByPerson) {
+      const portrait = docs.find((d) => d.kind === 'photo' && d.mime_type.startsWith('image/') && peopleOnDoc.get(d.id) === 1)
+      if (portrait) portraitOf.set(personId, portrait)
+    }
     return {
       data,
       index,
@@ -50,7 +58,8 @@ export function TreeProvider({ treeId, children }: { treeId: string; children: R
       reload,
       photoOf: (id) => {
         const p = index.byId.get(id)
-        return p?.photo_document_id ? docById.get(p.photo_document_id) : undefined
+        const chosen = p?.photo_document_id ? docById.get(p.photo_document_id) : undefined
+        return chosen ?? portraitOf.get(id)
       },
       documentsOf: (id) => docsByPerson.get(id) ?? [],
     }

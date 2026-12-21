@@ -140,6 +140,7 @@ pub fn init(conn: &Connection) -> Res<()> {
             .map_err(err)?;
     }
     crate::workspace::init(conn)?;
+    crate::places::init(conn)?;
     // en dernier : l'historique suit les tables créées ci-dessus
     crate::history::init(conn)?;
     Ok(())

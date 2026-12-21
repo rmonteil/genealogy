@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useParams } from 'react-router-dom'
 import Icon from './components/Icon'
 import type { IconName } from './components/icons'
@@ -21,6 +21,9 @@ import BackupPage from './pages/BackupPage'
 import TreePage from './pages/TreePage'
 import TreesPage from './pages/TreesPage'
 import WorkspacePage from './pages/WorkspacePage'
+
+// la carte (Leaflet, fond du monde) n'est chargée qu'à la première ouverture
+const MapPage = lazy(() => import('./pages/MapPage'))
 
 export default function App() {
   useEffect(() => installRipple(), [])
@@ -59,6 +62,7 @@ function AppRoutes() {
         <Route path="lignees" element={<LineagePage />} />
         <Route path="parente" element={<KinshipPage />} />
         <Route path="documents" element={<DocumentsPage />} />
+        <Route path="carte" element={<Suspense fallback={<div className="page loading">Chargement de la carte…</div>}><MapPage /></Suspense>} />
         <Route path="recherches" element={<WorkspacePage />} />
         <Route path="connues" element={<FamousPage />} />
         <Route path="historique" element={<HistoryPage />} />
@@ -75,6 +79,7 @@ const DESTINATIONS: Array<{ to: string; label: string; icon: IconName; iconOn: I
   { to: 'lignees', label: 'Lignées', icon: 'fan', iconOn: 'fan' },
   { to: 'decouvrir', label: 'Découvrir', icon: 'explore', iconOn: 'explore-fill' },
   { to: 'documents', label: 'Documents', icon: 'folder', iconOn: 'folder-fill' },
+  { to: 'carte', label: 'Carte', icon: 'map', iconOn: 'map-fill' },
   { to: 'recherches', label: 'Recherches', icon: 'lightbulb', iconOn: 'lightbulb-fill' },
   { to: 'connues', label: 'Célébrités', icon: 'star', iconOn: 'star-fill' },
   { to: 'historique', label: 'Historique', icon: 'history', iconOn: 'history' },

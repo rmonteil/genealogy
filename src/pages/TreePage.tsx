@@ -13,6 +13,7 @@ import { newId } from '../lib/changes'
 import { fullName, lifeSpan } from '../lib/family'
 import { CARD_H, CARD_W, computeLayout, type PlaceholderKind } from '../lib/layout'
 import { useTree } from '../lib/TreeContext'
+import { useZoomPan } from '../lib/useZoomPan'
 
 const placeholderText: Record<PlaceholderKind, string> = {
   father: 'Ajouter le père',
@@ -34,7 +35,6 @@ export default function TreePage() {
   const navigate = useNavigate()
   const [ancestors, setAncestors] = useState(() => Number(localStorage.getItem('gen.up') ?? 3))
   const [descendants, setDescendants] = useState(() => Number(localStorage.getItem('gen.down') ?? 2))
-  const [zoom, setZoom] = useState(1)
   const [recenter, setRecenter] = useState(0)
   const [adding, setAdding] = useState<{ kind: PlaceholderKind; relativeId: string } | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -54,33 +54,19 @@ export default function TreePage() {
     [index, focusId, ancestors, descendants, canEdit],
   )
 
+  const { zoom, zoomRef, zoomAt, resetZoom, panHandlers } = useZoomPan(scroller, layout?.width)
+
   // recentre la vue sur la personne choisie
   useLayoutEffect(() => {
     const el = scroller.current
     if (!el || !layout) return
+    const z = zoomRef.current
     el.scrollTo({
-      left: layout.focusX * zoom - el.clientWidth / 2,
-      top: (layout.focusY + CARD_H / 2) * zoom - el.clientHeight / 2,
+      left: layout.focusX * z - el.clientWidth / 2,
+      top: (layout.focusY + CARD_H / 2) * z - el.clientHeight / 2,
       behavior: 'smooth',
     })
-  }, [layout, zoom, recenter])
-
-  // déplacement à la souris (cliquer-glisser sur le fond)
-  const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
-  const onPointerDown = (e: React.PointerEvent) => {
-    if ((e.target as HTMLElement).closest('button')) return
-    const el = scroller.current!
-    drag.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop }
-    el.setPointerCapture(e.pointerId)
-  }
-  const onPointerMove = (e: React.PointerEvent) => {
-    const d = drag.current
-    if (!d) return
-    const el = scroller.current!
-    el.scrollLeft = d.left - (e.clientX - d.x)
-    el.scrollTop = d.top - (e.clientY - d.y)
-  }
-  const onPointerUp = () => (drag.current = null)
+  }, [layout, recenter, zoomRef])
 
   const setFocus = (id: string) => setParams({ p: id })
   const openPerson = (id: string) => navigate(`/arbre/${data.tree.id}/personne/${id}`)
@@ -90,20 +76,20 @@ export default function TreePage() {
   }
 
   const docCount = documentsOf(focus.id).length
-  const zoomBy = (d: number) => setZoom((z) => Math.min(1.6, Math.max(0.4, +(z + d).toFixed(2))))
 
   return (
     <div className="tree-screen">
       <TopAppBar
         actions={
           <>
-            <button className="icon-button" onClick={() => zoomBy(-0.15)} aria-label="Dézoomer" title="Dézoomer">
+            <button className="icon-button" onClick={() => zoomAt(zoom / 1.2)} aria-label="Dézoomer" title="Dézoomer (Ctrl + molette)">
               <Icon name="zoom-out" />
             </button>
-            <button className="icon-button" onClick={() => zoomBy(0.15)} aria-label="Zoomer" title="Zoomer">
+            <button className="icon-button" onClick={() => zoomAt(zoom * 1.2)} aria-label="Zoomer" title="Zoomer (Ctrl + molette)">
               <Icon name="zoom-in" />
             </button>
-            <button className="icon-button" onClick={() => { setZoom(1); setRecenter((r) => r + 1) }} aria-label="Recentrer" title="Recentrer">
+            <span className="zoom-level" aria-live="polite">{Math.round(zoom * 100)} %</span>
+            <button className="icon-button" onClick={() => { resetZoom(); setRecenter((r) => r + 1) }} aria-label="Recentrer" title="Recentrer">
               <Icon name="focus" />
             </button>
           </>
@@ -161,17 +147,14 @@ export default function TreePage() {
             </label>
           </div>
           <p className="supporting-text hint">
-            Touchez une personne pour afficher sa famille. Faites glisser le fond pour vous déplacer.
+            Touchez une personne pour afficher sa famille. Faites glisser le fond pour vous déplacer, et Ctrl + molette pour zoomer.
           </p>
         </aside>
 
         <div
           className="tree-canvas"
           ref={scroller}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerUp}
+          {...panHandlers}
         >
           <div style={{ width: layout.width * zoom, height: layout.height * zoom, minWidth: '100%', minHeight: '100%', position: 'relative' }}>
             <div

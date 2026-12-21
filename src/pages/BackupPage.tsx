@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
-import { deleteTree, exportArchive, exportGedcom, renameTree } from '../lib/api'
+import { deleteTree, exportArchive, exportGedcom, exportSite, renameTree } from '../lib/api'
 import { useTree } from '../lib/TreeContext'
 
 export default function BackupPage() {
@@ -13,6 +13,26 @@ export default function BackupPage() {
   const [name, setName] = useState(data.tree.name)
   const [busy, setBusy] = useState<null | 'zip' | 'ged'>(null)
   const [error, setError] = useState<string | null>(null)
+  const [hideLiving, setHideLiving] = useState(true)
+  const [withDocs, setWithDocs] = useState(true)
+  const [siteBusy, setSiteBusy] = useState(false)
+  const [siteError, setSiteError] = useState<string | null>(null)
+
+  async function shareSite() {
+    setSiteBusy(true)
+    setSiteError(null)
+    try {
+      const r = await exportSite(data.tree, { hide_living: hideLiving, include_documents: withDocs })
+      if (r) {
+        const hidden = r.hidden ? `, dont ${r.hidden} vivante${r.hidden > 1 ? 's' : ''} réduite${r.hidden > 1 ? 's' : ''} au nom` : ''
+        snackbar(`Site familial enregistré : ${r.persons} personne${r.persons > 1 ? 's' : ''}${hidden}.`)
+      }
+    } catch (e) {
+      setSiteError((e as Error).message)
+    } finally {
+      setSiteBusy(false)
+    }
+  }
 
   async function run(kind: 'zip' | 'ged') {
     setBusy(kind)
@@ -67,6 +87,28 @@ export default function BackupPage() {
           </li>
         </ul>
         {error && <p className="error-text" role="alert">{error}</p>}
+
+        <h2 className="section-title">Partager avec la famille</h2>
+        <div className="settings-block stretch">
+          <p>
+            Crée un petit site à consulter dans un navigateur, sans installer l’application : fiches, liens de famille,
+            photos et documents, en lecture seule. Envoyez le fichier .zip (clé USB, e-mail, Dropbox…) ; il suffit de le
+            décompresser puis d’ouvrir <strong>index.html</strong>.
+          </p>
+          <label className="switch-row">
+            <span>Ne montrer que le nom des personnes vivantes</span>
+            <input type="checkbox" role="switch" className="switch" checked={hideLiving} onChange={(e) => setHideLiving(e.target.checked)} />
+          </label>
+          <label className="switch-row">
+            <span>Joindre les photos et documents</span>
+            <input type="checkbox" role="switch" className="switch" checked={withDocs} onChange={(e) => setWithDocs(e.target.checked)} />
+          </label>
+          <button disabled={siteBusy} onClick={shareSite}>
+            <Icon name="share" />
+            {siteBusy ? 'Création du site…' : 'Créer le site familial'}
+          </button>
+          {siteError && <p className="error-text" role="alert">{siteError}</p>}
+        </div>
 
         <h2 className="section-title">Arbre</h2>
         <div className="settings-block stretch">

@@ -7,6 +7,7 @@ mod archive;
 mod dates;
 mod db;
 mod gedcom;
+mod site;
 mod storage;
 mod workspace;
 
@@ -300,6 +301,11 @@ async fn export_gedcom(state: S<'_>, tree_id: String, dest: PathBuf) -> Res<()> 
 }
 
 #[tauri::command(rename_all = "snake_case")]
+async fn export_site(state: S<'_>, tree_id: String, dest: PathBuf, options: site::SiteOptions) -> Res<site::SiteSummary> {
+    site::export_site(&*state.db()?, &state.docs_dir, &tree_id, &dest, options)
+}
+
+#[tauri::command(rename_all = "snake_case")]
 async fn import_file(state: S<'_>, path: PathBuf) -> Res<Tree> {
     archive::import(&mut *state.db()?, &state.docs_dir, &path)
 }
@@ -372,6 +378,7 @@ pub fn run() {
             open_data_folder,
             export_archive,
             export_gedcom,
+            export_site,
             import_file,
             load_workspace,
             create_find,

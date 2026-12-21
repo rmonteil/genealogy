@@ -19,6 +19,7 @@ import { worthSearching } from '../lib/insee'
 import { searchLinks } from '../lib/searchLinks'
 import { kinship } from '../lib/kinship'
 import { useTree } from '../lib/TreeContext'
+import '../styles/frise.css'
 import type { Person, Union, UnionKind } from '../lib/types'
 
 const unionLabels: Record<UnionKind, string> = { mariage: 'Mariage', pacs: 'PACS', union: 'Union libre', autre: 'Union' }
@@ -171,13 +172,19 @@ export default function PersonPage() {
                 ))}
               </dl>
             )}
-            {person.wikipedia_url && (
-              <button className="tonal wiki-button" onClick={() => showWiki(person.wikipedia_url)}>
-                <Icon name="public" />
-                Voir sa page Wikipédia
-                <Icon name="open" size={18} />
+            <div className="person-actions">
+              <button className="tonal" onClick={() => navigate(`${treeUrl}/personne/${person.id}/frise`)}>
+                <Icon name="timeline" />
+                Frise de sa vie
               </button>
-            )}
+              {person.wikipedia_url && (
+                <button className="tonal wiki-button" onClick={() => showWiki(person.wikipedia_url)}>
+                  <Icon name="public" />
+                  Voir sa page Wikipédia
+                  <Icon name="open" size={18} />
+                </button>
+              )}
+            </div>
           </div>
         </header>
 

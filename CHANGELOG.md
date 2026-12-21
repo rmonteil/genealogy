@@ -1,5 +1,14 @@
 # Nouveautés
 
+## Prochaine version
+
+Synchroniser par Google Drive
+- **Partager sur Google Drive** : on se connecte une fois à son compte Google (la page de Google s'ouvre dans le
+  navigateur), puis l'arbre est synchronisé tout seul entre ses ordinateurs, sans installer Google Drive. Comme avant,
+  chaque modification reçue est montrée avant d'être enregistrée et peut être annulée depuis l'historique.
+- **Rejoindre** un arbre partagé : l'écran des arbres propose les arbres de votre Google Drive, ou un dossier partagé.
+- L'application ne voit que son propre dossier « Arbre de famille » dans Google Drive, rien d'autre.
+
 ## 0.3.0
 
 Plus simple à parcourir

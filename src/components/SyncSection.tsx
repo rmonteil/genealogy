@@ -1,18 +1,30 @@
 import { useEffect, useState } from 'react'
 import Icon from './Icon'
 import { useUi } from './ui'
-import { defaultDeviceName, renameDevice, shareTree, syncAvailable, unlinkSync, useSync } from '../lib/sync'
+import { GoogleConnect, useGoogleAccount } from './GoogleDrive'
+import {
+  defaultDeviceName,
+  isDriveLink,
+  renameDevice,
+  shareTree,
+  shareTreeOnDrive,
+  syncAvailable,
+  unlinkSync,
+  useSync,
+} from '../lib/sync'
 import { useTree } from '../lib/TreeContext'
 
-/** Écran Sauvegarde et partage : synchroniser l'arbre entre plusieurs ordinateurs. */
+/** Écran Sauvegarde et partage : synchroniser l'arbre entre plusieurs ordinateurs (Google Drive ou dossier partagé). */
 export default function SyncSection() {
   const { data } = useTree()
   const { status, busy, refresh, syncNow } = useSync()
   const { confirm, snackbar } = useUi()
+  const google = useGoogleAccount()
   const [deviceName, setDeviceName] = useState('')
-  const [working, setWorking] = useState(false)
+  const [working, setWorking] = useState<'drive' | 'dossier' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const link = status?.link
+  const onDrive = isDriveLink(link)
 
   useEffect(() => {
     if (link) setDeviceName(link.device_name)
@@ -21,11 +33,11 @@ export default function SyncSection() {
 
   if (!syncAvailable) return null
 
-  async function share() {
-    setWorking(true)
+  async function share(how: 'drive' | 'dossier') {
+    setWorking(how)
     setError(null)
     try {
-      const l = await shareTree(data.tree.id, deviceName)
+      const l = how === 'drive' ? await shareTreeOnDrive(data.tree.id, deviceName) : await shareTree(data.tree.id, deviceName)
       if (l) {
         await refresh()
         snackbar('Arbre partagé. Sur l’autre ordinateur : « Rejoindre un arbre partagé » sur l’écran des arbres.')
@@ -33,8 +45,12 @@ export default function SyncSection() {
     } catch (e) {
       setError((e as Error).message)
     } finally {
-      setWorking(false)
+      setWorking(null)
     }
+  }
+
+  async function reconnect() {
+    if (await google.connect()) await refresh()
   }
 
   return (
@@ -44,31 +60,84 @@ export default function SyncSection() {
         {!link ? (
           <>
             <p>
-              Pour travailler sur le même arbre depuis plusieurs ordinateurs (le vôtre, celui d’un frère, d’une cousine…), choisissez
-              un dossier partagé entre eux : Dropbox, Google Drive, OneDrive, ou un dossier réseau. Chaque modification y est déposée
-              ; sur les autres ordinateurs, elle est montrée avant d’être enregistrée, et peut être annulée. Aucun compte ni serveur
-              n’est nécessaire.
+              Pour travailler sur le même arbre depuis plusieurs ordinateurs (le vôtre, celui d’un frère, d’une cousine…). Chaque
+              modification est déposée en ligne ou dans un dossier commun ; sur les autres ordinateurs, elle est montrée avant
+              d’être enregistrée, et peut être annulée.
             </p>
             <label className="field">
               <span>Nom de cet ordinateur</span>
               <input value={deviceName} onChange={(e) => setDeviceName(e.target.value)} placeholder="ex. Ordinateur de Robin" />
             </label>
-            <button className="tonal" disabled={working || !deviceName.trim()} onClick={share}>
-              <Icon name="sync" />
-              {working ? 'Partage en cours…' : 'Partager dans un dossier…'}
+
+            {google.available && (
+              <>
+                <h3 className="section-title flush">Avec Google Drive</h3>
+                <p className="supporting-text">
+                  Le plus simple si vous avez un compte Google (Gmail) : connectez le même compte sur chaque ordinateur.
+                </p>
+                {!google.account ? (
+                  <GoogleConnect connecting={google.connecting} onConnect={google.connect} />
+                ) : (
+                  <>
+                    <p className="supporting-text">
+                      Connecté au compte <strong>{google.account.email}</strong>.
+                    </p>
+                    <div className="form-actions start">
+                      <button className="primary" disabled={working !== null || !deviceName.trim()} onClick={() => share('drive')}>
+                        <Icon name="sync" />
+                        {working === 'drive' ? 'Envoi de l’arbre sur Google Drive…' : 'Partager sur Google Drive'}
+                      </button>
+                      <button className="text" disabled={working !== null} onClick={google.disconnect}>
+                        Changer de compte
+                      </button>
+                    </div>
+                  </>
+                )}
+                {google.error && <p className="error-text" role="alert">{google.error}</p>}
+                <h3 className="section-title flush">Avec un dossier partagé</h3>
+              </>
+            )}
+            <p className="supporting-text">
+              Dropbox, OneDrive, Google Drive pour ordinateur, dossier réseau ou clé USB : utile aussi pour partager avec quelqu’un
+              qui a un autre compte. Aucun compte n’est nécessaire.
+            </p>
+            <button className="tonal" disabled={working !== null || !deviceName.trim()} onClick={() => share('dossier')}>
+              <Icon name="folder" />
+              {working === 'dossier' ? 'Partage en cours…' : 'Partager dans un dossier…'}
             </button>
           </>
         ) : (
           <>
-            <p>
-              Synchronisé avec le dossier <strong>{link.folder}</strong>
-              {status.devices.length > 0 ? `, avec ${status.devices.join(', ')}.` : '. Aucun autre ordinateur ne l’a encore rejoint.'}
-            </p>
-            {!status.reachable && (
-              <p className="error-text" role="alert">
-                Le dossier partagé est introuvable pour l’instant (disque débranché, Dropbox fermé ?). Vos modifications seront
-                envoyées dès qu’il sera de retour.
+            {onDrive ? (
+              <p>
+                Synchronisé par <strong>Google Drive</strong>
+                {google.account ? ` (compte ${google.account.email})` : ''}, dans le dossier « Arbre de famille »
+                {status.devices.length > 0 ? `, avec ${status.devices.join(', ')}.` : '. Aucun autre ordinateur ne l’a encore rejoint.'}
               </p>
+            ) : (
+              <p>
+                Synchronisé avec le dossier <strong>{link.folder}</strong>
+                {status.devices.length > 0 ? `, avec ${status.devices.join(', ')}.` : '. Aucun autre ordinateur ne l’a encore rejoint.'}
+              </p>
+            )}
+            {!status.reachable && (
+              <div role="alert">
+                <p className="error-text">
+                  {status.problem ??
+                    (onDrive
+                      ? 'Google Drive est injoignable pour l’instant.'
+                      : 'Le dossier partagé est introuvable pour l’instant (disque débranché, Dropbox fermé ?).')}{' '}
+                  Vos modifications seront envoyées dès que ce sera réglé.
+                </p>
+                {onDrive && google.available && (!google.account || status.problem?.includes('reconnectez')) && (
+                  <div className="form-actions start">
+                    <button className="primary" disabled={google.connecting} onClick={reconnect}>
+                      <Icon name="login" />
+                      {google.connecting ? 'En attente de Google… (terminez dans le navigateur)' : 'Se reconnecter à Google…'}
+                    </button>
+                  </div>
+                )}
+              </div>
             )}
             <form
               className="inline-form"
@@ -99,7 +168,9 @@ export default function SyncSection() {
                 onClick={async () => {
                   const ok = await confirm({
                     title: 'Arrêter la synchronisation ?',
-                    text: 'L’arbre reste sur cet ordinateur, mais il ne recevra plus les modifications des autres et ne leur enverra plus les siennes. Le dossier partagé n’est pas effacé.',
+                    text: `L’arbre reste sur cet ordinateur, mais il ne recevra plus les modifications des autres et ne leur enverra plus les siennes. ${
+                      onDrive ? 'Le dossier sur Google Drive n’est pas effacé.' : 'Le dossier partagé n’est pas effacé.'
+                    }`,
                     confirmLabel: 'Arrêter',
                   })
                   if (!ok) return

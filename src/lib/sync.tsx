@@ -1,5 +1,5 @@
-// Synchronisation entre ordinateurs par un dossier partagé (Dropbox, Google Drive, clé USB…).
-// Le cœur est dans src-tauri/src/sync.rs ; principe et format dans docs/PARTAGE.md.
+// Synchronisation entre ordinateurs par un dossier partagé (Dropbox, clé USB…) ou par Google Drive.
+// Le cœur est dans src-tauri/src/sync.rs (et gdrive.rs) ; principe et format dans docs/PARTAGE.md.
 // Envoyer ne change rien à l'arbre local : c'est automatique. Recevoir passe toujours par
 // l'aperçu (useChangePreview) et crée une entrée annulable dans l'historique.
 import { invoke } from '@tauri-apps/api/core'
@@ -18,6 +18,8 @@ export interface SyncLink {
   device_id: string
   device_name: string
   linked_at: string
+  /** « gdrive:<id> » quand l'arbre est synchronisé par Google Drive */
+  remote: string | null
 }
 
 export interface SyncStatus {
@@ -26,6 +28,19 @@ export interface SyncStatus {
   pending_out: number
   pending_in: number
   devices: string[]
+  /** pourquoi le dossier n'est pas accessible, quand on le sait (Google Drive) */
+  problem: string | null
+}
+
+export interface GoogleAccount {
+  email: string
+  name: string
+}
+
+export interface DriveTree {
+  folder_id: string
+  tree_id: string
+  name: string
 }
 
 export interface Incoming {
@@ -50,6 +65,19 @@ export const syncReceive = (treeId: string, uids: string[]) => call<ChangeSummar
 export const renameDevice = (treeId: string, name: string) => call<void>('sync_rename_device', { tree_id: treeId, name })
 export const unlinkSync = (treeId: string) => call<void>('sync_unlink', { tree_id: treeId })
 
+// ---------- Google Drive (voir src-tauri/src/gdrive.rs) ----------
+export const isDriveLink = (l: SyncLink | null | undefined) => !!l?.remote?.startsWith('gdrive:')
+export const googleDriveAvailable = () => call<boolean>('google_drive_available')
+export const googleAccount = () => call<GoogleAccount | null>('google_drive_account')
+/** Ouvre la page de connexion de Google dans le navigateur et attend que la personne ait accepté. */
+export const connectGoogle = () => call<GoogleAccount>('google_drive_connect')
+export const disconnectGoogle = () => call<void>('google_drive_disconnect')
+export const shareTreeOnDrive = (treeId: string, deviceName: string) =>
+  call<SyncLink>('sync_share_drive', { tree_id: treeId, device_name: deviceName })
+export const driveTrees = () => call<DriveTree[]>('google_drive_trees')
+export const joinDriveTree = (t: DriveTree, deviceName: string) =>
+  call<Tree>('sync_join_drive', { folder_id: t.folder_id, tree_id: t.tree_id, device_name: deviceName })
+
 /** Le partage par dossier n'existe que sur ordinateur (Android ne donne pas accès à un dossier libre). */
 export const syncAvailable = isDesktop && !isMobile
 
@@ -66,7 +94,7 @@ export async function shareTree(treeId: string, deviceName: string): Promise<Syn
 }
 
 /** Ajoute sur cet ordinateur un arbre partagé par un autre. Renvoie null si on a annulé. */
-export async function joinTree(deviceName: string): Promise<Tree | null> {
+export async function joinFolderTree(deviceName: string): Promise<Tree | null> {
   const folder = await pickFolder('Choisir le dossier de l’arbre partagé')
   if (!folder) return null
   return call('sync_join', { folder, device_name: deviceName })

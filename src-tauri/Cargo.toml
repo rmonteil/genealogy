@@ -24,9 +24,12 @@ uuid = { version = "1", features = ["v4"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 percent-encoding = "2"
 # carte des lieux : géocodage et tuiles (mêmes briques que le module de mises à jour)
-reqwest = { version = "0.13", default-features = false, features = ["json", "query", "rustls-no-provider"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "query", "form", "rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
-tokio = { version = "1", features = ["time", "fs", "sync", "process", "io-util"] }
+tokio = { version = "1", features = ["time", "fs", "sync", "process", "io-util", "net"] }
+# Google Drive : PKCE de la connexion OAuth
+sha2 = "0.11"
+base64 = "0.22"
 regex = "1"
 svg2pdf = { version = "0.13", default-features = false, features = ["text", "image"] }
 tauri-plugin-fs = "2"

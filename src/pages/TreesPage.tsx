@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon'
 import TopAppBar from '../components/TopAppBar'
 import { createTree, importFile, listTrees } from '../lib/api'
-import { defaultDeviceName, joinTree, syncAvailable } from '../lib/sync'
+import { JoinTreeDialog } from '../components/GoogleDrive'
+import { syncAvailable } from '../lib/sync'
 import type { Tree } from '../lib/types'
 
 type Row = Tree & { person_count: number }
@@ -13,6 +14,7 @@ export default function TreesPage() {
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
+  const [joining, setJoining] = useState(false)
   const navigate = useNavigate()
   const autoOpened = useRef(false)
 
@@ -38,19 +40,6 @@ export default function TreesPage() {
     setError(null)
     try {
       const t = await importFile()
-      if (t) navigate(`/arbre/${t.id}`)
-    } catch (err) {
-      setError((err as Error).message)
-    } finally {
-      setImporting(false)
-    }
-  }
-
-  async function join() {
-    setImporting(true)
-    setError(null)
-    try {
-      const t = await joinTree(await defaultDeviceName())
       if (t) navigate(`/arbre/${t.id}`)
     } catch (err) {
       setError((err as Error).message)
@@ -131,10 +120,10 @@ export default function TreesPage() {
           {syncAvailable && (
             <>
               <p className="supporting-text">
-                Un arbre partagé dans un dossier (Dropbox, Google Drive…) depuis un autre ordinateur : choisissez son dossier pour
-                le retrouver ici et recevoir ses modifications.
+                Un arbre partagé depuis un autre ordinateur, par Google Drive ou un dossier partagé (Dropbox…) : retrouvez-le ici
+                et recevez ses modifications.
               </p>
-              <button className="tonal" disabled={importing} onClick={join}>
+              <button className="tonal" disabled={importing} onClick={() => setJoining(true)}>
                 <Icon name="sync" />
                 Rejoindre un arbre partagé
               </button>
@@ -142,6 +131,7 @@ export default function TreesPage() {
           )}
         </div>
       </main>
+      {joining && <JoinTreeDialog onClose={() => setJoining(false)} />}
     </>
   )
 }

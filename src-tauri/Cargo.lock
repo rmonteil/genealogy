@@ -1307,6 +1307,7 @@ dependencies = [
 name = "genealogie"
 version = "0.3.0"
 dependencies = [
+ "base64 0.22.1",
  "percent-encoding",
  "regex",
  "reqwest",
@@ -1314,6 +1315,7 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
+ "sha2",
  "svg2pdf",
  "tauri",
  "tauri-build",

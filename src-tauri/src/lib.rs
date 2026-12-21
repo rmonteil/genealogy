@@ -7,6 +7,7 @@ mod archive;
 mod dates;
 mod db;
 mod files;
+mod gdrive;
 mod gedcom;
 mod online;
 mod reading;
@@ -36,6 +37,8 @@ pub struct AppState {
     data_dir: PathBuf,
     docs_dir: PathBuf,
     tiles_dir: PathBuf,
+    /// une seule synchronisation Google Drive à la fois
+    drive_lock: tokio::sync::Mutex<()>,
 }
 
 impl AppState {
@@ -544,9 +547,42 @@ async fn import_file(app: tauri::AppHandle, state: S<'_>, path: String) -> Res<T
 }
 
 // ---------- Synchronisation par dossier partagé (voir src-tauri/src/sync.rs) ----------
+// Pour Google Drive (src-tauri/src/gdrive.rs), le dossier partagé est une copie locale du dossier
+// Drive : on la met à jour (pull) avant de lire et on envoie (push) ce qui y a été écrit.
+
+/// Met à jour la copie locale d'un arbre synchronisé par Google Drive (rien pour un dossier ordinaire).
+async fn drive_mirror(state: &AppState, tree_id: &str, pull: bool, push: bool) -> Res<()> {
+    let link = {
+        let conn = state.db()?;
+        sync::link(&conn, tree_id)?
+    };
+    let Some(l) = link else { return Ok(()) };
+    let Some(folder_id) = l.drive_folder() else { return Ok(()) };
+    let _one_at_a_time = state.drive_lock.lock().await;
+    let drive = gdrive::Drive::open(&state.data_dir).await?;
+    let m = gdrive::Mirror { tree_id, folder_id, cache: std::path::Path::new(&l.folder), own_device: &l.device_id };
+    if pull {
+        drive.pull(&m).await?;
+    }
+    if push {
+        drive.push(&m).await?;
+    }
+    Ok(())
+}
+
 #[tauri::command(rename_all = "snake_case")]
-fn sync_status(state: S, tree_id: String) -> Res<sync::Status> {
-    sync::status(&*state.db()?, &tree_id)
+async fn sync_status(state: S<'_>, tree_id: String) -> Res<sync::Status> {
+    // Google Drive : on en profite pour recevoir et envoyer les fichiers en attente
+    let problem = drive_mirror(&state, &tree_id, true, true).await.err();
+    let mut s = {
+        let conn = state.db()?;
+        sync::status(&conn, &tree_id)?
+    };
+    if problem.is_some() {
+        s.reachable = false;
+        s.problem = problem;
+    }
+    Ok(s)
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -566,11 +602,17 @@ async fn sync_join(state: S<'_>, folder: PathBuf, device_name: String) -> Res<Tr
 
 #[tauri::command(rename_all = "snake_case")]
 async fn sync_send(state: S<'_>, tree_id: String) -> Res<usize> {
-    sync::send(&*state.db()?, &state.docs_dir, &tree_id)
+    let n = {
+        let conn = state.db()?;
+        sync::send(&conn, &state.docs_dir, &tree_id)?
+    };
+    drive_mirror(&state, &tree_id, false, true).await?;
+    Ok(n)
 }
 
 #[tauri::command(rename_all = "snake_case")]
 async fn sync_incoming(state: S<'_>, tree_id: String) -> Res<sync::Incoming> {
+    drive_mirror(&state, &tree_id, true, false).await?;
     sync::incoming(&mut *state.db()?, &tree_id)
 }
 
@@ -580,13 +622,110 @@ async fn sync_receive(state: S<'_>, tree_id: String, uids: Vec<String>) -> Res<O
 }
 
 #[tauri::command(rename_all = "snake_case")]
-fn sync_rename_device(state: S, tree_id: String, name: String) -> Res<()> {
-    sync::rename_device(&*state.db()?, &tree_id, &name)
+async fn sync_rename_device(state: S<'_>, tree_id: String, name: String) -> Res<()> {
+    {
+        let conn = state.db()?;
+        sync::rename_device(&conn, &tree_id, &name)?;
+    }
+    // le nouveau nom part tout de suite (s'il n'y a pas Internet, il partira plus tard)
+    let _ = drive_mirror(&state, &tree_id, false, true).await;
+    Ok(())
 }
 
 #[tauri::command(rename_all = "snake_case")]
 fn sync_unlink(state: S, tree_id: String) -> Res<()> {
-    sync::unlink(&*state.db()?, &tree_id)
+    let conn = state.db()?;
+    let drive = sync::link(&conn, &tree_id)?.is_some_and(|l| l.drive_folder().is_some());
+    sync::unlink(&conn, &tree_id)?;
+    if drive {
+        // la copie locale ne sert plus ; le dossier sur Google Drive reste
+        let _ = std::fs::remove_dir_all(gdrive::cache_dir(&state.data_dir, &tree_id));
+    }
+    Ok(())
+}
+
+// ---------- Google Drive ----------
+#[tauri::command(rename_all = "snake_case")]
+fn google_drive_available() -> bool {
+    gdrive::available()
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn google_drive_account(state: S) -> Option<gdrive::AccountInfo> {
+    gdrive::account(&state.data_dir)
+}
+
+/// Ouvre la page de connexion de Google dans le navigateur et attend la réponse.
+#[tauri::command(rename_all = "snake_case")]
+async fn google_drive_connect(app: tauri::AppHandle, state: S<'_>) -> Res<gdrive::AccountInfo> {
+    gdrive::connect(&state.data_dir, |url| app.opener().open_url(url, None::<&str>).map_err(err)).await
+}
+
+#[tauri::command(rename_all = "snake_case")]
+async fn google_drive_disconnect(state: S<'_>) -> Res<()> {
+    gdrive::disconnect(&state.data_dir).await;
+    Ok(())
+}
+
+/// Partage un arbre sur Google Drive.
+#[tauri::command(rename_all = "snake_case")]
+async fn sync_share_drive(state: S<'_>, tree_id: String, device_name: String) -> Res<sync::Link> {
+    let drive = gdrive::Drive::open(&state.data_dir).await?;
+    let name = {
+        let conn = state.db()?;
+        if sync::link(&conn, &tree_id)?.is_some() {
+            return Err("Cet arbre est déjà synchronisé.".into());
+        }
+        sync::shared_folder_name(&db::load_tree(&conn, &tree_id)?.tree.name)
+    };
+    let folder_id = drive.create_tree_folder(&tree_id, &name).await?;
+    let cache = gdrive::cache_dir(&state.data_dir, &tree_id);
+    let _ = std::fs::remove_dir_all(&cache); // reste d'un ancien partage
+    {
+        let conn = state.db()?;
+        sync::share_into(&conn, &state.docs_dir, &tree_id, &cache, &device_name)?;
+        sync::set_remote(&conn, &tree_id, Some(&format!("gdrive:{folder_id}")))?;
+    }
+    // envoi de l'état de départ ; s'il est interrompu, il reprendra à la prochaine vérification
+    drive_mirror(&state, &tree_id, false, true).await?;
+    let conn = state.db()?;
+    sync::link(&conn, &tree_id)?.ok_or_else(|| "Cet arbre n’est pas synchronisé.".into())
+}
+
+/// Arbres partagés sur Google Drive (avec le même compte Google) que cet ordinateur peut rejoindre.
+#[tauri::command(rename_all = "snake_case")]
+async fn google_drive_trees(state: S<'_>) -> Res<Vec<gdrive::SharedTree>> {
+    gdrive::Drive::open(&state.data_dir).await?.shared_trees().await
+}
+
+/// Rejoint un arbre partagé sur Google Drive : télécharge son dossier puis fait comme pour un dossier partagé.
+#[tauri::command(rename_all = "snake_case")]
+async fn sync_join_drive(state: S<'_>, folder_id: String, tree_id: String, device_name: String) -> Res<Tree> {
+    {
+        let conn = state.db()?;
+        if let Some(l) = sync::link(&conn, &tree_id)? {
+            if l.drive_folder() == Some(folder_id.as_str()) {
+                return db::load_tree(&conn, &tree_id).map(|d| d.tree);
+            }
+            return Err("Cet arbre est déjà synchronisé autrement sur cet ordinateur.".into());
+        }
+    }
+    let cache = gdrive::cache_dir(&state.data_dir, &tree_id);
+    {
+        let _one_at_a_time = state.drive_lock.lock().await;
+        let drive = gdrive::Drive::open(&state.data_dir).await?;
+        let m = gdrive::Mirror { tree_id: &tree_id, folder_id: &folder_id, cache: &cache, own_device: "" };
+        drive.pull(&m).await?;
+    }
+    let tree = {
+        let mut conn = state.db()?;
+        let tree = sync::join(&mut conn, &state.docs_dir, &cache, &device_name)?;
+        sync::set_remote(&conn, &tree_id, Some(&format!("gdrive:{folder_id}")))?;
+        tree
+    };
+    // annonce cet ordinateur aux autres (s'il n'y a pas Internet, ce sera fait plus tard)
+    let _ = drive_mirror(&state, &tree_id, false, true).await;
+    Ok(tree)
 }
 
 // ---------- Fichiers servis à l'interface : doc://localhost/<chemin de stockage> ----------
@@ -649,6 +788,7 @@ pub fn run() {
                 tiles_dir: data_dir.join("tuiles-fr"),
                 data_dir,
                 docs_dir,
+                drive_lock: tokio::sync::Mutex::new(()),
             });
             Ok(())
         })
@@ -699,6 +839,13 @@ pub fn run() {
             sync_receive,
             sync_rename_device,
             sync_unlink,
+            google_drive_available,
+            google_drive_account,
+            google_drive_connect,
+            google_drive_disconnect,
+            sync_share_drive,
+            google_drive_trees,
+            sync_join_drive,
             import_file,
             load_workspace,
             create_find,

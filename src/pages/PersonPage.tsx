@@ -12,6 +12,7 @@ import { useUi } from '../components/ui'
 import { deletePerson, openWikipedia, removeParentLink, removeUnion, updatePerson, updateUnion } from '../lib/api'
 import { childrenSorted, fullName, lifeSpan, orderedParents, partners, siblings, unionBetween } from '../lib/family'
 import type { PlaceholderKind } from '../lib/layout'
+import { kinship } from '../lib/kinship'
 import { useTree } from '../lib/TreeContext'
 import type { Person, Union, UnionKind } from '../lib/types'
 
@@ -56,6 +57,10 @@ export default function PersonPage() {
   const sibs = siblings(index, person.id)
   const docs = documentsOf(person.id)
   const e = person.sex === 'F' ? 'e' : ''
+  const rootId = data.tree.root_person_id
+  const root = rootId && rootId !== person.id ? index.byId.get(rootId) : undefined
+  const kin = root ? kinship(index, person.id, root.id) : null
+  const kinUrl = (b?: string) => `${treeUrl}/parente?a=${person.id}${b ? `&b=${b}` : ''}`
 
   async function remove() {
     const ok = await confirm({
@@ -135,6 +140,7 @@ export default function PersonPage() {
               label="Plus d’actions"
               items={[
                 { label: 'Voir dans l’arbre', icon: 'tree', onSelect: back },
+                { label: 'Lien de parenté avec…', icon: 'kinship', onSelect: () => navigate(kinUrl()) },
                 ...(canEdit ? [{ label: 'Ajouter des documents', icon: 'upload' as const, onSelect: () => setUploading(true) }] : []),
                 ...(canEdit ? [{ label: 'Supprimer de l’arbre', icon: 'delete' as const, danger: true, onSelect: remove }] : []),
               ]}
@@ -148,6 +154,12 @@ export default function PersonPage() {
           <div className="person-header-text">
             <h2 className="headline">{fullName(person)}</h2>
             {lifeSpan(person) && <p className="supporting-text big">{lifeSpan(person)}</p>}
+            {root && kin?.label && (
+              <button className="chip person-kin" onClick={() => navigate(kinUrl(root.id))} title="Voir le lien de parenté">
+                <Icon name="kinship" size={18} />
+                {kin.label.charAt(0).toUpperCase() + kin.label.slice(1)} de {fullName(root)}
+              </button>
+            )}
             {facts.length > 0 && (
               <dl className="facts">
                 {facts.map(([k, v]) => (

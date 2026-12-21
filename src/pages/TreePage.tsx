@@ -13,6 +13,7 @@ import { createPerson, setRootPerson } from '../lib/api'
 import { fullName, lifeSpan } from '../lib/family'
 import { CARD_H, CARD_W, computeLayout, type PlaceholderKind } from '../lib/layout'
 import { useTree } from '../lib/TreeContext'
+import { useZoomPan } from '../lib/useZoomPan'
 
 const placeholderText: Record<PlaceholderKind, string> = {
   father: 'Ajouter le père',
@@ -34,9 +35,6 @@ export default function TreePage() {
   const navigate = useNavigate()
   const [ancestors, setAncestors] = useState(() => Number(localStorage.getItem('gen.up') ?? 3))
   const [descendants, setDescendants] = useState(() => Number(localStorage.getItem('gen.down') ?? 2))
-  const [zoom, setZoom] = useState(1)
-  const zoomRef = useRef(1)
-  const anchor = useRef<{ cx: number; cy: number; mx: number; my: number } | null>(null)
   const [recenter, setRecenter] = useState(0)
   const [adding, setAdding] = useState<{ kind: PlaceholderKind; relativeId: string } | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -56,6 +54,8 @@ export default function TreePage() {
     [index, focusId, ancestors, descendants, canEdit],
   )
 
+  const { zoom, zoomRef, zoomAt, resetZoom, panHandlers } = useZoomPan(scroller, layout?.width)
+
   // recentre la vue sur la personne choisie
   useLayoutEffect(() => {
     const el = scroller.current
@@ -66,86 +66,7 @@ export default function TreePage() {
       top: (layout.focusY + CARD_H / 2) * z - el.clientHeight / 2,
       behavior: 'smooth',
     })
-  }, [layout, recenter])
-
-  // après un zoom, garde sous la souris (ou au centre) le même point de l'arbre
-  useLayoutEffect(() => {
-    const el = scroller.current
-    const a = anchor.current
-    if (!el || !layout || !a) return
-    anchor.current = null
-    el.scrollLeft = a.cx * zoom + offsetX(el.clientWidth, layout.width * zoom) - a.mx
-    el.scrollTop = a.cy * zoom - a.my
-  }, [zoom, layout])
-
-  /** Change le zoom en gardant fixe le point (mx, my) de la zone visible. */
-  const zoomAt = (next: number, mx?: number, my?: number) => {
-    const el = scroller.current
-    if (!el || !layout) return
-    const z = zoomRef.current
-    const target = clampZoom(next)
-    if (target === z) return
-    mx ??= el.clientWidth / 2
-    my ??= el.clientHeight / 2
-    anchor.current = {
-      cx: (el.scrollLeft + mx - offsetX(el.clientWidth, layout.width * z)) / z,
-      cy: (el.scrollTop + my) / z,
-      mx,
-      my,
-    }
-    zoomRef.current = target
-    setZoom(target)
-  }
-
-  // Ctrl + molette (ou pincement du pavé tactile) : zoom autour de la souris.
-  // Écouteur natif « non passif » pour pouvoir empêcher le zoom de toute la fenêtre.
-  const zoomAtRef = useRef(zoomAt)
-  zoomAtRef.current = zoomAt
-  useEffect(() => {
-    const el = scroller.current
-    if (!el) return
-    const onWheel = (e: WheelEvent) => {
-      if (!e.ctrlKey && !e.metaKey) return
-      e.preventDefault()
-      const r = el.getBoundingClientRect()
-      const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1
-      const factor = Math.exp((-e.deltaY * unit) / 500)
-      zoomAtRef.current(zoomRef.current * factor, e.clientX - r.left, e.clientY - r.top)
-    }
-    el.addEventListener('wheel', onWheel, { passive: false })
-    return () => el.removeEventListener('wheel', onWheel)
-  }, [focusId])
-
-  // Ctrl + « + », Ctrl + « - », Ctrl + 0 au clavier
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey) return
-      if (e.key === '+' || e.key === '=') zoomAtRef.current(zoomRef.current * 1.2)
-      else if (e.key === '-') zoomAtRef.current(zoomRef.current / 1.2)
-      else if (e.key === '0') zoomAtRef.current(1)
-      else return
-      e.preventDefault()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
-
-  // déplacement à la souris (cliquer-glisser sur le fond)
-  const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
-  const onPointerDown = (e: React.PointerEvent) => {
-    if ((e.target as HTMLElement).closest('button')) return
-    const el = scroller.current!
-    drag.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop }
-    el.setPointerCapture(e.pointerId)
-  }
-  const onPointerMove = (e: React.PointerEvent) => {
-    const d = drag.current
-    if (!d) return
-    const el = scroller.current!
-    el.scrollLeft = d.left - (e.clientX - d.x)
-    el.scrollTop = d.top - (e.clientY - d.y)
-  }
-  const onPointerUp = () => (drag.current = null)
+  }, [layout, recenter, zoomRef])
 
   const setFocus = (id: string) => setParams({ p: id })
   const openPerson = (id: string) => navigate(`/arbre/${data.tree.id}/personne/${id}`)
@@ -168,7 +89,7 @@ export default function TreePage() {
               <Icon name="zoom-in" />
             </button>
             <span className="zoom-level" aria-live="polite">{Math.round(zoom * 100)} %</span>
-            <button className="icon-button" onClick={() => { zoomRef.current = 1; setZoom(1); setRecenter((r) => r + 1) }} aria-label="Recentrer" title="Recentrer">
+            <button className="icon-button" onClick={() => { resetZoom(); setRecenter((r) => r + 1) }} aria-label="Recentrer" title="Recentrer">
               <Icon name="focus" />
             </button>
           </>
@@ -233,10 +154,7 @@ export default function TreePage() {
         <div
           className="tree-canvas"
           ref={scroller}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerUp}
+          {...panHandlers}
         >
           <div style={{ width: layout.width * zoom, height: layout.height * zoom, minWidth: '100%', minHeight: '100%', position: 'relative' }}>
             <div
@@ -297,16 +215,6 @@ export default function TreePage() {
       )}
     </div>
   )
-}
-
-const MIN_ZOOM = 0.25
-const MAX_ZOOM = 2
-function clampZoom(z: number) {
-  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(z * 100) / 100))
-}
-/** Décalage horizontal de l'arbre quand il est plus étroit que la zone (il est alors centré). */
-function offsetX(viewWidth: number, contentWidth: number) {
-  return Math.max(0, (viewWidth - contentWidth) / 2)
 }
 
 function FirstPerson() {

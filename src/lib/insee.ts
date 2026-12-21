@@ -28,6 +28,16 @@ export interface InseeQuery {
   fuzzy: boolean
 }
 
+/** Inscription au fichier des décès (le jeton reste côté Rust). */
+export interface InseeAccount {
+  email: string
+  /** secondes depuis 1970 */
+  expires_at: number
+}
+
+/** Erreur du cœur Rust qui demande de s'inscrire (même préfixe que online::NEEDS_ACCOUNT). */
+export const NEEDS_ACCOUNT = '[inscription] '
+
 /** Le fichier commence en 1970 : pas la peine de chercher quelqu'un mort avant. */
 export const INSEE_FIRST_YEAR = 1970
 

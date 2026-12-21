@@ -1648,6 +1648,8 @@ body:has(.update-banner) .snackbar {
 
 .fix-place .grow {
   flex: 1;
+}
+
 /* ---------- Découvrir ---------- */
 
 .padded {
@@ -1748,6 +1750,8 @@ body:has(.update-banner) .snackbar {
 .warning-text {
   color: var(--md-warning);
   font: var(--md-body-medium);
+}
+
 .discover-tools {
   list-style: none;
   margin: 8px 0 0;
@@ -2098,4 +2102,12 @@ body:has(.update-banner) .snackbar {
 
 .sosa-text strong {
   font-weight: 600;
+}
+
+.notice.signup {
+  margin: 16px 0;
+}
+
+.notice.signup .inline-form {
+  margin-top: 12px;
 }

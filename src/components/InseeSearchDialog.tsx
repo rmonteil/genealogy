@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { openLink, searchInseeDeaths } from '../lib/api'
+import { inseeAccount, inseeConfirmCode, inseeForgetAccount, inseeRequestCode, openLink, searchInseeDeaths } from '../lib/api'
 import { formatDate } from '../lib/dates'
 import { fullName } from '../lib/family'
-import { looksLike, proposeChanges, queryFor, valuesFor, type InseeDeath, type InseeQuery, type ProposedChange } from '../lib/insee'
+import { looksLike, NEEDS_ACCOUNT, proposeChanges, queryFor, valuesFor, type InseeAccount, type InseeDeath, type InseeQuery, type ProposedChange } from '../lib/insee'
 import type { Person, PersonInput } from '../lib/types'
 import Icon from './Icon'
 import Modal from './Modal'
@@ -24,22 +24,31 @@ export default function InseeSearchDialog({ person, onClose, onApply }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [chosen, setChosen] = useState<InseeDeath | null>(null)
+  const [account, setAccount] = useState<InseeAccount | null>(null)
+  const [needsAccount, setNeedsAccount] = useState(false)
 
   async function search() {
     setBusy(true)
     setError(null)
+    setNeedsAccount(false)
     try {
       const r = await searchInseeDeaths(q)
       // les résultats qui ressemblent à la fiche d'abord
       setResults([...r].sort((a, b) => Number(looksLike(person, b)) - Number(looksLike(person, a))))
     } catch (e) {
-      setError((e as Error).message)
+      const msg = (e as Error).message
+      if (msg.startsWith(NEEDS_ACCOUNT)) {
+        setNeedsAccount(true)
+        setAccount(null)
+        setError(msg.slice(NEEDS_ACCOUNT.length))
+      } else setError(msg)
     } finally {
       setBusy(false)
     }
   }
 
   useEffect(() => {
+    inseeAccount().then(setAccount).catch(() => {})
     if (q.last_name) void search()
     // première recherche automatique avec ce que la fiche sait déjà
   }, [])
@@ -97,6 +106,28 @@ export default function InseeSearchDialog({ person, onClose, onApply }: Props) {
       </form>
 
       {error && <p className="error-text" role="alert">{error}</p>}
+      {needsAccount && (
+        <SignUp
+          onDone={(a) => {
+            setAccount(a)
+            void search()
+          }}
+        />
+      )}
+      {account && (
+        <p className="supporting-text">
+          Inscrit avec {account.email}.{' '}
+          <button
+            className="text"
+            onClick={async () => {
+              await inseeForgetAccount()
+              setAccount(null)
+            }}
+          >
+            Oublier cette inscription
+          </button>
+        </p>
+      )}
       {results && !error && (
         <section aria-live="polite">
           <h3 className="section-title">
@@ -220,5 +251,78 @@ function ReviewChanges({
         </button>
       </div>
     </Modal>
+  )
+}
+
+/** Inscription gratuite à matchID : un code arrive par e-mail, puis l'accès est gardé un an. */
+function SignUp({ onDone }: { onDone: (a: InseeAccount) => void }) {
+  const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
+  const [sent, setSent] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true)
+    setError(null)
+    try {
+      await action()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="notice signup">
+      <div>
+        <strong>Inscription gratuite</strong>
+        <p>
+          Votre adresse e-mail est envoyée seulement à matchID, le service public qui donne accès au fichier des décès. Il vous envoie un
+          code ; l’accès reste ensuite enregistré sur cet ordinateur pendant un an.
+        </p>
+        {!sent ? (
+          <form
+            className="inline-form"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void run(async () => setSent(await inseeRequestCode(email)))
+            }}
+          >
+            <label className="field">
+              <span>Adresse e-mail</span>
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+            </label>
+            <button className="primary" type="submit" disabled={busy || !email.includes('@')}>
+              Recevoir le code
+            </button>
+          </form>
+        ) : (
+          <>
+            <p>{sent}</p>
+            <form
+              className="inline-form"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void run(async () => onDone(await inseeConfirmCode(email, code)))
+              }}
+            >
+              <label className="field">
+                <span>Code reçu par e-mail</span>
+                <input value={code} onChange={(e) => setCode(e.target.value)} required autoComplete="one-time-code" />
+              </label>
+              <button className="primary" type="submit" disabled={busy || !code.trim()}>
+                Valider
+              </button>
+            </form>
+            <button className="text" onClick={() => setSent(null)}>
+              Changer d’adresse ou renvoyer le code
+            </button>
+          </>
+        )}
+        {error && <p className="error-text" role="alert">{error}</p>}
+      </div>
+    </section>
   )
 }

@@ -15,7 +15,7 @@ import type {
   UnionKind,
   Workspace,
 } from './types'
-import type { InseeDeath, InseeQuery } from './insee'
+import type { InseeAccount, InseeDeath, InseeQuery } from './insee'
 
 /** Vrai quand l'interface tourne dans l'application de bureau (et non dans un simple navigateur). */
 export const isDesktop = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
@@ -277,6 +277,23 @@ export function openLink(url: string): Promise<void> {
 /** Fichier des décès de l'INSEE (matchID) : rien n'est écrit dans l'arbre. */
 export function searchInseeDeaths(query: InseeQuery): Promise<InseeDeath[]> {
   return call('search_insee_deaths', { query })
+}
+
+/** Inscription facultative (quand la limite sans inscription est atteinte). */
+export function inseeRequestCode(email: string): Promise<string> {
+  return call('insee_request_code', { email })
+}
+
+export function inseeConfirmCode(email: string, code: string): Promise<InseeAccount> {
+  return call('insee_confirm_code', { email, code })
+}
+
+export function inseeAccount(): Promise<InseeAccount | null> {
+  return call('insee_account')
+}
+
+export function inseeForgetAccount(): Promise<void> {
+  return call('insee_forget_account')
 }
 
 // ---------- Carte des lieux ----------

@@ -11,8 +11,9 @@
 use crate::db::Res;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::path::Path;
 
-const INSEE_API: &str = "https://deces.matchid.io/deces/api/v1/search";
+const MATCHID: &str = "https://deces.matchid.io/deces/api/v1";
 const INSEE_FICHE: &str = "https://deces.matchid.io/id/";
 
 /// Ce que l'on connaît de la personne cherchée.
@@ -201,23 +202,172 @@ pub fn parse_response(body: &Value) -> Vec<InseeDeath> {
         .collect()
 }
 
-pub async fn search_insee(q: &InseeQuery) -> Res<Vec<InseeDeath>> {
-    let params = query_params(q)?;
-    // client HTTP partagé avec la carte des lieux (même chiffrement, même identification)
-    let client = crate::places::client();
-    let resp = client
-        .get(INSEE_API)
-        .query(&params)
+/// Préfixe des erreurs qui demandent de s'inscrire (l'interface propose alors l'inscription).
+pub const NEEDS_ACCOUNT: &str = "[inscription] ";
+
+// ---------- Inscription (facultative) ----------
+// Sans inscription, matchID accepte quelques centaines de recherches par jour et par adresse
+// Internet. Au-delà, il faut un jeton : on donne son adresse e-mail, matchID y envoie un code,
+// et le code donne un jeton valable 30 jours, renouvelable pendant un an. Le jeton reste sur
+// l'ordinateur, dans le dossier de données de l'application.
+
+const ACCOUNT_FILE: &str = "fichier-des-deces.json";
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct InseeAccount {
+    pub email: String,
+    pub token: String,
+    /// secondes depuis 1970
+    pub expires_at: i64,
+    pub renewal_limit: i64,
+}
+
+/// Ce que l'interface a besoin de savoir (pas le jeton).
+#[derive(Serialize, Debug)]
+pub struct InseeAccountInfo {
+    pub email: String,
+    pub expires_at: i64,
+}
+
+impl From<&InseeAccount> for InseeAccountInfo {
+    fn from(a: &InseeAccount) -> Self {
+        InseeAccountInfo { email: a.email.clone(), expires_at: a.expires_at }
+    }
+}
+
+fn now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+pub fn load_account(dir: &Path) -> Option<InseeAccount> {
+    let raw = std::fs::read_to_string(dir.join(ACCOUNT_FILE)).ok()?;
+    let a: InseeAccount = serde_json::from_str(&raw).ok()?;
+    (a.expires_at > now()).then_some(a)
+}
+
+fn save_account(dir: &Path, a: &InseeAccount) -> Res<()> {
+    std::fs::write(dir.join(ACCOUNT_FILE), serde_json::to_vec_pretty(a).map_err(|e| e.to_string())?)
+        .map_err(|e| format!("Impossible d’enregistrer l’inscription : {e}"))
+}
+
+pub fn forget_account(dir: &Path) {
+    let _ = std::fs::remove_file(dir.join(ACCOUNT_FILE));
+}
+
+/// Lit la réponse de /auth (création ou renouvellement du jeton).
+pub fn parse_token(email: &str, body: &Value) -> Option<InseeAccount> {
+    let num = |k: &str| body.get(k).and_then(|v| v.as_str().and_then(|s| s.parse().ok()).or_else(|| v.as_i64()));
+    Some(InseeAccount {
+        email: email.to_string(),
+        token: body.get("access_token")?.as_str()?.to_string(),
+        expires_at: num("expiration_date")?,
+        renewal_limit: num("renewal_limit_date").unwrap_or(0),
+    })
+}
+
+const OFFLINE: &str = "Impossible de joindre le fichier des décès. Vérifiez la connexion à Internet.";
+
+/// Demande l'envoi d'un code à cette adresse.
+pub async fn request_code(email: &str) -> Res<String> {
+    let email = email.trim();
+    if !email.contains('@') {
+        return Err("Cette adresse e-mail n’est pas valide.".into());
+    }
+    let resp = crate::places::client()
+        .post(format!("{MATCHID}/register"))
+        .json(&serde_json::json!({ "user": email }))
         .send()
         .await
-        .map_err(|_| "Impossible de joindre le fichier des décès. Vérifiez la connexion à Internet.".to_string())?;
-    match resp.status().as_u16() {
-        200 => {}
-        429 => return Err("Trop de recherches d’un coup. Attendez quelques secondes et réessayez.".into()),
-        s => return Err(format!("Le fichier des décès ne répond pas pour le moment (erreur {s}).")),
+        .map_err(|_| OFFLINE.to_string())?;
+    let body: Value = resp.json().await.unwrap_or(Value::Null);
+    let msg = body.get("msg").and_then(|m| m.as_str()).unwrap_or("").to_string();
+    if body.get("valid").and_then(|v| v.as_bool()) == Some(true) {
+        Ok(if msg.is_empty() { "Un code vous a été envoyé.".into() } else { msg })
+    } else {
+        Err(if msg.is_empty() { "Le code n’a pas pu être envoyé.".into() } else { msg })
+    }
+}
+
+/// Échange le code reçu par e-mail contre un jeton, gardé sur l'ordinateur.
+pub async fn confirm_code(dir: &Path, email: &str, code: &str) -> Res<InseeAccountInfo> {
+    let email = email.trim();
+    let resp = crate::places::client()
+        .post(format!("{MATCHID}/auth"))
+        .json(&serde_json::json!({ "user": email, "password": code.trim() }))
+        .send()
+        .await
+        .map_err(|_| OFFLINE.to_string())?;
+    if resp.status().as_u16() == 401 {
+        return Err("Ce code n’est pas le bon, ou il a expiré (il reste valable 6 heures).".into());
     }
     let body: Value = resp.json().await.map_err(|_| "Réponse illisible du fichier des décès.".to_string())?;
-    Ok(parse_response(&body))
+    let account = parse_token(email, &body).ok_or("Le fichier des décès n’a pas donné d’accès.")?;
+    save_account(dir, &account)?;
+    Ok((&account).into())
+}
+
+/// Renouvelle le jeton s'il expire dans moins d'une semaine (et que c'est encore permis).
+async fn fresh_account(dir: &Path) -> Option<InseeAccount> {
+    let a = load_account(dir)?;
+    let t = now();
+    if a.expires_at - t > 7 * 86_400 || t >= a.renewal_limit {
+        return Some(a);
+    }
+    let renewed = async {
+        let resp = crate::places::client()
+            .get(format!("{MATCHID}/auth"))
+            .query(&[("refresh", "true")])
+            .bearer_auth(&a.token)
+            .send()
+            .await
+            .ok()?;
+        let body: Value = resp.json().await.ok()?;
+        parse_token(&a.email, &body)
+    }
+    .await;
+    match renewed {
+        Some(mut n) => {
+            if n.renewal_limit == 0 {
+                n.renewal_limit = a.renewal_limit;
+            }
+            let _ = save_account(dir, &n);
+            Some(n)
+        }
+        None => Some(a),
+    }
+}
+
+pub async fn search_insee(dir: &Path, q: &InseeQuery) -> Res<Vec<InseeDeath>> {
+    let params = query_params(q)?;
+    let account = fresh_account(dir).await;
+    // client HTTP partagé avec la carte des lieux (même chiffrement, même identification)
+    let mut req = crate::places::client().get(format!("{MATCHID}/search")).query(&params);
+    if let Some(a) = &account {
+        req = req.bearer_auth(&a.token);
+    }
+    let resp = req.send().await.map_err(|_| OFFLINE.to_string())?;
+    let status = resp.status().as_u16();
+    if status == 200 {
+        let body: Value = resp.json().await.map_err(|_| "Réponse illisible du fichier des décès.".to_string())?;
+        return Ok(parse_response(&body));
+    }
+    let body: Value = resp.json().await.unwrap_or(Value::Null);
+    let msg = body.get("message").or_else(|| body.get("msg")).and_then(|m| m.as_str()).unwrap_or("");
+    if msg.contains("anonymous usage expired") || (account.is_some() && matches!(status, 401 | 403)) {
+        if account.is_some() {
+            forget_account(dir);
+        }
+        return Err(format!(
+            "{NEEDS_ACCOUNT}Le fichier des décès limite les recherches sans inscription. Inscrivez-vous gratuitement avec votre adresse e-mail pour continuer."
+        ));
+    }
+    match status {
+        429 => Err("Trop de recherches d’un coup. Attendez quelques secondes et réessayez.".into()),
+        s => Err(format!("Le fichier des décès ne répond pas pour le moment (erreur {s}).")),
+    }
 }
 
 #[cfg(test)]
@@ -283,6 +433,24 @@ mod tests {
         assert_eq!(r[1].death_place, "");
         assert!(parse_response(&json!({})).is_empty());
     }
+
+    #[test]
+    fn jeton() {
+        let body = json!({"msg": "jwt properly generated", "access_token": "abc", "created_at": "1", "expiration_date": "4102444800", "renewal_limit_date": "4133980800"});
+        let a = parse_token("a@b.fr", &body).unwrap();
+        assert_eq!(a.token, "abc");
+        assert_eq!(a.expires_at, 4_102_444_800);
+        assert!(parse_token("a@b.fr", &json!({"msg": "Wrong username or password"})).is_none());
+
+        let dir = tempfile::tempdir().unwrap();
+        assert!(load_account(dir.path()).is_none());
+        save_account(dir.path(), &a).unwrap();
+        assert_eq!(load_account(dir.path()), Some(a.clone()));
+        // un jeton expiré est ignoré
+        save_account(dir.path(), &InseeAccount { expires_at: 10, ..a }).unwrap();
+        assert!(load_account(dir.path()).is_none());
+        forget_account(dir.path());
+    }
 }
 
 /// Interroge le vrai service : `cargo test -- --ignored insee_en_ligne`.
@@ -291,7 +459,8 @@ mod tests {
 #[ignore]
 fn insee_en_ligne() {
     let q = InseeQuery { last_name: "Monteil".into(), first_names: "Jean".into(), birth_year: Some(1910), fuzzy: false, ..Default::default() };
-    let r = tauri::async_runtime::block_on(search_insee(&q)).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let r = tauri::async_runtime::block_on(search_insee(dir.path(), &q)).unwrap();
     assert!(!r.is_empty());
     println!("{r:#?}");
 }

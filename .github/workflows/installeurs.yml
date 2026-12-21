@@ -20,6 +20,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Vérifie le client OAuth Google (Google Drive, docs/GOOGLE-DRIVE.md) : Google répond « invalid_grant » à un
+  # faux code quand l'identifiant et le secret sont bons, « invalid_client » sinon. Bloquant pour une version.
+  client-google:
+    name: Client Google Drive
+    runs-on: ubuntu-latest
+    steps:
+      - name: Vérifier GOOGLE_CLIENT_ID et GOOGLE_CLIENT_SECRET
+        env:
+          ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: |
+          niveau=warning
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then niveau=error; fi
+          if [ -z "$ID" ] || [ -z "$SECRET" ]; then
+            echo "::$niveau::Secrets GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET absents : l'application ne proposera pas Google Drive."
+            [ "$niveau" = warning ]; exit $?
+          fi
+          case "$ID" in
+            *.apps.googleusercontent.com) ;;
+            *) echo "::error::GOOGLE_CLIENT_ID ne ressemble pas à un ID client (…apps.googleusercontent.com)."; exit 1 ;;
+          esac
+          reponse=$(curl -s -X POST https://oauth2.googleapis.com/token \
+            --data-urlencode "client_id=$ID" --data-urlencode "client_secret=$SECRET" \
+            -d code=verification -d grant_type=authorization_code -d redirect_uri=http://127.0.0.1:1)
+          erreur=$(echo "$reponse" | jq -r .error)
+          detail=$(echo "$reponse" | jq -r '.error_description // ""')
+          echo "Réponse de Google : $erreur $detail"
+          if [ "$erreur" = invalid_grant ]; then
+            echo "Client Google reconnu (identifiant et secret valides)."
+          else
+            echo "::error::Google ne reconnaît pas ce client ($erreur : $detail). Vérifier l'ID client et le secret, et que le client est de type « Application de bureau »."
+            exit 1
+          fi
+
   installeur:
     name: ${{ matrix.nom }}
     strategy:

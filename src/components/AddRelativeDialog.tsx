@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
-import { addParentLink, addUnion, createPerson } from '../lib/api'
+import { newId, type Op } from '../lib/changes'
 import { fullName, isDescendant, lifeSpan, orderedParents, partners } from '../lib/family'
 import type { PlaceholderKind } from '../lib/layout'
 import { useTree } from '../lib/TreeContext'
-import type { Person, PersonInput } from '../lib/types'
+import type { PersonInput } from '../lib/types'
+import { useChangePreview } from './ChangePreview'
 import Icon from './Icon'
 import Modal from './Modal'
 import PersonForm, { emptyPerson } from './PersonForm'
@@ -22,8 +23,16 @@ const titles: Record<PlaceholderKind, (name: string) => string> = {
   partner: (n) => `Ajouter un conjoint de ${n}`,
 }
 
+const labels: Record<PlaceholderKind, (name: string, who: string) => string> = {
+  father: (n, w) => `${w} : père de ${n}`,
+  mother: (n, w) => `${w} : mère de ${n}`,
+  child: (n, w) => `${w} : enfant de ${n}`,
+  partner: (n, w) => `${w} : conjoint de ${n}`,
+}
+
 export default function AddRelativeDialog({ kind, relativeId, onClose, onDone }: Props) {
   const { data, index } = useTree()
+  const { change } = useChangePreview()
   const relative = index.byId.get(relativeId)!
   const [mode, setMode] = useState<'new' | 'existing'>('new')
   const [existingId, setExistingId] = useState('')
@@ -51,35 +60,38 @@ export default function AddRelativeDialog({ kind, relativeId, onClose, onDone }:
           ? emptyPerson('U', relative.sex === 'M' ? relative.last_name : (index.byId.get(otherParent)?.sex === 'M' ? index.byId.get(otherParent)!.last_name : relative.last_name))
           : emptyPerson(relative.sex === 'M' ? 'F' : relative.sex === 'F' ? 'M' : 'U')
 
-  async function link(person: Person | string) {
-    const id = typeof person === 'string' ? person : person.id
-    const treeId = data.tree.id
+  /** Opérations qui relient la personne `id` à la fiche de départ. */
+  function linkOps(id: string): Op[] {
     if (kind === 'father' || kind === 'mother') {
-      await addParentLink(treeId, id, relativeId)
+      const ops: Op[] = [{ op: 'add_parent_link', parent_id: id, child_id: relativeId }]
       // si l'autre parent existe déjà, on crée l'union entre eux
       const [f, m] = orderedParents(index, relativeId)
       const other = kind === 'father' ? m : f
       if (other && other !== id && !(index.unionsOf.get(id) ?? []).some((u) => u.person1_id === other || u.person2_id === other)) {
-        await addUnion(treeId, other, id)
+        ops.push({ op: 'add_union', person1_id: other, person2_id: id })
       }
-    } else if (kind === 'child') {
-      await addParentLink(treeId, relativeId, id)
-      if (otherParent) await addParentLink(treeId, otherParent, id)
-    } else {
-      await addUnion(treeId, relativeId, id)
+      return ops
     }
-    onDone(id)
+    if (kind === 'child') {
+      const ops: Op[] = [{ op: 'add_parent_link', parent_id: relativeId, child_id: id }]
+      if (otherParent) ops.push({ op: 'add_parent_link', parent_id: otherParent, child_id: id })
+      return ops
+    }
+    return [{ op: 'add_union', person1_id: relativeId, person2_id: id }]
   }
 
   async function createNew(values: PersonInput) {
-    const p = await createPerson(data.tree.id, values)
-    await link(p)
+    const id = newId()
+    const who = [values.first_names, values.last_name].filter(Boolean).join(' ').trim() || 'Sans nom'
+    const done = await change(labels[kind](fullName(relative), `Ajout de ${who}`), [{ op: 'create_person', person: { ...values, id } }, ...linkOps(id)])
+    if (done) onDone(id)
   }
 
   async function useExisting() {
     if (!existingId) return
     try {
-      await link(existingId)
+      const done = await change(labels[kind](fullName(relative), fullName(index.byId.get(existingId))), linkOps(existingId))
+      if (done) onDone(existingId)
     } catch (e) {
       setError((e as Error).message)
     }

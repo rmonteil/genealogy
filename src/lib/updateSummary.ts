@@ -1,0 +1,42 @@
+import type { UpdateSummary } from './api'
+
+/** « un lien », « une union », « 3 liens » ; `one` commence par son article. */
+const n = (count: number, one: string, many: string) => (count === 1 ? one : `${count} ${many}`)
+
+/** « 3 nouvelles personnes, 12 fiches complétées, 2 documents » : ce que la mise à jour apporte. */
+export function updateParts(s: UpdateSummary): string[] {
+  const parts: string[] = []
+  if (s.added) parts.push(n(s.added, 'une nouvelle personne', 'nouvelles personnes'))
+  if (s.completed) parts.push(n(s.completed, 'une fiche complétée', 'fiches complétées'))
+  if (s.links) parts.push(n(s.links, 'un lien de parenté', 'liens de parenté'))
+  if (s.unions) parts.push(n(s.unions, 'une union', 'unions'))
+  if (s.documents) parts.push(n(s.documents, 'un document', 'documents'))
+  if (s.sources) parts.push(n(s.sources, 'une source', 'sources'))
+  if (s.citations) parts.push(n(s.citations, 'une source citée sur une fiche', 'sources citées sur les fiches'))
+  if (s.readings) parts.push(n(s.readings, 'une lecture d’acte', 'lectures d’actes'))
+  return parts
+}
+
+/** Liste lisible : « a, b et c ». */
+export function joinFr(parts: string[]): string {
+  if (parts.length <= 1) return parts.join('')
+  return `${parts.slice(0, -1).join(', ')} et ${parts[parts.length - 1]}`
+}
+
+const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1)
+
+/** Phrase d'explication au-dessus de l'aperçu. */
+export function updateIntro(s: UpdateSummary): string {
+  const recognized =
+    s.matched === s.persons
+      ? `Les ${s.persons} personnes de la sauvegarde sont toutes reconnues dans votre arbre.`
+      : `Sur ${s.persons} personnes dans la sauvegarde, ${s.matched} sont déjà dans votre arbre.`
+  const parts = updateParts(s)
+  const brings = parts.length ? ` Elle apporte : ${joinFr(parts)}.` : ''
+  const diff = s.differences.length
+    ? s.replaced
+      ? ` ${cap(n(s.differences.length, 'une information diffère', 'informations diffèrent'))} : celles de la sauvegarde remplaceront les vôtres.`
+      : ` ${cap(n(s.differences.length, 'une information diffère', 'informations diffèrent'))} : les vôtres sont gardées (la liste s’affichera ensuite).`
+    : ''
+  return `${recognized}${brings}${diff} Rien n’est supprimé. Vérifiez les changements avant de les enregistrer ; vous pourrez revenir en arrière depuis l’historique.`
+}

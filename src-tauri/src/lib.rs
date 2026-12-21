@@ -21,6 +21,7 @@ mod site;
 mod pdf;
 mod storage;
 mod sync;
+mod update;
 mod workspace;
 
 use db::{err, Document, Person, Res, Tree, TreeData, TreeSummary, Union};
@@ -584,6 +585,38 @@ async fn import_file(app: tauri::AppHandle, state: S<'_>, path: String) -> Res<T
     files::read_import(&app, &path, |p| archive::import(&mut *state.db()?, &state.docs_dir, p))
 }
 
+// ---------- Mettre à jour un arbre depuis une sauvegarde (voir src-tauri/src/update.rs) ----------
+
+#[derive(Serialize)]
+struct UpdatePreview {
+    summary: update::Summary,
+    rows: Vec<history::RowChange>,
+}
+
+#[derive(Serialize)]
+struct UpdateDone {
+    summary: update::Summary,
+    change: Option<history::ChangeSummary>,
+}
+
+#[tauri::command(rename_all = "snake_case")]
+async fn preview_update_from_file(app: tauri::AppHandle, state: S<'_>, tree_id: String, path: String, replace: bool) -> Res<UpdatePreview> {
+    files::read_import(&app, &path, |p| {
+        let (summary, rows) = history::preview(&mut *state.db()?, |c| update::update_tree(c, &state.docs_dir, &tree_id, p, replace, false))?;
+        Ok(UpdatePreview { summary, rows })
+    })
+}
+
+#[tauri::command(rename_all = "snake_case")]
+async fn update_from_file(app: tauri::AppHandle, state: S<'_>, tree_id: String, path: String, replace: bool) -> Res<UpdateDone> {
+    files::read_import(&app, &path, |p| {
+        let (summary, change) = history::record(&mut *state.db()?, "Mise à jour depuis une sauvegarde", "sauvegarde", |c| {
+            update::update_tree(c, &state.docs_dir, &tree_id, p, replace, true)
+        })?;
+        Ok(UpdateDone { summary, change })
+    })
+}
+
 // ---------- Synchronisation par dossier partagé (voir src-tauri/src/sync.rs) ----------
 // Pour Google Drive (src-tauri/src/gdrive.rs), le dossier partagé est une copie locale du dossier
 // Drive : on la met à jour (pull) avant de lire et on envoie (push) ce qui y a été écrit.
@@ -891,6 +924,8 @@ pub fn run() {
             google_drive_trees,
             sync_join_drive,
             import_file,
+            preview_update_from_file,
+            update_from_file,
             load_workspace,
             create_find,
             update_find,

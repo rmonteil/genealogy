@@ -21,20 +21,32 @@ use zip::write::SimpleFileOptions;
 const FORMAT: &str = "arbre-de-famille";
 
 #[derive(Serialize, Deserialize)]
-struct Manifest {
+pub(crate) struct Manifest {
     format: String,
     version: u32,
     exported_at: String,
-    data: TreeData,
+    pub data: TreeData,
     /// espace de travail (trouvailles et hypothèses) ; absent des anciennes sauvegardes
     #[serde(default)]
-    workspace: Workspace,
+    pub workspace: Workspace,
     /// sources structurées et citations ; absentes des anciennes sauvegardes
     #[serde(default)]
-    sources: Sources,
+    pub sources: Sources,
     /// lectures d'actes faites par un outil d'IA ; absentes des anciennes sauvegardes
     #[serde(default)]
-    readings: Vec<crate::reading::Reading>,
+    pub readings: Vec<crate::reading::Reading>,
+}
+
+/// Lit `arbre.json` dans une archive ouverte ; None si l'archive n'en contient pas.
+pub(crate) fn read_manifest(zip: &mut zip::ZipArchive<File>) -> Res<Option<Manifest>> {
+    let Ok(mut f) = zip.by_name("arbre.json") else { return Ok(None) };
+    let mut s = String::new();
+    f.read_to_string(&mut s).map_err(err)?;
+    let m: Manifest = serde_json::from_str(&s).map_err(|e| format!("Sauvegarde illisible : {e}"))?;
+    if m.format != FORMAT || m.version > 1 {
+        return Err("Cette sauvegarde vient d’une version plus récente de l’application.".into());
+    }
+    Ok(Some(m))
 }
 
 pub fn export_zip(conn: &Connection, docs_dir: &Path, tree_id: &str, dest: &Path) -> Res<()> {
@@ -168,26 +180,18 @@ pub fn import_gedcom(conn: &mut Connection, text: &str, name: &str) -> Res<Tree>
 fn import_zip(conn: &mut Connection, docs_dir: &Path, path: &Path) -> Res<Tree> {
     let mut zip =
         zip::ZipArchive::new(File::open(path).map_err(err)?).map_err(|_| "Ce fichier n’est pas une archive .zip lisible.".to_string())?;
-    let manifest: Manifest = {
-        let Ok(mut f) = zip.by_name("arbre.json") else {
-            // archive d'un autre logiciel : on prend le premier GEDCOM trouvé
-            let names: Vec<String> = zip.file_names().filter_map(|n| n.ok()).map(|n| n.to_string()).collect();
-            let ged = names
-                .iter()
-                .find(|n| n.to_lowercase().ends_with(".ged"))
-                .ok_or("Cette archive ne contient pas d’arbre.")?;
-            let mut s = Vec::new();
-            zip.by_name(ged).map_err(err)?.read_to_end(&mut s).map_err(err)?;
-            let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
-            return import_gedcom(conn, &String::from_utf8_lossy(&s), stem);
-        };
-        let mut s = String::new();
-        f.read_to_string(&mut s).map_err(err)?;
-        serde_json::from_str(&s).map_err(|e| format!("Sauvegarde illisible : {e}"))?
+    let Some(manifest) = read_manifest(&mut zip)? else {
+        // archive d'un autre logiciel : on prend le premier GEDCOM trouvé
+        let names: Vec<String> = zip.file_names().filter_map(|n| n.ok()).map(|n| n.to_string()).collect();
+        let ged = names
+            .iter()
+            .find(|n| n.to_lowercase().ends_with(".ged"))
+            .ok_or("Cette archive ne contient pas d’arbre.")?;
+        let mut s = Vec::new();
+        zip.by_name(ged).map_err(err)?.read_to_end(&mut s).map_err(err)?;
+        let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+        return import_gedcom(conn, &String::from_utf8_lossy(&s), stem);
     };
-    if manifest.format != FORMAT || manifest.version > 1 {
-        return Err("Cette sauvegarde vient d’une version plus récente de l’application.".into());
-    }
     let data = manifest.data;
     let ws = manifest.workspace;
     let src = manifest.sources;

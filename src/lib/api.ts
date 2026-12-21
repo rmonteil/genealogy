@@ -19,7 +19,7 @@ import type {
   UnionKind,
   Workspace,
 } from './types'
-import type { RowChange } from './changes'
+import type { ChangeSummary, RowChange } from './changes'
 import type { InseeAccount, InseeDeath, InseeQuery } from './insee'
 import { isSite, siteCall, siteFileUrl } from './site'
 
@@ -256,6 +256,45 @@ export async function importFile(): Promise<Tree | null> {
   })
   if (!path) return null
   return call('import_file', { path })
+}
+
+/** Bilan d'une mise à jour d'un arbre depuis une sauvegarde (src-tauri/src/update.rs). */
+export interface UpdateSummary {
+  persons: number
+  matched: number
+  completed: number
+  added: number
+  links: number
+  unions: number
+  documents: number
+  sources: number
+  citations: number
+  readings: number
+  differences: { person: string; field: string; here: string; backup: string }[]
+  replaced: boolean
+  uncertain: string[]
+  skipped_links: string[]
+}
+
+/** Choisit la sauvegarde (.zip) ou le GEDCOM à faire entrer dans l'arbre ; null si on a annulé. */
+export async function pickUpdateFile(): Promise<string | null> {
+  const path = await open({
+    title: 'Choisir la sauvegarde qui contient les nouveautés',
+    multiple: false,
+    directory: false,
+    filters: [{ name: 'Sauvegarde ou GEDCOM', extensions: ['zip', 'ged', 'gedcom'] }],
+  })
+  return path ?? null
+}
+
+/** Aperçu de la mise à jour, sans rien changer. */
+export function previewUpdateFromFile(treeId: string, path: string, replace: boolean): Promise<{ summary: UpdateSummary; rows: RowChange[] }> {
+  return call('preview_update_from_file', { tree_id: treeId, path, replace })
+}
+
+/** Fait entrer la sauvegarde dans l'arbre (entrée d'historique annulable). */
+export function updateFromFile(treeId: string, path: string, replace: boolean): Promise<{ summary: UpdateSummary; change: ChangeSummary | null }> {
+  return call('update_from_file', { tree_id: treeId, path, replace })
 }
 
 /** Sur téléphone : nouvelle version publiée avec son APK, ou null si l'application est à jour. */

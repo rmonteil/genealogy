@@ -57,7 +57,8 @@ venu d'ailleurs, passer une autre `source` (`"insee"`, `"sync:<appareil>"`…) :
 affichée dans l'écran Historique.
 
 Toutes les commandes d'écriture existantes passent déjà par `rec`, y compris l'espace de
-travail et l'ajout de documents : rien n'échappe à l'historique. Seuls la création, la
+travail et l'ajout de documents : rien n'échappe à l'historique. La mise à jour d'un arbre
+depuis une sauvegarde (`update.rs`, source `sauvegarde`) y est aussi. Seuls la création, la
 suppression et l'import d'un arbre entier n'y sont pas (un arbre supprimé emporte son
 historique).
 

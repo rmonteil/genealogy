@@ -1,0 +1,59 @@
+/* Styles de l'écran (jetons --md-* de styles/m3.css). */
+/* ---------- Impression de l'arbre ---------- */
+
+.print-page {
+  display: grid;
+  grid-template-columns: minmax(18rem, 22rem) 1fr;
+  gap: 24px;
+  padding: 8px var(--gutter) 32px;
+  align-items: start;
+}
+
+.print-options {
+  display: grid;
+  gap: 16px;
+}
+
+.print-focus {
+  font: var(--md-title-medium);
+  color: var(--md-on-surface);
+}
+
+.print-papers {
+  display: flex;
+}
+
+.print-papers button {
+  flex: 1;
+  min-width: 0;
+}
+
+.print-preview {
+  position: sticky;
+  top: 80px;
+  display: grid;
+  place-items: center;
+  min-height: 60vh;
+  padding: 24px;
+  border-radius: var(--md-shape-lg);
+  background: var(--md-surface-container-high);
+}
+
+.print-preview img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 160px);
+  /* le papier reste blanc, même en thème sombre */
+  background: white;
+  outline: 1px solid var(--md-outline-variant);
+}
+
+.print-preview img.portrait {
+  height: calc(100vh - 160px);
+  width: auto;
+}
+
+.print-preview img.landscape {
+  width: 100%;
+  height: auto;
+}

@@ -27,7 +27,8 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
 - Application de bureau d'abord (fenêtre de 1280 × 860, au minimum 800 × 600) ; la mise en page téléphone reste correcte
   mais n'est plus une cible tant qu'il n'y a pas de version mobile. C'est l'inverse de Robliv.
 - Pas de compte ni de connexion : on ouvre l'application et on retrouve ses arbres.
-- Fichiers : les actions sur l'ordinateur passent par les fenêtres du système (choisir un fichier, enregistrer sous) ;
+- Impression : un dessin SVG converti en PDF vectoriel par le cœur Rust (`src/lib/pdf.ts` → `save_svg_pdf`), pas `window.print()` ; le papier reste blanc en thème sombre.
+- Fichiers : les actions sur l’ordinateur passent par les fenêtres du système (choisir un fichier, enregistrer sous) ;
   on dit où le fichier est enregistré, sans jargon (« Sauvegarde complète », « Dossier des données »).
 
 ## Vérification avant PR

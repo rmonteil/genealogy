@@ -192,6 +192,30 @@ export async function exportGedcom(tree: Tree): Promise<boolean> {
   return true
 }
 
+export interface SiteOptions {
+  /** Ne montrer que le nom des personnes vivantes. */
+  hide_living: boolean
+  /** Joindre les photos et documents. */
+  include_documents: boolean
+}
+
+export interface SiteResult {
+  persons: number
+  hidden: number
+  documents: number
+}
+
+/** Site familial en lecture seule (.zip à décompresser, puis ouvrir index.html). Renvoie null si on a annulé. */
+export async function exportSite(tree: Tree, options: SiteOptions): Promise<SiteResult | null> {
+  const dest = await save({
+    title: 'Enregistrer le site familial',
+    defaultPath: `${safeFileName(tree.name)} - site familial ${today()}.zip`,
+    filters: [{ name: 'Site familial (zip)', extensions: ['zip'] }],
+  })
+  if (!dest) return null
+  return call('export_site', { tree_id: tree.id, dest, options })
+}
+
 /** Importe une sauvegarde .zip ou un fichier GEDCOM dans un nouvel arbre. Renvoie null si on a annulé. */
 export async function importFile(): Promise<Tree | null> {
   const path = await open({

@@ -37,7 +37,7 @@ export default function FamousPage() {
 
   return (
     <>
-      <TopAppBar title="Personnes connues" />
+      <TopAppBar title="Personnes connues" onBack={() => navigate(`${treeUrl}/decouvrir`)} />
       <main className="page">
         {famous.length === 0 ? (
           <div className="empty-state">

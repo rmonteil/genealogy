@@ -95,6 +95,15 @@ export default function DiscoverPage() {
               </span>
             </button>
           </li>
+          <li>
+            <button className="list-item" onClick={() => navigate(`/arbre/${data.tree.id}/connues`)}>
+              <span className="list-icon"><Icon name="star" /></span>
+              <span className="text">
+                <span className="headline">Personnes connues</span>
+                <span className="supporting">Les membres de la famille qui ont une page Wikipédia</span>
+              </span>
+            </button>
+          </li>
         </ul>
 
         <h2 className="section-title">

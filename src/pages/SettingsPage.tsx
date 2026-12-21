@@ -37,7 +37,34 @@ export default function SettingsPage() {
   return (
     <>
       <TopAppBar title="Réglages" onBack={treeId ? undefined : () => navigate('/')} />
-      <main className="page">
+      <main className="page narrow">
+        {treeId && (
+          <>
+            <h2 className="section-title">Cet arbre</h2>
+            <ul className="list">
+              <li>
+                <Link to={`/arbre/${treeId}/sauvegarde`} className="list-item ripple">
+                  <span className="list-icon"><Icon name="save" /></span>
+                  <span className="text">
+                    <span className="headline">Sauvegarde et partage</span>
+                    <span className="supporting">Copie sur clé USB, fichier GEDCOM, site familial, renommer l’arbre</span>
+                  </span>
+                  <Icon name="chevron-right" />
+                </Link>
+              </li>
+              <li>
+                <Link to={`/arbre/${treeId}/historique`} className="list-item ripple">
+                  <span className="list-icon"><Icon name="history" /></span>
+                  <span className="text">
+                    <span className="headline">Historique des modifications</span>
+                    <span className="supporting">Revoir et annuler les changements faits dans l’arbre</span>
+                  </span>
+                  <Icon name="chevron-right" />
+                </Link>
+              </li>
+            </ul>
+          </>
+        )}
         <h2 className="section-title">Affichage</h2>
         <div className="settings-block">
           <p className="supporting-text">Taille du texte</p>
@@ -90,7 +117,7 @@ export default function SettingsPage() {
             </button>
           </li>
         </ul>
-        {info && <p className="supporting-text">Arbre de famille, version {info.version}</p>}
+        {info && <p className="supporting-text padded">Arbre de famille, version {info.version}</p>}
       </main>
     </>
   )

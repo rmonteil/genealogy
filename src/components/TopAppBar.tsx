@@ -14,7 +14,7 @@ export default function TopAppBar({
   title?: string
   onBack?: () => void
   actions?: ReactNode
-  /** contenu libre à la place du titre (barre de recherche) */
+  /** contenu libre à la place du titre (barre de recherche) ; le titre reste alors pour les lecteurs d'écran */
   children?: ReactNode
 }) {
   const [scrolled, setScrolled] = useState(false)
@@ -32,7 +32,15 @@ export default function TopAppBar({
             <Icon name="back" />
           </button>
         )}
-        {children ? <div className="app-bar-slot">{children}</div> : <h1>{title}</h1>}
+        {children ? (
+          <>
+            {/* écran sans titre visible (barre de recherche) : titre lu par les lecteurs d'écran */}
+            {title && <h1 className="visually-hidden">{title}</h1>}
+            <div className="app-bar-slot">{children}</div>
+          </>
+        ) : (
+          <h1>{title}</h1>
+        )}
         {actions && <div className="app-bar-actions">{actions}</div>}
       </div>
     </header>

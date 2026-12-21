@@ -51,7 +51,7 @@ export default function BackupPage() {
 
   return (
     <>
-      <TopAppBar title="Sauvegarde et partage" />
+      <TopAppBar title="Sauvegarde et partage" onBack={() => navigate(`/arbre/${data.tree.id}/reglages`)} />
       <main className="page narrow">
         <div className="banner">
           <Icon name="info" />

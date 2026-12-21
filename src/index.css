@@ -3067,3 +3067,15 @@ main.page:has(~ button.fab) {
 .legend-swatch.dashed {
   border-top-style: dashed;
 }
+
+/* liste « Mes arbres » : menu ⋮ (supprimer…) au bout de chaque arbre */
+.tree-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tree-row > .list-item {
+  flex: 1;
+  min-width: 0;
+}

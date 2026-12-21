@@ -4,14 +4,16 @@ import Icon from '../components/Icon'
 import SyncSection from '../components/SyncSection'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
-import { deleteTree, exportArchive, exportGedcom, exportSite } from '../lib/api'
+import { exportArchive, exportGedcom, exportSite } from '../lib/api'
 import { useChangePreview } from '../components/ChangePreview'
 import { useTree } from '../lib/TreeContext'
+import { useDeleteTree } from '../lib/useDeleteTree'
 
 export default function BackupPage() {
   const { data } = useTree()
   const { change } = useChangePreview()
-  const { confirm, snackbar } = useUi()
+  const { snackbar } = useUi()
+  const removeTree = useDeleteTree()
   const navigate = useNavigate()
   const [name, setName] = useState(data.tree.name)
   const [busy, setBusy] = useState<null | 'zip' | 'ged'>(null)
@@ -133,16 +135,7 @@ export default function BackupPage() {
           <button
             className="danger"
             onClick={async () => {
-              const ok = await confirm({
-                title: 'Supprimer l’arbre ?',
-                text: 'Toutes les personnes et tous les documents de cet arbre seront définitivement effacés de cet ordinateur. Pensez à faire une sauvegarde avant.',
-                confirmLabel: 'Supprimer',
-                danger: true,
-                typeToConfirm: data.tree.name,
-              })
-              if (!ok) return
-              await deleteTree(data.tree.id)
-              navigate('/')
+              if (await removeTree(data.tree)) navigate('/')
             }}
           >
             <Icon name="delete" />

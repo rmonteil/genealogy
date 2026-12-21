@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom'
 import { applySourceOps, loadSources, previewSourceOps, type SourceOp } from '../lib/api'
 import { newId } from '../lib/changes'
 import { fullName } from '../lib/family'
-import { EVENTS, QUALITIES, SOURCE_KINDS } from '../lib/sources'
+import { FACT_LABELS, PROOF_LEVELS, personProof } from '../lib/proof'
+import { AI_READINGS, EVENTS, QUALITIES, SOURCE_KINDS } from '../lib/sources'
 import { useTree } from '../lib/TreeContext'
-import type { Citation, CitationEvent, EvidenceQuality, Person, Source, SourceKind, SourcesData } from '../lib/types'
+import type { AiReading, Citation, CitationEvent, EvidenceQuality, Person, Source, SourceKind, SourcesData } from '../lib/types'
 import { useChangePreview } from './ChangePreview'
 import Icon from './Icon'
 import Modal from './Modal'
@@ -66,6 +67,33 @@ export function QualityBadge({ quality }: { quality: EvidenceQuality }) {
   )
 }
 
+/** Lecture faite par une IA : rien si une personne a lu l'acte. */
+export function AiBadge({ reading }: { reading: AiReading | undefined }) {
+  if (!reading) return null
+  return (
+    <span className={`quality-badge ai-${reading}`} title={AI_READINGS[reading].help}>
+      {AI_READINGS[reading].label}
+    </span>
+  )
+}
+
+/** Naissance, mariage, décès : ce qui est vu sur l'acte, ce qui reste à vérifier. */
+export function ProofSummary({ person, citations }: { person: Person; citations: Citation[] }) {
+  const { data } = useTree()
+  const facts = personProof(person, citations, data.unions)
+  if (facts.length === 0) return null
+  return (
+    <ul className="proof-summary" aria-label="Niveau de preuve">
+      {facts.map(({ fact, level }) => (
+        <li key={fact} className={`proof proof-${level}`} title={PROOF_LEVELS[level].help}>
+          <span className="fact">{FACT_LABELS[fact]}</span>
+          <span className="level">{PROOF_LEVELS[level].label}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /** « Archives départementales du Lot · 4 E 870 » */
 export function sourceWhere(s: Source): string {
   return [s.repository, s.cote && `cote ${s.cote}`].filter(Boolean).join(' · ')
@@ -102,6 +130,7 @@ export function PersonSources({ person }: { person: Person }) {
           </button>
         )}
       </div>
+      {all && <ProofSummary person={person} citations={mine} />}
       {all && mine.length === 0 && <p className="supporting-text">Aucune source pour le moment. D’où viennent ces informations ? Un acte, un recensement, un témoignage…</p>}
       {mine.length > 0 && (
         <ul className="citation-list">
@@ -112,6 +141,7 @@ export function PersonSources({ person }: { person: Person }) {
                 <div className="citation-main">
                   <div className="citation-title">
                     <QualityBadge quality={c.quality} />
+                    <AiBadge reading={c.ai_reading} />
                     <span className="headline">{s.title}</span>
                   </div>
                   <span className="supporting">
@@ -202,6 +232,24 @@ export function QualityPicker({ value, onChange }: { value: EvidenceQuality; onC
   )
 }
 
+const AI_ORDER: AiReading[] = ['', 'a-verifier', 'verifiee']
+
+export function AiReadingPicker({ value, onChange }: { value: AiReading; onChange: (v: AiReading) => void }) {
+  return (
+    <fieldset className="quality-picker">
+      <legend>Qui a lu l’acte ?</legend>
+      {AI_ORDER.map((r) => (
+        <label key={r || 'personne'} className={value === r ? 'merge-choice on' : 'merge-choice'}>
+          <input type="radio" name="ai_reading" checked={value === r} onChange={() => onChange(r)} />
+          <span>
+            <strong>{AI_READINGS[r].label}</strong> : {AI_READINGS[r].help}
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  )
+}
+
 function CitationDialog({ person, citation, sources, onClose }: { person: Person; citation: Citation | null; sources: Source[]; onClose: () => void }) {
   const { documentsOf } = useTree()
   const change = useSourceChange()
@@ -213,6 +261,7 @@ function CitationDialog({ person, citation, sources, onClose }: { person: Person
   const [page, setPage] = useState(citation?.page ?? '')
   const [quality, setQuality] = useState<EvidenceQuality>(citation?.quality ?? 'original')
   const [extract, setExtract] = useState(citation?.extract ?? '')
+  const [aiReading, setAiReading] = useState<AiReading>(citation?.ai_reading ?? '')
   const [documentId, setDocumentId] = useState(citation?.document_id ?? '')
   const [error, setError] = useState('')
 
@@ -226,7 +275,7 @@ function CitationDialog({ person, citation, sources, onClose }: { person: Person
     if (isNew && !fresh.title.trim()) return setError('Donnez un titre à la nouvelle source.')
     if (!isNew && !sourceId) return setError('Choisissez une source, ou créez-en une nouvelle.')
     const sid = isNew ? newId() : sourceId
-    const fields = { event, page: page.trim(), quality, extract: extract.trim(), document_id: documentId || null }
+    const fields = { event, page: page.trim(), quality, extract: extract.trim(), ai_reading: aiReading, document_id: documentId || null }
     const ops: SourceOp[] = []
     if (isNew) ops.push({ op: 'create_source', source: { id: sid, ...fresh, title: fresh.title.trim() } })
     if (citation) ops.push({ op: 'update_citation', id: citation.id, values: { source_id: sid, ...fields } })
@@ -282,6 +331,7 @@ function CitationDialog({ person, citation, sources, onClose }: { person: Person
           </label>
         </div>
         <QualityPicker value={quality} onChange={setQuality} />
+        <AiReadingPicker value={aiReading} onChange={setAiReading} />
         <label className="field">
           <span>Ce que dit la source (facultatif)</span>
           <textarea rows={3} value={extract} onChange={(e) => setExtract(e.target.value)} placeholder="ex. Né la veille à 10 h, fils de Pierre, cultivateur…" />

@@ -1,0 +1,18 @@
+/* Styles de l'écran (jetons --md-* de styles/m3.css). */
+/* ---------- Histoire de vie ---------- */
+
+.story {
+  padding: 0 var(--gutter);
+}
+
+.story p {
+  margin: 0 0 12px;
+  font: var(--md-body-large);
+  line-height: 1.7;
+  color: var(--md-on-surface);
+  max-width: 42rem;
+}
+
+.story-note {
+  margin: 24px var(--gutter);
+}

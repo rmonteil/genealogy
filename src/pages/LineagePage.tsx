@@ -29,7 +29,7 @@ export default function LineagePage() {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const view = (VIEWS.find((v) => v.id === params.get('v'))?.id ?? 'eventail') as View
-  const [fanGens, setFanGens] = useState(() => num('gen.fan', 5))
+  const [fanGens, setFanGens] = useState(() => num('gen.fan', 4))
   const [hgUp, setHgUp] = useState(() => num('gen.hg.up', 4))
   const [hgDown, setHgDown] = useState(() => num('gen.hg.down', 2))
   const [descGens, setDescGens] = useState(() => num('gen.desc', 10))
@@ -70,7 +70,7 @@ export default function LineagePage() {
   const current = VIEWS.find((v) => v.id === view)!
 
   return (
-    <div className="tree-screen">
+    <main className="tree-screen">
       <Drawing
         view={view}
         focusId={focus.id}
@@ -132,7 +132,7 @@ export default function LineagePage() {
         </aside>
 
       </Drawing>
-    </div>
+    </main>
   )
 }
 
@@ -222,6 +222,7 @@ function Drawing({
   return (
     <>
       <TopAppBar
+        title="Lignées"
         actions={
           size && (
             <>
@@ -275,7 +276,9 @@ function Drawing({
 // ---------- Éventail ----------
 
 /** Taille du texte (px) et disposition par génération. */
-const FAN_FONT = [0, 16, 15, 14, 13, 12, 11, 10, 9]
+// tailles en unités du dessin ; l'éventail est réduit pour tenir à l'écran, d'où des valeurs généreuses
+// (au-delà de 5 générations, le zoom reste nécessaire pour lire les cases du bord)
+const FAN_FONT = [0, 18, 17, 16, 15, 14, 12, 11, 10]
 
 function cut(text: string, max: number) {
   if (max < 2) return ''

@@ -27,6 +27,7 @@ export default function DocumentsPage() {
   return (
     <>
       <TopAppBar
+        title="Documents"
         actions={
           <button className="tonal" onClick={() => navigate(`/arbre/${data.tree.id}/sources`)} title="Registres, recensements, arbres en ligne… cités sur les fiches">
             <Icon name="acte" />

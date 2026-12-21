@@ -7,6 +7,10 @@
 - **Historique des modifications** : nouvel écran « Historique » pour annuler une modification,
   la rétablir, ou faire revenir l'arbre à son état d'avant. Un bouton « Annuler » apparaît aussi
   juste après chaque enregistrement.
+- **Qui a lu l'acte ?** : une source citée dit si l'acte a été lu par une personne, par une IA
+  (à vérifier) ou par une IA puis relu. L'écran Sources montre d'un coup les lectures à relire.
+- **Niveau de preuve** : sur la fiche, la naissance, le mariage et le décès disent s'ils sont
+  vus sur l'acte, d'après un relevé, à vérifier ou sans source.
 
 ## 0.3.0
 

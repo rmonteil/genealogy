@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useChangePreview } from '../components/ChangePreview'
 import Icon from '../components/Icon'
 import Modal from '../components/Modal'
-import { QualityBadge, refreshSources, SourceFields, sourceWhere, useSourceChange, useSources } from '../components/sources'
+import { AiBadge, QualityBadge, refreshSources, SourceFields, sourceWhere, useSourceChange, useSources } from '../components/sources'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
 import { applySourceImport, openLink, planSourceImport, previewSourceImport } from '../lib/api'
@@ -21,7 +21,7 @@ export default function SourcesPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [q, setQ] = useState('')
-  const [kind, setKind] = useState<SourceKind | 'toutes'>('toutes')
+  const [kind, setKind] = useState<SourceKind | 'toutes' | 'ia'>(params.get('vue') === 'ia' ? 'ia' : 'toutes')
   const [open, setOpen] = useState<string | null>(params.get('s'))
   const [editing, setEditing] = useState<Source | 'new' | null>(null)
   const [plan, setPlan] = useState<PlannedSource[] | null>(null)
@@ -46,12 +46,15 @@ export default function SourcesPage() {
     return m
   }, [all])
 
+  // sources lues par une IA dont la lecture n'a pas encore été relue sur l'image
+  const toCheck = useMemo(() => new Set((all?.citations ?? []).filter((c) => c.ai_reading === 'a-verifier').map((c) => c.source_id)), [all])
+
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase()
     return (all?.sources ?? []).filter(
-      (s) => (kind === 'toutes' || s.kind === kind) && (!needle || `${s.title} ${s.repository} ${s.cote} ${s.notes}`.toLowerCase().includes(needle)),
+      (s) => (kind === 'toutes' || s.kind === kind || (kind === 'ia' && toCheck.has(s.id))) && (!needle || `${s.title} ${s.repository} ${s.cote} ${s.notes}`.toLowerCase().includes(needle)),
     )
-  }, [all, q, kind])
+  }, [all, q, kind, toCheck])
 
   const kinds = useMemo(() => [...new Set((all?.sources ?? []).map((s) => s.kind))], [all])
   const planCitations = (plan ?? []).reduce((n, p) => n + p.citations.length, 0)
@@ -71,7 +74,7 @@ export default function SourcesPage() {
 
   return (
     <>
-      <TopAppBar onBack={() => navigate(`/arbre/${data.tree.id}/documents`)}>
+      <TopAppBar title="Sources" onBack={() => navigate(`/arbre/${data.tree.id}/documents`)}>
         <label className="search-bar">
           <Icon name="search" />
           <input type="search" placeholder="Rechercher une source" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher une source" />
@@ -96,12 +99,12 @@ export default function SourcesPage() {
           </div>
         )}
 
-        {kinds.length > 1 && (
+        {(kinds.length > 1 || toCheck.size > 0) && (
           <div className="chip-row filters">
-            {(['toutes', ...kinds] as Array<SourceKind | 'toutes'>).map((k) => (
-              <button key={k} className={kind === k ? 'chip on' : 'chip'} onClick={() => setKind(k)}>
+            {(['toutes', ...kinds, ...(toCheck.size > 0 ? ['ia'] : [])] as Array<SourceKind | 'toutes' | 'ia'>).map((k) => (
+              <button key={k} className={kind === k ? 'chip on' : 'chip'} onClick={() => setKind(k)} title={k === 'ia' ? 'Lectures faites par une IA, pas encore relues sur l’image' : undefined}>
                 {kind === k && <Icon name="check" size={18} />}
-                {k === 'toutes' ? `Toutes (${all?.sources.length ?? 0})` : SOURCE_KINDS[k]}
+                {k === 'toutes' ? `Toutes (${all?.sources.length ?? 0})` : k === 'ia' ? `Lu par l’IA, à vérifier (${toCheck.size})` : SOURCE_KINDS[k]}
               </button>
             ))}
           </div>
@@ -140,6 +143,7 @@ export default function SourcesPage() {
                             {fullName(index.byId.get(c.person_id))}
                           </button>
                           <QualityBadge quality={c.quality} />
+                          <AiBadge reading={c.ai_reading} />
                           <span className="supporting-text">{[c.event !== 'general' && EVENTS[c.event], c.page && !c.page.startsWith('http') && c.page].filter(Boolean).join(' · ')}</span>
                         </li>
                       ))}

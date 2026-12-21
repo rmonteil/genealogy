@@ -13,6 +13,7 @@ import { newId } from '../lib/changes'
 import { fullName, lifeSpan } from '../lib/family'
 import { CARD_H, CARD_W, computeLayout, type PlaceholderKind } from '../lib/layout'
 import { useTree } from '../lib/TreeContext'
+import { listTrees } from '../lib/api'
 import { useZoomPan } from '../lib/useZoomPan'
 
 const placeholderText: Record<PlaceholderKind, string> = {
@@ -36,6 +37,11 @@ export default function TreePage() {
   const [ancestors, setAncestors] = useState(() => Number(localStorage.getItem('gen.up') ?? 3))
   const [descendants, setDescendants] = useState(() => Number(localStorage.getItem('gen.down') ?? 2))
   const [recenter, setRecenter] = useState(0)
+  // plusieurs arbres : le nom de l'arbre ouvert et un retour vers « Mes arbres » en tête du panneau
+  const [treeCount, setTreeCount] = useState(1)
+  useEffect(() => {
+    listTrees().then((t) => setTreeCount(t.length)).catch(() => {})
+  }, [])
   const [adding, setAdding] = useState<{ kind: PlaceholderKind; relativeId: string } | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
 
@@ -78,8 +84,9 @@ export default function TreePage() {
   const docCount = documentsOf(focus.id).length
 
   return (
-    <div className="tree-screen">
+    <main className="tree-screen">
       <TopAppBar
+        title={`Arbre : ${data.tree.name}`}
         actions={
           <>
             <button className="icon-button" onClick={() => zoomAt(zoom / 1.2)} aria-label="Dézoomer" title="Dézoomer (Ctrl + molette)">
@@ -100,11 +107,18 @@ export default function TreePage() {
 
       <div className="tree-page">
         <aside className="side-pane">
+          {treeCount > 1 && (
+            <Link to="/" className="tree-switch" title="Changer d’arbre">
+              <Icon name="tree" size={20} />
+              <span className="tree-switch-name">{data.tree.name}</span>
+              <span className="tree-switch-action">Changer</span>
+            </Link>
+          )}
           <div className="focus-summary">
             <Avatar person={focus} size={112} />
             <h2>{fullName(focus)}</h2>
             {lifeSpan(focus) && <p className="supporting-text">{lifeSpan(focus)}</p>}
-            {focus.birth_place && <p className="supporting-text">Né{focus.sex === 'F' ? 'e' : ''} à {focus.birth_place}</p>}
+            {focus.birth_place && <p className="supporting-text">Naissance : {focus.birth_place}</p>}
           </div>
           <Link className="button primary" to={`/arbre/${data.tree.id}/personne/${focus.id}`}>
             <Icon name="person" />
@@ -130,8 +144,8 @@ export default function TreePage() {
               <span>Ancêtres affichés</span>
               <select value={ancestors} onChange={(e) => setAncestors(Number(e.target.value))}>
                 <option value={1}>Parents</option>
-                <option value={2}>Jusqu’aux grands-parents</option>
-                <option value={3}>Jusqu’aux arrière-grands-parents</option>
+                <option value={2}>Grands-parents</option>
+                <option value={3}>Arrière-grands-parents</option>
                 <option value={4}>4 générations</option>
                 <option value={5}>5 générations</option>
               </select>
@@ -141,7 +155,7 @@ export default function TreePage() {
               <select value={descendants} onChange={(e) => setDescendants(Number(e.target.value))}>
                 <option value={0}>Aucun</option>
                 <option value={1}>Enfants</option>
-                <option value={2}>Jusqu’aux petits-enfants</option>
+                <option value={2}>Petits-enfants</option>
                 <option value={3}>3 générations</option>
               </select>
             </label>
@@ -210,7 +224,7 @@ export default function TreePage() {
           onDone={() => setAdding(null)}
         />
       )}
-    </div>
+    </main>
   )
 }
 

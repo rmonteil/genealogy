@@ -109,7 +109,7 @@ export default function MapPage() {
     // carte détaillée d'OpenStreetMap, gardée en cache par l'application
     L.tileLayer(tileUrlTemplate(), {
       maxZoom: 18,
-      attribution: '© <a href="https://www.openstreetmap.org/copyright">contributeurs d’OpenStreetMap</a>',
+      attribution: '© <a href="https://www.openstreetmap.org/copyright">contributeurs d’OpenStreetMap</a>, fond <a href="https://www.openstreetmap.fr/">OSM France</a>',
       className: 'osm-tiles',
     }).addTo(m)
     markers.current = L.layerGroup().addTo(m)
@@ -177,7 +177,7 @@ export default function MapPage() {
   const current = selected ? groups.find((g) => g.key === selected) : undefined
 
   return (
-    <div className="tree-screen">
+    <main className="tree-screen">
       <TopAppBar
         title="Carte des lieux"
         actions={
@@ -292,7 +292,7 @@ export default function MapPage() {
           }}
         />
       )}
-    </div>
+    </main>
   )
 }
 

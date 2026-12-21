@@ -10,7 +10,12 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
   Aucune couleur, taille de police ou rayon en dur dans `src/index.css` ou les composants : utiliser les `--md-*`.
   Si Robliv fait évoluer ses jetons, recopier le fichier.
 - **Icônes** : `<Icon name>` (`src/components/icons.ts`), jamais d'emoji ni de caractère Unicode comme icône.
-- **Navigation** : rail à gauche à partir de 600 px, barre en bas sur téléphone (Arbre, Lignées, Découvrir, Documents, Carte, Recherches, Célébrités, Vérifier, Historique, Sauvegarde, Réglages).
+- **Navigation** : rail à gauche à partir de 600 px, barre en bas sur téléphone, **8 entrées au plus** :
+  Arbre, Lignées, Découvrir, Documents, Carte, Recherches, Vérifier, Réglages. Pas de nouvel onglet : un nouvel outil
+  va dans l'écran qui lui correspond (souvent une carte dans Découvrir) et allume l'onglet parent (`also` dans `src/App.tsx`).
+  Sauvegarde et Historique sont dans Réglages › Cet arbre, Personnes connues dans Découvrir.
+- **Titres** : le titre de l'écran reprend le mot de l'onglet. Un écran dont la barre d'app est une recherche passe
+  quand même `title` à `<TopAppBar>` (titre caché pour les lecteurs d'écran).
   Chaque écran commence par une `<TopAppBar>` ; un écran enfant (fiche) a une flèche de retour, jamais de lien « ← Retour ».
 - **Fiches** : s'ouvrent en lecture (seulement les informations connues) ; « Modifier » (crayon) dans la barre d'app,
   actions rares ou destructrices dans le menu ⋮.
@@ -27,9 +32,13 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
 - Application de bureau d'abord (fenêtre de 1280 × 860, au minimum 800 × 600) ; la mise en page téléphone reste correcte
   mais n'est plus une cible tant qu'il n'y a pas de version mobile. C'est l'inverse de Robliv.
 - Pas de compte ni de connexion : on ouvre l'application et on retrouve ses arbres.
-- Fichiers : les actions sur l'ordinateur passent par les fenêtres du système (choisir un fichier, enregistrer sous) ;
+- Impression : un dessin SVG converti en PDF vectoriel par le cœur Rust (`src/lib/pdf.ts` → `save_svg_pdf`), pas `window.print()` ; le papier reste blanc en thème sombre.
+- Fichiers : les actions sur l’ordinateur passent par les fenêtres du système (choisir un fichier, enregistrer sous) ;
   on dit où le fichier est enregistré, sans jargon (« Sauvegarde complète », « Dossier des données »).
 
 ## Vérification avant PR
 
-Captures en clair et en sombre à 1280 px ; `npm test`, `npm run build` et `cargo test` (dans `src-tauri`) passent.
+Aucun texte sous 14 px à l'écran, y compris dans les dessins (éventail, sablier, frise). Audit complet et règles
+qui en découlent : `docs/AUDIT-UX.md`.
+
+Captures en clair et en sombre à 1280 px, plus un passage en texte « Énorme » et dans la fenêtre minimale (800 × 600) ; `npm test`, `npm run build` et `cargo test` (dans `src-tauri`) passent.

@@ -5,7 +5,7 @@ import Avatar from '../components/Avatar'
 import { DocumentGrid, UploadDialog } from '../components/documents'
 import Icon from '../components/Icon'
 import InseeSearchDialog from '../components/InseeSearchDialog'
-import Menu from '../components/Menu'
+import Menu, { type MenuItem } from '../components/Menu'
 import Modal from '../components/Modal'
 import PersonForm, { toInput } from '../components/PersonForm'
 import { PersonSources } from '../components/sources'
@@ -96,23 +96,25 @@ export default function PersonPage() {
   if (person.birth_name) facts.push(['Nom de naissance', person.birth_name])
   if (person.occupation) facts.push(['Métier', person.occupation])
 
-  const relative = (p: Person, onUnlink?: Op, extra?: React.ReactNode) => (
-    <li key={p.id} className="relative-row">
-      <button className="list-item" onClick={() => go(p.id)}>
-        <Avatar person={p} size={48} />
-        <span className="text">
-          <span className="headline">{fullName(p)}</span>
-          <span className="supporting">{lifeSpan(p)}</span>
-          {extra}
-        </span>
-      </button>
-      {canEdit && onUnlink && (
-        <button className="icon-button" title="Retirer ce lien" aria-label={`Retirer le lien avec ${fullName(p)}`} onClick={() => unlink(p, onUnlink)}>
-          <Icon name="unlink" />
+  // actions rares d'une ligne de parenté (modifier l'union, retirer le lien) : dans un menu ⋮ par ligne
+  const relative = (p: Person, onUnlink?: Op, extra?: React.ReactNode, more: MenuItem[] = []) => {
+    const items: MenuItem[] = canEdit
+      ? [...more, ...(onUnlink ? [{ label: 'Retirer ce lien', icon: 'unlink' as const, danger: true, onSelect: () => unlink(p, onUnlink) }] : [])]
+      : []
+    return (
+      <li key={p.id} className="relative-row">
+        <button className="list-item" onClick={() => go(p.id)}>
+          <Avatar person={p} size={48} />
+          <span className="text">
+            <span className="headline">{fullName(p)}</span>
+            <span className="supporting">{lifeSpan(p)}</span>
+            {extra}
+          </span>
         </button>
-      )}
-    </li>
-  )
+        {items.length > 0 && <Menu label={`Actions pour ${fullName(p)}`} items={items} />}
+      </li>
+    )
+  }
 
   const addItem = (kind: PlaceholderKind, label: string) =>
     canEdit && (
@@ -177,6 +179,10 @@ export default function PersonPage() {
               <button className="tonal" onClick={() => navigate(`${treeUrl}/personne/${person.id}/frise`)}>
                 <Icon name="timeline" />
                 Frise de sa vie
+              </button>
+              <button className="tonal" onClick={() => navigate(`${treeUrl}/personne/${person.id}/histoire`)}>
+                <Icon name="story" />
+                Histoire de sa vie
               </button>
               {person.wikipedia_url && (
                 <button className="tonal wiki-button" onClick={() => showWiki(person.wikipedia_url)}>
@@ -256,14 +262,11 @@ export default function PersonPage() {
                 const text = u ? [unionLabels[u.kind], u.date && `le ${u.date}`, u.place && `à ${u.place}`].filter(Boolean).join(' ') : ''
                 return (
                   <Fragment key={id}>
-                    {relative(index.byId.get(id)!, u ? { op: 'remove_union', id: u.id } : undefined, text ? <span className="supporting">{text}</span> : null)}
-                    {u && canEdit && (
-                      <li className="union-edit">
-                        <button className="text" onClick={() => setEditUnion(u)}>
-                          <Icon name="edit" size={18} />
-                          Modifier l’union
-                        </button>
-                      </li>
+                    {relative(
+                      index.byId.get(id)!,
+                      u ? { op: 'remove_union', id: u.id } : undefined,
+                      text ? <span className="supporting">{text}</span> : null,
+                      u ? [{ label: 'Modifier l’union', icon: 'edit', onSelect: () => setEditUnion(u) }] : [],
                     )}
                   </Fragment>
                 )

@@ -37,7 +37,9 @@ create table if not exists citations (
   quality     text not null default 'copie'
               check (quality in ('original', 'copie', 'indirect', 'supposition')),
   extract     text not null default '',
-  created_at  text not null
+  created_at  text not null,
+  ai_reading  text not null default ''
+              check (ai_reading in ('', 'a-verifier', 'verifiee'))
 );
 create index if not exists citations_tree_idx on citations (tree_id);
 create index if not exists citations_person_idx on citations (person_id);
@@ -47,9 +49,25 @@ create index if not exists citations_source_idx on citations (source_id);
 pub const KINDS: &[&str] = &["etat-civil", "paroisse", "recensement", "militaire", "notaire", "base", "livre", "temoignage", "autre"];
 pub const EVENTS: &[&str] = &["general", "naissance", "bapteme", "mariage", "deces", "inhumation", "recensement", "autre"];
 pub const QUALITIES: &[&str] = &["original", "copie", "indirect", "supposition"];
+/// Lecture de l'acte par une IA : '' = lu par une personne, 'a-verifier' = lu par l'IA
+/// et pas encore relu sur l'image, 'verifiee' = lu par l'IA puis relu mot à mot.
+pub const AI_READINGS: &[&str] = &["", "a-verifier", "verifiee"];
 
 pub fn init(conn: &Connection) -> Res<()> {
-    conn.execute_batch(SCHEMA).map_err(err)
+    conn.execute_batch(SCHEMA).map_err(err)?;
+    // bases créées avant la colonne ai_reading
+    let has: bool = conn
+        .query_row("select count(*) from pragma_table_info('citations') where name = 'ai_reading'", [], |r| r.get::<_, i64>(0))
+        .map_err(err)?
+        > 0;
+    if !has {
+        conn.execute_batch(
+            "alter table citations add column ai_reading text not null default ''
+             check (ai_reading in ('', 'a-verifier', 'verifiee'));",
+        )
+        .map_err(err)?;
+    }
+    Ok(())
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
@@ -83,6 +101,8 @@ pub struct Citation {
     /// ce que dit la source (transcription, résumé)
     pub extract: String,
     pub created_at: String,
+    /// lecture par une IA (voir AI_READINGS) ; absent des anciennes sauvegardes
+    pub ai_reading: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -119,6 +139,7 @@ fn citation_from(r: &Row) -> rusqlite::Result<Citation> {
         quality: r.get("quality")?,
         extract: r.get("extract")?,
         created_at: r.get("created_at")?,
+        ai_reading: r.get("ai_reading")?,
     })
 }
 
@@ -205,10 +226,11 @@ pub fn delete_source(conn: &Connection, id: &str) -> Res<()> {
 pub fn insert_citation(conn: &Connection, c: &Citation) -> Res<()> {
     check_in(&c.event, EVENTS, "Événement")?;
     check_in(&c.quality, QUALITIES, "Qualité de la preuve")?;
+    check_in(&c.ai_reading, AI_READINGS, "Lecture par l’IA")?;
     conn.execute(
-        "insert into citations (id, tree_id, source_id, person_id, document_id, event, page, quality, extract, created_at)
-         values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-        params![c.id, c.tree_id, c.source_id, c.person_id, c.document_id, c.event, c.page, c.quality, c.extract, c.created_at],
+        "insert into citations (id, tree_id, source_id, person_id, document_id, event, page, quality, extract, created_at, ai_reading)
+         values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+        params![c.id, c.tree_id, c.source_id, c.person_id, c.document_id, c.event, c.page, c.quality, c.extract, c.created_at, c.ai_reading],
     )
     .map_err(err)?;
     Ok(())
@@ -243,6 +265,9 @@ pub fn update_citation(conn: &Connection, id: &str, values: &Map<String, serde_j
     if let Some(v) = values.get("quality").and_then(|v| v.as_str()) {
         check_in(v, QUALITIES, "Qualité de la preuve")?;
     }
+    if let Some(v) = values.get("ai_reading").and_then(|v| v.as_str()) {
+        check_in(v, AI_READINGS, "Lecture par l’IA")?;
+    }
     if let Some(s) = values.get("source_id").and_then(|v| v.as_str()) {
         let mine: Option<String> = conn
             .query_row("select tree_id from citations where id = ?1", [id], |r| r.get(0))
@@ -252,7 +277,7 @@ pub fn update_citation(conn: &Connection, id: &str, values: &Map<String, serde_j
             return Err("Cette source n’est pas dans le même arbre.".into());
         }
     }
-    db::update_row(conn, "citations", id, values, &["source_id", "document_id", "event", "page", "quality", "extract"], false)
+    db::update_row(conn, "citations", id, values, &["source_id", "document_id", "event", "page", "quality", "extract", "ai_reading"], false)
 }
 
 pub fn delete_citation(conn: &Connection, id: &str) -> Res<()> {
@@ -388,7 +413,7 @@ mod tests {
         let t = create_tree(&c, "Test").unwrap().id;
         let p = create_person(&c, &t, Person { first_names: "Jean".into(), ..Default::default() }).unwrap().id;
         let s = create_source(&c, &t, Source { title: "Recensement 1936".into(), kind: "recensement".into(), ..Default::default() }).unwrap();
-        create_citation(&c, Citation { source_id: s.id.clone(), person_id: p, page: "vue 4".into(), ..Default::default() }).unwrap();
+        create_citation(&c, Citation { source_id: s.id.clone(), person_id: p, page: "vue 4".into(), ai_reading: "a-verifier".into(), ..Default::default() }).unwrap();
         let dir = tempfile::tempdir().unwrap();
         let zip = dir.path().join("arbre.zip");
         crate::archive::export_zip(&c, dir.path(), &t, &zip).unwrap();
@@ -397,6 +422,47 @@ mod tests {
         assert_eq!(data.sources[0].title, "Recensement 1936");
         assert_eq!(data.citations[0].page, "vue 4");
         assert_eq!(data.citations[0].quality, "copie");
+        assert_eq!(data.citations[0].ai_reading, "a-verifier");
         assert_ne!(data.sources[0].id, s.id);
+    }
+
+    #[test]
+    fn lecture_par_l_ia() {
+        let c = Connection::open_in_memory().unwrap();
+        init(&c).unwrap();
+        let t = create_tree(&c, "Test").unwrap().id;
+        let p = create_person(&c, &t, Person { first_names: "Jean".into(), ..Default::default() }).unwrap().id;
+        let s = create_source(&c, &t, Source { title: "Naissances 1888".into(), ..Default::default() }).unwrap();
+        let cit = create_citation(&c, Citation { source_id: s.id.clone(), person_id: p.clone(), ..Default::default() }).unwrap();
+        assert_eq!(cit.ai_reading, "", "par défaut, lu par une personne");
+        let set = |v: &str| {
+            let mut m = Map::new();
+            m.insert("ai_reading".into(), v.into());
+            run_ops(&c, &t, &[SourceOp::UpdateCitation { id: cit.id.clone(), values: m }])
+        };
+        set("a-verifier").unwrap();
+        assert_eq!(load(&c, &t).unwrap().citations[0].ai_reading, "a-verifier");
+        set("verifiee").unwrap();
+        assert!(set("peut-etre").is_err());
+        assert_eq!(load(&c, &t).unwrap().citations[0].ai_reading, "verifiee");
+    }
+
+    #[test]
+    fn colonne_ajoutee_aux_anciennes_bases() {
+        let c = Connection::open_in_memory().unwrap();
+        init(&c).unwrap();
+        let t = create_tree(&c, "Test").unwrap().id;
+        let p = create_person(&c, &t, Person { first_names: "Jean".into(), ..Default::default() }).unwrap().id;
+        let s = create_source(&c, &t, Source { title: "Naissances 1888".into(), ..Default::default() }).unwrap();
+        create_citation(&c, Citation { source_id: s.id.clone(), person_id: p, ..Default::default() }).unwrap();
+        // base d'avant : sans la colonne
+        c.execute_batch(
+            "drop trigger temp.h_citations_i; drop trigger temp.h_citations_u; drop trigger temp.h_citations_d;
+             alter table citations drop column ai_reading;",
+        )
+        .unwrap();
+        super::init(&c).unwrap();
+        super::init(&c).unwrap();
+        assert_eq!(load(&c, &t).unwrap().citations[0].ai_reading, "");
     }
 }

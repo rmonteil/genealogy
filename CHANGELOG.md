@@ -34,7 +34,6 @@ Découvrir
 - **Statistiques** : prénoms et métiers les plus fréquents, communes, longévité, ancêtres retrouvés par génération.
 - **Imprimer l'arbre** : l'arbre d'une personne en PDF, du A4 à la grande affiche A0, prêt pour l'imprimeur.
 - **Rapports à imprimer** : livre de famille, fiches individuelles, liste des éclairs.
-- **Personnes connues** : les membres de la famille qui ont une page Wikipédia.
 
 Chercher et prouver
 - **Vérifier** : les incohérences de dates et les doublons possibles, avec **fusion de deux fiches**.

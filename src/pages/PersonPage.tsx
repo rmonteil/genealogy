@@ -10,10 +10,11 @@ import Modal from '../components/Modal'
 import PersonForm, { toInput } from '../components/PersonForm'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
-import { deletePerson, openWikipedia, removeParentLink, removeUnion, updatePerson, updateUnion } from '../lib/api'
+import { deletePerson, openLink, openWikipedia, removeParentLink, removeUnion, updatePerson, updateUnion } from '../lib/api'
 import { childrenSorted, fullName, lifeSpan, orderedParents, partners, siblings, unionBetween } from '../lib/family'
 import type { PlaceholderKind } from '../lib/layout'
 import { worthSearching } from '../lib/insee'
+import { searchLinks } from '../lib/searchLinks'
 import { useTree } from '../lib/TreeContext'
 import type { Person, Union, UnionKind } from '../lib/types'
 
@@ -164,12 +165,6 @@ export default function PersonPage() {
                 ))}
               </dl>
             )}
-            {canEdit && person.is_deceased && !person.death_date && worthSearching(person) && (
-              <button className="tonal wiki-button" onClick={() => setInsee(true)}>
-                <Icon name="search" />
-                Chercher son décès dans le fichier de l’INSEE
-              </button>
-            )}
             {person.wikipedia_url && (
               <button className="tonal wiki-button" onClick={() => showWiki(person.wikipedia_url)}>
                 <Icon name="public" />
@@ -204,6 +199,31 @@ export default function PersonPage() {
           </div>
           <DocumentGrid documents={docs} emptyText="Aucun document pour le moment. Ajoutez des photos, des actes ou des lettres." />
         </section>
+
+        {searchLinks(person).length > 0 && (
+          <section>
+            <h3 className="section-title">Chercher sur Internet</h3>
+            <p className="supporting-text">La recherche s’ouvre dans votre navigateur, déjà remplie avec son nom et ses dates.</p>
+            <div className="chip-row search-links">
+              {canEdit && worthSearching(person) && (
+                <button className="tonal" onClick={() => setInsee(true)}>
+                  <Icon name="search" />
+                  Fichier des décès (INSEE)
+                </button>
+              )}
+              {searchLinks(person).map((l) => (
+                <button
+                  key={l.site}
+                  className="tonal"
+                  onClick={() => openLink(l.url).catch((err: Error) => snackbar(err.message))}
+                >
+                  <Icon name="open" />
+                  {l.site}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
 
         <section className="family-grid">
           <div>

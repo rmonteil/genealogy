@@ -87,7 +87,7 @@ Tous les champs sont facultatifs sauf `id` ; un champ absent vaut sa valeur vide
 | Champ | Contenu |
 |---|---|
 | `first_names`, `last_name` | prénoms, nom d’usage |
-| `birth_name` | nom de naissance s’il diffère (nom de jeune fille) |
+| `birth_name` | nom de naissance s’il diffère (nom de jeune fille) ; c’est lui que l’application montre partout, `last_name` reste sur la fiche comme nom d’épouse |
 | `sex` | `F`, `M` ou `U` (inconnu) |
 | `birth_date`, `death_date` | texte libre : `12/03/1921`, `03/1921`, `1921`, `vers 1850`, `avant 1900`, `après 1900`, `entre 1850 et 1860` |
 | `birth_place`, `death_place`, `occupation` | texte libre |

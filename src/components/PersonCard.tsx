@@ -1,5 +1,5 @@
 import { Fragment } from 'react'
-import { fullName, lifeSpan } from '../lib/family'
+import { familyName, fullName, lifeSpan } from '../lib/family'
 import { CARD_H, CARD_W, type Dating } from '../lib/layout'
 import { getTextSize, TEXT_SIZES } from '../lib/preferences'
 import { PROBABLE_HELP } from '../lib/proof'
@@ -86,15 +86,15 @@ export default function PersonCard({ person, focus, probable, onClick, style, de
     return (
       <button {...personTarget(person.id)} className={`${cls} is-${detail}`} style={style} onClick={onClick} title={`${fullName(person)}\n${title}`} aria-label={fullName(person)}>
         {detail === 'name' && (
-          <span className="person-card-far" style={{ fontSize: nameFit(first, person.last_name, true).size }}>
+          <span className="person-card-far" style={{ fontSize: nameFit(first, familyName(person), true).size }}>
             <span>{breakable(first)}</span>
-            <strong>{breakable(person.last_name)}</strong>
+            <strong>{breakable(familyName(person))}</strong>
           </span>
         )}
       </button>
     )
   }
-  const fit = nameFit(first, person.last_name, false)
+  const fit = nameFit(first, familyName(person), false)
   const span = lifeSpan(person)
   return (
     <button {...personTarget(person.id)} className={cls} style={style} onClick={onClick} title={title}>
@@ -102,7 +102,7 @@ export default function PersonCard({ person, focus, probable, onClick, style, de
         {fit.avatar && <Avatar person={person} size={AVATAR} />}
         <span className="person-card-name" style={{ fontSize: fit.size }}>
           <span>{breakable(first)}</span>
-          <strong>{breakable(person.last_name)}</strong>
+          <strong>{breakable(familyName(person))}</strong>
         </span>
       </span>
       {(span || probable || person.wikipedia_url) && (

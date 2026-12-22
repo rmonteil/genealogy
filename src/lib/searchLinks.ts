@@ -3,6 +3,7 @@
  * la page dans le navigateur : pas d'accès automatique (interdit par les conditions de
  * Geneanet, réservé aux partenaires chez FamilySearch).
  */
+import { familyName } from './family'
 import { parseDate } from './dates'
 import type { Person } from './types'
 
@@ -16,7 +17,7 @@ const firstWord = (s: string) => s.trim().split(/\s+/)[0] ?? ''
 const town = (s: string) => s.split(/[,(]/)[0].trim()
 
 export function searchLinks(p: Person): SearchLink[] {
-  const surname = (p.birth_name || p.last_name).trim()
+  const surname = familyName(p)
   if (!surname) return []
   const given = firstWord(p.first_names)
   const birth = parseDate(p.birth_date).year

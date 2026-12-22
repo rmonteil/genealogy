@@ -15,6 +15,12 @@ describe('searchPersons', () => {
     expect(searchPersons(all, 'Valmois')).toEqual([jean])
   })
 
+  it('trouve une femme mariée par son nom de naissance et par son nom d’épouse', () => {
+    const lea = { ...person('3', 'MARTIN'), birth_name: 'ROSSI' }
+    expect(searchPersons([jean, lea], 'rossi')).toEqual([lea])
+    expect(searchPersons([jean, lea], 'martin')).toEqual([lea])
+  })
+
   it('ne cherche pas dans le reste des notes', () => {
     expect(searchPersons(all, 'Turin')).toEqual([])
   })

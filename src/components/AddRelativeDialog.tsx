@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { newId, type Op } from '../lib/changes'
-import { fullName, isDescendant, lifeSpan, orderedParents, partners } from '../lib/family'
+import { familyName, fullName, isDescendant, lifeSpan, orderedParents, partners } from '../lib/family'
 import type { PlaceholderKind } from '../lib/layout'
 import { searchPersons } from '../lib/personSearch'
 import { useTree } from '../lib/TreeContext'
@@ -63,7 +63,7 @@ export default function AddRelativeDialog({ kind, relativeId, onClose, onDone }:
 
   const initial: PersonInput =
     kind === 'father'
-      ? emptyPerson('M', relative.last_name)
+      ? emptyPerson('M', familyName(relative))
       : kind === 'mother'
         ? emptyPerson('F')
         : kind === 'child'
@@ -92,7 +92,7 @@ export default function AddRelativeDialog({ kind, relativeId, onClose, onDone }:
 
   async function createNew(values: PersonInput) {
     const id = newId()
-    const who = [values.first_names, values.last_name].filter(Boolean).join(' ').trim() || 'Sans nom'
+    const who = fullName(values)
     const done = await change(labels[kind](fullName(relative), `Ajout de ${who}`), [{ op: 'create_person', person: { ...values, id } }, ...linkOps(id)])
     if (done) onDone(id)
   }

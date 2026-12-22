@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { childrenSorted, fullName, lifeSpan, orderedParents, partners, siblings } from '../lib/family'
+import { childrenSorted, fullName, lifeSpan, orderedParents, partners, siblings, usageText } from '../lib/family'
 import { searchPersons } from '../lib/personSearch'
 import { useTree } from '../lib/TreeContext'
 import type { Person } from '../lib/types'
@@ -53,7 +53,7 @@ export default function PersonPicker({
         <Avatar person={p} size={48} />
         <span className="text">
           <span className="headline">{fullName(p)}</span>
-          <span className="supporting">{[role, lifeSpan(p)].filter(Boolean).join(' · ')}</span>
+          <span className="supporting">{[role, usageText(p), lifeSpan(p)].filter(Boolean).join(' · ')}</span>
         </span>
       </button>
     </li>

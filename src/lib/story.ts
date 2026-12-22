@@ -1,5 +1,5 @@
 import { ageBetween, formatDate, parseDate } from './dates'
-import { childrenSorted, fullName, orderedParents, partners, siblings, unionBetween, type FamilyIndex } from './family'
+import { childrenSorted, fullName, orderedParents, partners, siblings, unionBetween, usageText, type FamilyIndex } from './family'
 import { staysOf } from './countries'
 import { eventsDuring } from './history'
 import type { DocumentRow, Person } from './types'
@@ -67,7 +67,8 @@ export function lifeStory(index: FamilyIndex, personId: string, documents: Docum
   const parentsText = [father && withJob(father), mother && withJob(mother)].filter(Boolean) as string[]
   const child = p.sex === 'F' ? 'fille' : p.sex === 'M' ? 'fils' : 'enfant'
   let s = `${name}`
-  if (f && p.birth_name && p.birth_name !== p.last_name) s += `, née ${p.birth_name},`
+  const usage = usageText(p)
+  if (usage) s += ` (${usage})`
   s += birth.year || p.birth_place ? ` naît${when(p.birth_date) ? ` ${when(p.birth_date)}` : ''}${at(p.birth_place)}` : ' est'
   if (parentsText.length) s += `${birth.year || p.birth_place ? ',' : ''} ${child} de ${parentsText[0]}${parentsText[1] ? `${parentsText[0].includes(',') ? ',' : ''} et de ${parentsText[1]}` : ''}`
   else if (!birth.year && !p.birth_place) s += ' une personne dont on ne connaît pas encore la naissance'

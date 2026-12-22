@@ -222,6 +222,16 @@ pub struct Person {
     pub wikipedia_url: String,
 }
 
+impl Person {
+    /// Nom montré partout : le nom de naissance, sinon le nom de famille (familyName dans family.ts).
+    pub fn family_name(&self) -> &str {
+        match self.birth_name.trim() {
+            "" => self.last_name.trim(),
+            birth => birth,
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct ParentLink {
     pub tree_id: String,

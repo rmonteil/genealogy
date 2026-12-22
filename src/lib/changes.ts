@@ -191,7 +191,7 @@ function namer(rows: RowChange[], data?: TreeData) {
   for (const r of rows) {
     const v = (r.after ?? r.before) as Row
     if (r.tbl === 'persons') {
-      const n = `${v.first_names ?? ''} ${v.last_name ?? ''}`.trim()
+      const n = `${v.first_names ?? ''} ${v.birth_name || v.last_name || ''}`.trim()
       if (!persons.has(String(v.id)) || r.after) persons.set(String(v.id), n || 'Sans nom')
     }
     if (r.tbl === 'documents') docs.set(String(v.id), String(v.title || 'Sans titre'))

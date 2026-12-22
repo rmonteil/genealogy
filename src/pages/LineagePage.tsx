@@ -10,7 +10,7 @@ import { useProbable } from '../components/sources'
 import TopAppBar from '../components/TopAppBar'
 import VisitedTrail from '../components/VisitedTrail'
 import { BOX_H, BOX_W, computeChart, computeFan, fanRadii, FAN_SPAN, polar, sectorPath, type ChartLayout, type FanSlot } from '../lib/chartLayout'
-import { fullName, lifeSpan, partners, yearOf, type FamilyIndex } from '../lib/family'
+import { familyName, fullName, lifeSpan, partners, yearOf, type FamilyIndex } from '../lib/family'
 import { completeness, generationName, implexes, sosaList, sosaRelation, type SosaEntry } from '../lib/sosa'
 import { cardZoom, getTextSize, TEXT_SIZES } from '../lib/preferences'
 import { PROBABLE_HELP } from '../lib/proof'
@@ -366,7 +366,7 @@ function fanLines(p: Person, width: number, height: number, font: number) {
 function slotLines(p: Person) {
   const years = [yearOf(p.birth_date), yearOf(p.death_date)]
   const span = years[0] || years[1] ? `${years[0] ?? '?'}${p.is_deceased || years[1] ? ` – ${years[1] ?? '?'}` : ''}` : ''
-  return { first: p.first_names.split(/\s+/)[0] || 'Sans prénom', firstFull: p.first_names, last: p.last_name.toUpperCase(), span }
+  return { first: p.first_names.split(/\s+/)[0] || 'Sans prénom', firstFull: p.first_names, last: familyName(p).toUpperCase(), span }
 }
 
 function fanDrawing(index: FamilyIndex, rootId: string, generations: number) {
@@ -501,7 +501,7 @@ function ChartView({
         const spouses = b.generation >= 0 ? partners(index, p.id).map((id) => index.byId.get(id)!) : []
         const tag = b.generation < 0 ? `Sosa ${b.sosa}` : b.generation > 0 ? b.aboville : null
         const isProbable = probable.has(p.id)
-        const name = `${p.first_names || 'Sans prénom'} ${p.last_name}`
+        const name = `${p.first_names || 'Sans prénom'} ${familyName(p)}`
         const names = spouses.length ? `∞ ${spouses.map(fullName).join(', ')}` : ''
         const size = boxFit(name, names)
         // vraiment trop de conjoints pour l'étiquette : leur nombre, plutôt qu'une liste coupée
@@ -517,7 +517,7 @@ function ChartView({
             title={`${b.generation === 0 ? 'Ouvrir la fiche' : 'Mettre au centre'}${isProbable ? `\n${PROBABLE_HELP}` : ''}`}
           >
             <span className="chart-box-name" style={{ fontSize: nameSize }}>
-              {p.first_names || 'Sans prénom'} <strong>{p.last_name}</strong>
+              {p.first_names || 'Sans prénom'} <strong>{familyName(p)}</strong>
             </span>
             <span className="chart-box-meta">
               {tag && <span className="chart-box-tag">{tag}</span>}
@@ -626,7 +626,7 @@ function SosaView({ rootId, probable }: { rootId: string; probable: Set<string> 
                       </span>
                       <span className="sosa-text">
                         <span className="headline">
-                          {p.first_names} <strong>{p.last_name}</strong>
+                          {p.first_names} <strong>{familyName(p)}</strong>
                           {e.sosa > 1 && <span className="supporting-text"> · {sosaRelation(e.sosa)}</span>}
                           {probable.has(p.id) && (
                             <>

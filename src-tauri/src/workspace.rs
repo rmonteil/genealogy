@@ -502,7 +502,7 @@ pub fn delete_candidate(conn: &Connection, id: &str) -> Res<()> {
 }
 
 /// `candidate` est-il un descendant de `id` ? (pour ne pas créer de boucle dans l'arbre)
-fn is_descendant(conn: &Connection, id: &str, candidate: &str) -> Res<bool> {
+pub(crate) fn is_descendant(conn: &Connection, id: &str, candidate: &str) -> Res<bool> {
     conn.query_row(
         "with recursive d(x) as (select child_id from parent_links where parent_id = ?1
            union select p.child_id from parent_links p join d on p.parent_id = d.x)

@@ -41,6 +41,8 @@ export interface LayoutEdge {
   kind: 'parent' | 'union'
   /** les deux personnes reliées (pour tracer en pointillés un lien probable) */
   persons: string[]
+  /** lien vers un parent déjà dessiné ailleurs (ancêtre présent par deux chemins, cousins mariés) */
+  second?: boolean
   /** rectangle englobant [x, y, largeur, hauteur], pour ne dessiner que les traits visibles */
   box: [number, number, number, number]
 }
@@ -326,6 +328,7 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
     }
   }
   walkD(dRoot)
+  linkDrawnTwice(index, nodes, edges)
 
   const { width } = normalize(nodes, edges, 0)
   const focus = nodes.find((n) => n.isFocus)!
@@ -340,6 +343,47 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
     generations: aMaxGen + dMaxGen + 1,
   }
 }
+
+/** décalage des traits « second », pour ne pas les confondre avec ceux du même enfant ou du même parent */
+const SECOND_SHIFT = 16
+
+/**
+ * Chaque personne n'est dessinée qu'une fois. Quand on y arrive par deux chemins (ancêtre commun à deux
+ * branches, enfant de deux cousins…), le second lien parent-enfant n'a pas de trait : on l'ajoute ici,
+ * d'une carte à l'autre. Sans lui, l'enfant semblerait ne pas avoir ce parent.
+ */
+export function linkDrawnTwice(index: FamilyIndex, nodes: LayoutNode[], edges: LayoutEdge[]) {
+  const nodeOf = new Map(nodes.flatMap((n) => (n.personId ? [[n.personId, n] as const] : [])))
+  const isParent = (parent: string, child: string) => (index.parentsOf.get(child) ?? []).includes(parent)
+  const couples = new Set(edges.filter((e) => e.kind === 'union').map((e) => e.persons.join('|')))
+  const drawn = new Set<string>()
+  for (const e of edges) {
+    if (e.kind !== 'parent' || e.persons.length !== 2) continue
+    const [parent, child] = isParent(e.persons[0], e.persons[1]) ? e.persons : [e.persons[1], e.persons[0]]
+    drawn.add(`${parent}|${child}`)
+    // le trait d'un enfant part du milieu du couple : il vaut aussi pour l'autre parent
+    const other = (index.parentsOf.get(child) ?? []).find((p) => couples.has(`${parent}|${p}`))
+    if (other) drawn.add(`${other}|${child}`)
+  }
+  for (const [childId, c] of nodeOf) {
+    for (const parentId of index.parentsOf.get(childId) ?? []) {
+      const p = nodeOf.get(parentId)
+      if (!p || drawn.has(`${parentId}|${childId}`)) continue
+      const cx = c.x + SECOND_SHIFT
+      const px = p.x - SECOND_SHIFT
+      const points: LayoutEdge['points'] =
+        p.y + CARD_H < c.y
+          ? elbow(cx, c.y, px, p.y + CARD_H, c.y - Math.min(V_GAP / 4, (c.y - p.y - CARD_H) / 2))
+          : c.y + CARD_H < p.y
+            ? elbow(cx, c.y + CARD_H, px, p.y, (c.y + CARD_H + p.y) / 2)
+            : // à la même hauteur : le trait passe au-dessus des deux cartes
+              elbow(cx, c.y, px, p.y, Math.min(c.y, p.y) - V_GAP / 4)
+      edges.push({ key: `s${parentId}|${childId}`, kind: 'parent', second: true, persons: [childId, parentId], points, box: [0, 0, 0, 0] })
+    }
+  }
+}
+
+const elbow = (x1: number, y1: number, x2: number, y2: number, y: number): LayoutEdge['points'] => [[x1, y1], [x1, y], [x2, y], [x2, y2]]
 
 /** marge autour du dessin */
 export const MARGIN = 40

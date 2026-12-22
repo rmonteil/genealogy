@@ -67,6 +67,32 @@ struct Fam {
     children: Vec<String>,
 }
 
+/// Familles où écrire un enfant selon ses parents (triés) : une seule en général. Une famille GEDCOM n'a
+/// que deux parents ; s'il y en a davantage (doublon pas encore fusionné, adoption), l'enfant est écrit
+/// dans plusieurs familles, d'abord celle d'un couple connu, pour qu'aucun lien ne se perde.
+fn parent_families(mut parents: Vec<String>, couples: &BTreeMap<Vec<String>, Fam>) -> Vec<Vec<String>> {
+    if parents.len() <= 2 {
+        return vec![parents];
+    }
+    let mut out = Vec::new();
+    let known = |a: &String, b: &String| couples.get(&vec![a.clone(), b.clone()]).is_some_and(|f| f.union.is_some());
+    'couples: loop {
+        for i in 0..parents.len() {
+            for j in i + 1..parents.len() {
+                if known(&parents[i], &parents[j]) {
+                    let b = parents.remove(j);
+                    let a = parents.remove(i);
+                    out.push(vec![a, b]);
+                    continue 'couples;
+                }
+            }
+        }
+        break;
+    }
+    out.extend(parents.into_iter().map(|p| vec![p]));
+    out
+}
+
 /// Qualité de la preuve ↔ QUAY de GEDCOM (3 = preuve directe … 0 = peu fiable).
 fn quay_of(quality: &str) -> &'static str {
     match quality {
@@ -152,12 +178,18 @@ pub fn export(data: &TreeData, sources: &Sources, with_files: bool) -> String {
 
     // Familles : clé = conjoints triés. Une union crée une famille ; les parents d'un enfant aussi.
     let mut fams: BTreeMap<Vec<String>, Fam> = BTreeMap::new();
+    let mut remarried: Vec<Fam> = Vec::new();
     for u in &data.unions {
         let mut key = vec![u.person1_id.clone(), u.person2_id.clone()];
         key.sort();
         let f = fams.entry(key.clone()).or_default();
-        f.spouses = key;
-        f.union = Some(u.clone());
+        f.spouses = key.clone();
+        if f.union.is_none() {
+            f.union = Some(u.clone());
+        } else {
+            // le même couple une deuxième fois (divorce puis remariage) : une famille de plus, sans enfants
+            remarried.push(Fam { spouses: key, union: Some(u.clone()), children: vec![] });
+        }
     }
     let mut parents_of: BTreeMap<&str, Vec<String>> = BTreeMap::new();
     for l in &data.parent_links {
@@ -165,13 +197,13 @@ pub fn export(data: &TreeData, sources: &Sources, with_files: bool) -> String {
     }
     for (child, mut parents) in parents_of {
         parents.sort();
-        // plus de deux parents enregistrés : on ne garde que les deux premiers
-        parents.truncate(2);
-        let f = fams.entry(parents.clone()).or_default();
-        f.spouses = parents;
-        f.children.push(child.to_string());
+        for couple in parent_families(parents, &fams) {
+            let f = fams.entry(couple.clone()).or_default();
+            f.spouses = couple;
+            f.children.push(child.to_string());
+        }
     }
-    let fam_list: Vec<(String, Fam)> = fams.into_values().enumerate().map(|(i, f)| (format!("@F{}@", i + 1), f)).collect();
+    let fam_list: Vec<(String, Fam)> = fams.into_values().chain(remarried).enumerate().map(|(i, f)| (format!("@F{}@", i + 1), f)).collect();
 
     let by_id: HashMap<&str, &Person> = data.persons.iter().map(|p| (p.id.as_str(), p)).collect();
     let sref: HashMap<&str, String> = sources.sources.iter().enumerate().map(|(i, s)| (s.id.as_str(), format!("@S{}@", i + 1))).collect();
@@ -631,18 +663,35 @@ pub fn import(text: &str) -> Result<Imported, String> {
 
     let mut parent_links = Vec::new();
     let mut unions = Vec::new();
+    // Un lien est normalement écrit deux fois : dans la famille (HUSB, WIFE, CHIL) et sur la personne
+    // (FAMS, FAMC). Certains fichiers n'ont que l'un des deux : on lit les deux.
+    let mut own: HashMap<(&str, &str), Vec<String>> = HashMap::new();
+    for n in roots.iter().filter(|n| n.tag == "INDI") {
+        let Some(id) = &n.xref else { continue };
+        for c in n.children.iter().filter(|c| c.tag == "FAMS" || c.tag == "FAMC") {
+            own.entry((c.tag.as_str(), c.value.trim())).or_default().push(id.clone());
+        }
+    }
+    let on_persons = |tag: &str, fam: &Node| fam.xref.as_deref().and_then(|x| own.get(&(tag, x))).cloned().unwrap_or_default();
     for f in roots.iter().filter(|n| n.tag == "FAM") {
-        let spouses: Vec<String> = ["HUSB", "WIFE"]
+        let mut spouses: Vec<String> = ["HUSB", "WIFE"]
             .iter()
             .flat_map(|t| f.all(t))
             .map(|c| c.value.trim().to_string())
             .filter(|x| known.contains(x.as_str()))
             .collect();
-        for c in f.all("CHIL") {
-            let child = c.value.trim().to_string();
-            if !known.contains(child.as_str()) {
-                continue;
+        for p in on_persons("FAMS", f) {
+            if spouses.len() < 2 && !spouses.contains(&p) {
+                spouses.push(p);
             }
+        }
+        let mut children: Vec<String> = f.all("CHIL").map(|c| c.value.trim().to_string()).filter(|c| known.contains(c.as_str())).collect();
+        for c in on_persons("FAMC", f) {
+            if !children.contains(&c) {
+                children.push(c);
+            }
+        }
+        for child in children {
             for s in &spouses {
                 if *s != child {
                     parent_links.push(ParentLink {

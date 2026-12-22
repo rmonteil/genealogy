@@ -125,7 +125,7 @@ function UpdateReport({ summary: s, treeUrl }: { summary: UpdateSummary; treeUrl
       )}
       {s.skipped_links.length > 0 && (
         <p>
-          Liens de parenté laissés de côté, car l’enfant a déjà ce parent dans votre arbre : {joinFr(s.skipped_links.slice(0, 8))}
+          Liens de parenté laissés de côté, car ils contredisent votre arbre (l’enfant a déjà ses parents, ou serait son propre ancêtre) : {joinFr(s.skipped_links.slice(0, 8))}
           {s.skipped_links.length > 8 ? '…' : ''}.
         </p>
       )}

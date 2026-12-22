@@ -68,7 +68,7 @@ pub struct Summary {
     pub replaced: bool,
     /// ajoutées alors qu'une fiche proche existe déjà (doublons possibles, à voir dans Vérifier)
     pub uncertain: Vec<String>,
-    /// liens de parenté laissés de côté (l'enfant a déjà deux parents, ou un autre parent du même sexe)
+    /// liens de parenté laissés de côté (l'enfant a déjà deux parents, un autre parent du même sexe, ou serait son propre ancêtre)
     pub skipped_links: Vec<String>,
 }
 
@@ -176,6 +176,13 @@ fn years(s: &str) -> (Vec<i32>, i32) {
     (digits, if approx { 10 } else { 2 })
 }
 
+/// Date au jour près : « 12/03/1888 », « 1er mars 1888 ».
+fn full_date(s: &str) -> bool {
+    let (y, approx) = years(s);
+    let day = |w: &str| w.trim_end_matches("er").parse::<u32>().is_ok_and(|d| (1..=31).contains(&d));
+    y.len() == 1 && approx < 10 && s.split(|c: char| c.is_whitespace() || c == '/').next().is_some_and(day)
+}
+
 /// Some(true) si les deux dates s'accordent, Some(false) si elles se contredisent, None si l'une manque.
 fn dates_agree(a: &str, b: &str) -> Option<bool> {
     let (ya, ta) = years(a);
@@ -183,7 +190,8 @@ fn dates_agree(a: &str, b: &str) -> Option<bool> {
     if ya.is_empty() || yb.is_empty() {
         return None;
     }
-    let tol = ta.max(tb);
+    // deux dates au jour près : au plus un an d'écart (année mal lue ou nouvel an), sinon c'est un frère du même nom
+    let tol = if full_date(a) && full_date(b) { 1 } else { ta.max(tb) };
     Some(ya.iter().any(|x| yb.iter().any(|y| (x - y).abs() <= tol)))
 }
 
@@ -244,6 +252,17 @@ fn likeness(a: &Person, b: &Person) -> Option<(i32, bool)> {
     Some((score, evidence))
 }
 
+/// Nombre d'informations écrites à l'identique : départage deux fiches que le nom, les dates et les
+/// proches ne suffisent pas à distinguer (deux frères sans prénom, par exemple).
+fn same_fields(a: &Person, b: &Person) -> usize {
+    PERSON_TEXT.iter().filter(|(f, _)| !field(a, f).trim().is_empty() && fold(field(a, f)) == fold(field(b, f))).count()
+}
+
+/// Deux fiches dont rien de ce qui est écrit ne diffère.
+fn same_record(a: &Person, b: &Person) -> bool {
+    a.sex == b.sex && fold(&a.notes) == fold(&b.notes) && PERSON_TEXT.iter().all(|(f, _)| fold(field(a, f)) == fold(field(b, f)))
+}
+
 /// Proches de chaque personne : (lien, identifiant), le lien étant 'p' (son parent),
 /// 'e' (son enfant) ou 'c' (son conjoint).
 fn relatives(d: &TreeData) -> HashMap<String, HashSet<(char, String)>> {
@@ -257,6 +276,25 @@ fn relatives(d: &TreeData) -> HashMap<String, HashSet<(char, String)>> {
         m.entry(u.person2_id.clone()).or_default().insert(('c', u.person1_id.clone()));
     }
     m
+}
+
+/// Couples (sauvegarde, arbre) où chacun est, sans ex aequo, le meilleur choix de l'autre.
+fn mutual_best<S: Ord + Copy>(pairs: &[(&String, &String, S)]) -> Vec<(String, String)> {
+    // meilleur score de chacun, et nombre de fois où il est atteint
+    let mut left: HashMap<&String, (S, usize)> = HashMap::new();
+    let mut right: HashMap<&String, (S, usize)> = HashMap::new();
+    for (p, q, s) in pairs {
+        for (best, id) in [(&mut left, p), (&mut right, q)] {
+            let e = best.entry(id).or_insert((*s, 0));
+            match s.cmp(&e.0) {
+                std::cmp::Ordering::Greater => *e = (*s, 1),
+                std::cmp::Ordering::Equal => e.1 += 1,
+                std::cmp::Ordering::Less => {}
+            }
+        }
+    }
+    let only = |e: (S, usize), s: S| e == (s, 1);
+    pairs.iter().filter(|(p, q, s)| only(left[p], *s) && only(right[q], *s)).map(|(p, q, _)| ((*p).clone(), (*q).clone())).collect()
 }
 
 /// Associe chaque personne de la sauvegarde à une fiche de l'arbre (ou à rien).
@@ -298,84 +336,90 @@ fn match_persons(local: &TreeData, inc: &TreeData) -> (HashMap<String, String>, 
     let mut matched: HashMap<String, String> = HashMap::new();
     let mut taken: HashSet<String> = HashSet::new();
 
-    // 1. correspondances évidentes : un seul candidat confirmé, qui n'est revendiqué par personne d'autre
-    let mut claims: HashMap<&str, usize> = HashMap::new();
-    for list in cands.values() {
-        for (q, _, ev) in list {
-            if *ev {
-                *claims.entry(q.as_str()).or_default() += 1;
-            }
-        }
-    }
-    for (pid, list) in &cands {
-        let confirmed: Vec<&(String, i32, bool)> = list.iter().filter(|c| c.2).collect();
-        if confirmed.len() == 1 && claims[confirmed[0].0.as_str()] == 1 {
-            matched.insert(pid.clone(), confirmed[0].0.clone());
-            taken.insert(confirmed[0].0.clone());
-        }
+    // 1. correspondances évidentes : chacun est, sans ex aequo, le meilleur candidat de l'autre, avec une
+    // date ou un lieu en commun. Un frère mort jeune et son cadet du même nom ont souvent deux ans
+    // d'écart : la date exacte l'emporte sur la date voisine.
+    let mut confirmed: Vec<(&String, &String, i32)> =
+        cands.iter().flat_map(|(p, list)| list.iter().filter(|c| c.2).map(move |c| (p, &c.0, c.1))).collect();
+    confirmed.sort();
+    for (p, q) in mutual_best(&confirmed) {
+        taken.insert(q.clone());
+        matched.insert(p, q);
     }
 
-    // 2. par les proches déjà reconnus, tant que ça avance
+    // 2. par les proches déjà reconnus, tant que ça avance : le plus de proches en commun, puis la
+    // meilleure ressemblance. Quand plus rien n'avance, le reste de la fiche départage les ex aequo.
+    let local_persons: HashMap<&str, &Person> = local.persons.iter().map(|p| (p.id.as_str(), p)).collect();
     loop {
-        let mut progress = false;
-        let mut ids: Vec<&String> = cands.keys().filter(|p| !matched.contains_key(*p)).collect();
-        ids.sort();
-        for pid in ids {
-            let mine: HashSet<(char, String)> =
-                irel.get(pid).unwrap_or(&empty).iter().filter_map(|(k, r)| matched.get(r).map(|q| (*k, q.clone()))).collect();
-            if mine.is_empty() {
-                continue;
+        let mut tie_break = false;
+        loop {
+            let mut pairs: Vec<(&String, &String, (usize, i32, usize))> = vec![];
+            for (pid, list) in cands.iter().filter(|(p, _)| !matched.contains_key(*p)) {
+                let mine: HashSet<(char, String)> =
+                    irel.get(pid).unwrap_or(&empty).iter().filter_map(|(k, r)| matched.get(r).map(|q| (*k, q.clone()))).collect();
+                if mine.is_empty() {
+                    continue;
+                }
+                for (q, sc, _) in list.iter().filter(|c| !taken.contains(&c.0)) {
+                    let n = lrel.get(q).unwrap_or(&empty).iter().filter(|r| mine.contains(r)).count();
+                    if n > 0 {
+                        let same = if tie_break { same_fields(inc_persons[pid.as_str()], local_persons[q.as_str()]) } else { 0 };
+                        pairs.push((pid, q, (n, *sc, same)));
+                    }
+                }
             }
-            let mut best: Vec<(&String, usize, i32)> = cands[pid]
-                .iter()
-                .filter(|(q, _, _)| !taken.contains(q))
-                .map(|(q, sc, _)| (q, lrel.get(q).unwrap_or(&empty).iter().filter(|r| mine.contains(r)).count(), *sc))
-                .filter(|(_, n, _)| *n > 0)
-                .collect();
-            best.sort_by_key(|b| std::cmp::Reverse((b.1, b.2)));
-            let unique = match best.as_slice() {
-                [] => None,
-                [one] => Some(one.0),
-                [a, b, ..] if (a.1, a.2) != (b.1, b.2) => Some(a.0),
-                _ => None,
-            };
-            if let Some(q) = unique {
-                matched.insert(pid.clone(), q.clone());
+            pairs.sort();
+            let mut found = mutual_best(&pairs);
+            if found.is_empty() && tie_break {
+                // des fiches de l'arbre en tout point semblables, avec les mêmes proches (deux enfants sans
+                // prénom) : prendre l'une ou l'autre revient au même
+                found = pairs
+                    .iter()
+                    .find(|(p, q, best)| {
+                        let rivals = pairs.iter().filter(|x| x.0 == *p && x.1 != *q);
+                        let better = pairs.iter().any(|x| x.1 == *q && x.2 > *best);
+                        !better
+                            && rivals.into_iter().all(|x| {
+                                x.2 < *best
+                                    || (x.2 == *best && same_record(local_persons[q.as_str()], local_persons[x.1.as_str()]) && lrel.get(*q) == lrel.get(x.1))
+                            })
+                    })
+                    .map(|(p, q, _)| vec![((*p).clone(), (*q).clone())])
+                    .unwrap_or_default();
+            }
+            if found.is_empty() && tie_break {
+                break;
+            }
+            tie_break = found.is_empty();
+            for (p, q) in found {
                 taken.insert(q.clone());
-                progress = true;
+                matched.insert(p, q);
             }
         }
-        if !progress {
-            break;
-        }
-    }
 
-    // 3. reste : le meilleur candidat s'il est seul en tête et qu'aucun proche ne le contredit
-    let mut uncertain = HashSet::new();
-    let mut ids: Vec<&String> = cands.keys().filter(|p| !matched.contains_key(*p)).collect();
-    ids.sort();
-    for pid in ids {
-        let mut free: Vec<&(String, i32, bool)> = cands[pid].iter().filter(|(q, _, _)| !taken.contains(q)).collect();
-        free.sort_by_key(|c| std::cmp::Reverse(c.1));
-        let mine_known = irel.get(pid).unwrap_or(&empty).iter().any(|(_, r)| matched.contains_key(r));
-        let pick = match free.as_slice() {
-            [one] => Some(*one),
-            [a, b, ..] if a.1 > b.1 => Some(*a),
-            _ => None,
-        }
-        // sans prénom, il faut au moins une date, un lieu ou une note en commun
-        .filter(|c| c.2 || !given_names(inc_persons[pid.as_str()]).is_empty());
-        match pick {
-            // des proches reconnus mais aucun en commun avec ce candidat : ce n'est sans doute pas lui
-            Some((q, _, _)) if !mine_known => {
-                matched.insert(pid.clone(), q.clone());
-                taken.insert(q.clone());
-            }
-            _ => {
-                uncertain.insert(pid.clone());
-            }
-        }
+        // 3. plus aucun proche en commun : la meilleure ressemblance restante, si elle est seule en tête et
+        // qu'aucun proche ne la contredit. Une à la fois : ses proches se reconnaissent ensuite par elle.
+        let mut left: Vec<(i32, &String, &String)> = cands
+            .iter()
+            .filter(|(p, _)| !matched.contains_key(*p))
+            // des proches reconnus mais aucun en commun avec le candidat : ce n'est sans doute pas lui
+            .filter(|(p, _)| !irel.get(*p).unwrap_or(&empty).iter().any(|(_, r)| matched.contains_key(r)))
+            .filter_map(|(p, list)| {
+                let mut free: Vec<&(String, i32, bool)> = list.iter().filter(|c| !taken.contains(&c.0)).collect();
+                free.sort_by_key(|c| std::cmp::Reverse(c.1));
+                let best = *free.first()?;
+                let alone = free.get(1).map_or(true, |c| c.1 < best.1);
+                // sans prénom, il faut au moins une date, un lieu ou une note en commun
+                let enough = best.2 || !given_names(inc_persons[p.as_str()]).is_empty();
+                (alone && enough).then_some((best.1, p, &best.0))
+            })
+            .collect();
+        left.sort_by_key(|(score, p, _)| (std::cmp::Reverse(*score), *p));
+        let Some((_, p, q)) = left.first() else { break };
+        taken.insert((*q).clone());
+        matched.insert((*p).clone(), (*q).clone());
     }
+    let uncertain = cands.keys().filter(|p| !matched.contains_key(*p)).cloned().collect();
     (matched, uncertain)
 }
 
@@ -629,7 +673,9 @@ fn apply(
             continue;
         }
         let sex = sex_of(par);
-        let clash = parents.len() >= 2 || (sex != "U" && parents.iter().any(|q| sex_of(q) == sex));
+        let clash = parents.len() >= 2
+            || (sex != "U" && parents.iter().any(|q| sex_of(q) == sex))
+            || crate::workspace::is_descendant(conn, child, par)?;
         if clash {
             s.skipped_links.push(format!("{} comme parent de {}", name_of(par), name_of(child)));
             continue;
@@ -714,8 +760,17 @@ fn apply(
 
     // 7. citations : même source, même personne, même événement, même page
     let ckey = |src: &str, per: &str, ev: &str, page: &str| format!("{src}|{per}|{ev}|{}", fold(page));
-    let local_cits: HashMap<String, &Citation> =
-        local_src.citations.iter().map(|c| (ckey(&c.source_id, &c.person_id, &c.event, &c.page), c)).collect();
+    // une source écrite deux fois à l'identique dans l'arbre compte pour une seule (la première, comme ci-dessus)
+    let first_of: HashMap<&str, &str> = local_src
+        .sources
+        .iter()
+        .filter_map(|x| by_key[&skey(x)].iter().find(|l| fold(&l.url) == fold(&x.url)).map(|l| (x.id.as_str(), l.id.as_str())))
+        .collect();
+    let local_cits: HashMap<String, &Citation> = local_src
+        .citations
+        .iter()
+        .map(|c| (ckey(first_of.get(c.source_id.as_str()).copied().unwrap_or(&c.source_id), &c.person_id, &c.event, &c.page), c))
+        .collect();
     let mut seen: HashSet<String> = HashSet::new();
     for c in &inc.sources.citations {
         let (Some(src), Some(per)) = (sid.get(&c.source_id), pid.get(&c.person_id)) else { continue };
@@ -952,6 +1007,9 @@ mod essai_reel {
         let t = crate::archive::import(&mut c, &docs, std::path::Path::new(&path)).unwrap().id;
         let (s, rows) = crate::history::preview(&mut c, |c| super::update_tree(c, &docs, &t, std::path::Path::new(&path), false, false)).unwrap();
         println!("{} personnes, {} reconnues, {} ajoutées, {} lignes, incertaines {:?}", s.persons, s.matched, s.added, rows.len(), s.uncertain);
+        for r in rows.iter().take(6) {
+            println!("  {} {:?} -> {:?}", r.tbl, r.before, r.after);
+        }
         let local = crate::db::load_tree(&c, &t).unwrap();
         let mut z = zip::ZipArchive::new(std::fs::File::open(&path).unwrap()).unwrap();
         let inc = crate::archive::read_manifest(&mut z).unwrap().unwrap().data;

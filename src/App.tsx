@@ -7,6 +7,7 @@ import { UiProvider } from './components/ui'
 import { installRipple } from './lib/ripple'
 import { isDesktop, isSite } from './lib/api'
 import { siteBundle } from './lib/site'
+import { useBrowserNavigation } from './lib/navigation'
 import { TreeProvider } from './lib/TreeContext'
 import { UpdateProvider } from './lib/updates'
 import UpdateBanner from './components/UpdateBanner'
@@ -101,6 +102,7 @@ function SiteApp() {
 }
 
 function AppRoutes() {
+  useBrowserNavigation()
   return (
     <Routes>
       <Route index element={<TreesPage />} />

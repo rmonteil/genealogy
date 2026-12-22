@@ -53,7 +53,7 @@ export default function PersonPage() {
   if (!person) {
     return (
       <>
-        <TopAppBar title="Fiche introuvable" onBack={() => navigate(treeUrl)} />
+        <TopAppBar title="Fiche introuvable" backTo={treeUrl} />
         <main className="page">
           <p className="supporting-text">Cette personne n’existe pas ou a été supprimée.</p>
         </main>
@@ -133,7 +133,7 @@ export default function PersonPage() {
     <>
       <TopAppBar
         title={fullName(person)}
-        onBack={back}
+        backTo={`${treeUrl}?p=${person.id}`}
         actions={
           <>
             {canEdit && (

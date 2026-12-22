@@ -11,12 +11,14 @@ import ProbableLegend from '../components/ProbableLegend'
 import { useProbable } from '../components/sources'
 import TimeAxis, { TimeLines } from '../components/TimeAxis'
 import TopAppBar from '../components/TopAppBar'
+import VisitedTrail from '../components/VisitedTrail'
 import { useChangePreview } from '../components/ChangePreview'
 import { birthYears } from '../lib/birthYears'
 import { newId } from '../lib/changes'
 import { fullName, lifeSpan, yearOf } from '../lib/family'
 import { CARD_H, CARD_W, ROW, computeLayout, type LayoutNode, type PlaceholderKind } from '../lib/layout'
 import type { CardDetail } from '../components/PersonCard'
+import { useTrail } from '../lib/navigation'
 import { useTree } from '../lib/TreeContext'
 import { listTrees } from '../lib/api'
 import { cardZoom, getTreeArrangement, setTreeArrangement, type TreeArrangement } from '../lib/preferences'
@@ -34,6 +36,9 @@ const DESCENDANTS = 3
 
 /** années de naissance, estimées ou non : gardées tant que l'arbre ne change pas */
 const yearsOf = perTree(birthYears)
+
+/** branches dépliées, gardées le temps d'ouvrir une fiche */
+let unfolded: { treeId: string; expanded: ReadonlySet<string>; all: boolean } = { treeId: '', expanded: new Set(), all: false }
 
 const ARRANGEMENTS: Array<{ value: TreeArrangement; label: string }> = [
   { value: 'generations', label: 'Générations' },
@@ -57,7 +62,7 @@ export default function TreePage() {
   const { data, index, canEdit, documentsOf } = useTree()
   const { change } = useChangePreview()
   const probable = useProbable()
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const navigate = useNavigate()
   const [recenter, setRecenter] = useState(0)
   // plusieurs arbres : le nom de l'arbre ouvert et un retour vers « Mes arbres » en tête du panneau
@@ -77,8 +82,12 @@ export default function TreePage() {
 
   // quelques générations autour de la personne, puis chaque branche se déplie d'un appui (ou tout l'arbre d'un coup) ;
   // seules les cartes proches de la zone visible sont dessinées, même pour des milliers de personnes
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
-  const [unfoldAll, setUnfoldAll] = useState(false)
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => (unfolded.treeId === data.tree.id ? unfolded.expanded : new Set()))
+  const [unfoldAll, setUnfoldAll] = useState(() => unfolded.treeId === data.tree.id && unfolded.all)
+  // en revenant d'une fiche, l'arbre est déplié comme on l'a laissé
+  useEffect(() => {
+    unfolded = { treeId: data.tree.id, expanded, all: unfoldAll }
+  }, [data.tree.id, expanded, unfoldAll])
   // hauteur des cartes : une rangée par génération, ou l'année de naissance (échelle de temps à gauche)
   const [arrangement, setArrangement] = useState<TreeArrangement>(getTreeArrangement)
   const byDates = arrangement === 'dates'
@@ -169,7 +178,8 @@ export default function TreePage() {
     })
   }, [layout, recenter, zoomRef])
 
-  const setFocus = (id: string) => setParams({ p: id })
+  const trail = useTrail(index, focusId)
+  const setFocus = (id: string) => trail.visit(id, `?p=${id}`)
   /** Déplie la branche au-dessus (ancêtres) ou au-dessous (descendants) d'une carte, sans bouger la vue. */
   const unfold = (n: LayoutNode) => {
     const el = scroller.current
@@ -344,6 +354,7 @@ export default function TreePage() {
         </aside>
 
         <div className={`tree-stage${scale ? ' has-axis' : ''}`}>
+          <VisitedTrail focusId={focus.id} trail={trail} onHome={setFocus} />
           {scale && <TimeAxis marks={marks} scroller={scroller} />}
           <div
             className="tree-canvas"

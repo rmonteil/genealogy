@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import type { IconName } from '../components/icons'
 import PersonSearch from '../components/PersonSearch'
@@ -25,8 +25,6 @@ export default function ReportsPage() {
   const { data, index } = useTree()
   const { snackbar } = useUi()
   const [params, setParams] = useSearchParams()
-  const navigate = useNavigate()
-  const back = () => navigate(`/arbre/${data.tree.id}/decouvrir`)
   const report = (REPORTS.find((r) => r.id === params.get('r'))?.id ?? 'livre') as Report
   const [bookKind, setBookKind] = useState<'ascendance' | 'descendance'>('ascendance')
   const [generations, setGenerations] = useState(6)
@@ -61,7 +59,7 @@ export default function ReportsPage() {
   if (!root) {
     return (
       <>
-        <TopAppBar title="Rapports à imprimer" onBack={back} />
+        <TopAppBar title="Rapports à imprimer" backTo={`/arbre/${data.tree.id}/decouvrir`} />
         <main className="page narrow">
           <div className="empty-state">
             <Icon name="book" size={48} />
@@ -94,7 +92,7 @@ export default function ReportsPage() {
     <main className="tree-screen">
       <TopAppBar
         title="Rapports à imprimer"
-        onBack={back}
+        backTo={`/arbre/${data.tree.id}/decouvrir`}
         actions={
           <button className="primary" onClick={print} title="Imprimer ou enregistrer en PDF">
             <Icon name="print" />

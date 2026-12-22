@@ -240,8 +240,34 @@ button.list-item,
     padding-bottom: var(--inset-bottom);
   }
 
-  .modal-head h2 {
+  /* doublons : une fiche sous l'autre, noms entiers */
+  .duplicate-people {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .check-actions {
+    padding-left: 0;
+  }
+
+  .check-actions button {
     white-space: normal;
+    height: auto;
+    min-height: 48px;
+    text-align: left;
+  }
+
+  /* complétude : le pourcentage suffit, la barre prenait la place du texte */
+  .sosa-bar {
+    display: none;
+  }
+
+  .sosa-stats {
+    font: var(--md-body-medium);
+  }
+
+  .sosa-stats td,
+  .sosa-stats th {
+    padding-right: 8px;
   }
 
   .modal-body {

@@ -3,6 +3,7 @@
  * (même nom à l'orthographe près, mêmes prénoms, dates compatibles…).
  */
 import { dateRange, type DateRange } from './checks'
+import { perTree } from './perTree'
 import type { Person, TreeData } from './types'
 
 /** Forme simplifiée d'un nom : sans accents ni ponctuation, orthographes anciennes rapprochées. */
@@ -46,13 +47,15 @@ function similarNames(a: string, b: string): boolean {
   return len >= 4 && editDistance(a, b, 1) <= 1
 }
 
-const firstNames = (p: Person) =>
+/** une fiche est comparée à beaucoup d'autres : ses noms simplifiés sont gardés */
+const firstNames = perTree((p: Person) =>
   p.first_names
     .split(/[\s,-]+/)
     .map(simplifyName)
-    .filter((x) => x.length > 1)
+    .filter((x) => x.length > 1),
+)
 
-const surnames = (p: Person) => [...new Set([p.last_name, p.birth_name].map(simplifyName).filter(Boolean))]
+const surnames = perTree((p: Person) => [...new Set([p.last_name, p.birth_name].map(simplifyName).filter(Boolean))])
 
 /** Écart (en années) entre deux intervalles de dates ; 0 s'ils se recouvrent. */
 function gap(a: DateRange, b: DateRange): number {

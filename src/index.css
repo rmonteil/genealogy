@@ -56,8 +56,8 @@ button.icon-button {
 }
 
 button.icon-button.small {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
 }
 
 button.big,
@@ -548,9 +548,59 @@ dialog[open] {
 
 .modal-head h2 {
   font: var(--md-headline-small);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+/* image en grand : toute la fenêtre */
+.modal.modal-full {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  border-radius: 0;
+}
+.modal-full[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.modal-full .modal-body {
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  padding: 0 8px 8px;
+}
+.image-zoom-tools {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.modal .image-zoom {
+  order: 0;
+  height: auto;
+}
+.image-zoom img {
+  position: absolute;
+  display: block;
+  max-width: none;
+  user-select: none;
+}
+
+/* le champ de recherche a la couleur du fond des fenêtres : un ton de plus pour le voir */
+.modal .search-bar {
+  background: var(--md-surface-container-highest);
+}
+
+.viewer-image {
+  display: block;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--md-shape-md);
+  background: none;
+  cursor: zoom-in;
+}
+.viewer-image img {
+  display: block;
 }
 
 .modal-body {
@@ -805,6 +855,40 @@ dialog[open] {
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
+}
+
+/* au-dessus du dessin : revenir aux personnes vues avant */
+.tree-stage:has(> .visited-trail) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.visited-trail {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+  /* 4 px : place du contour au clavier */
+  padding: 4px 4px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.visited-trail > button {
+  flex: none;
+  max-width: 100%;
+}
+
+.visited-trail > button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* fiche choisie dans un formulaire, avec son bouton « Changer » */
+.picked-person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .tree-stage.has-axis {
@@ -2374,6 +2458,7 @@ body:has(.update-banner) .snackbar {
 }
 
 .sosa-scroll {
+  grid-template-columns: minmax(0, 1fr);
   overflow-y: auto;
   display: grid;
   align-content: start;
@@ -2382,6 +2467,7 @@ body:has(.update-banner) .snackbar {
 }
 
 .sosa-summary {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 8px;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import Icon from '../components/Icon'
 import PersonSearch from '../components/PersonSearch'
@@ -21,7 +21,6 @@ type Done = { format: BranchFormat; path: string | null; shared: boolean }
 export default function BranchPage() {
   const { data, index } = useTree()
   const { snackbar } = useUi()
-  const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const [scope, setScope] = useState<BranchScope>('ancetres')
   const [format, setFormat] = useState<BranchFormat>('zip')
@@ -72,7 +71,7 @@ export default function BranchPage() {
 
   return (
     <>
-      <TopAppBar title="Envoyer une branche" onBack={() => navigate(-1)} />
+      <TopAppBar title="Envoyer une branche" backTo={`/arbre/${data.tree.id}/reglages`} />
       <main className="page narrow branch-page">
         <p className="supporting-text">
           Prépare un fichier avec une partie de l’arbre, à envoyer à quelqu’un de la famille. Votre arbre ne change pas.

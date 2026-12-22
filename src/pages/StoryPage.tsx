@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import Icon from '../components/Icon'
 import TopAppBar from '../components/TopAppBar'
@@ -14,7 +14,6 @@ export default function StoryPage() {
   const { personId } = useParams()
   const { data, index, documentsOf } = useTree()
   const { snackbar } = useUi()
-  const navigate = useNavigate()
   const treeUrl = `/arbre/${data.tree.id}`
   const person = personId ? index.byId.get(personId) : undefined
   const docs = person ? documentsOf(person.id) : []
@@ -23,7 +22,7 @@ export default function StoryPage() {
   if (!person) {
     return (
       <>
-        <TopAppBar title="Histoire introuvable" onBack={() => navigate(treeUrl)} />
+        <TopAppBar title="Histoire introuvable" backTo={treeUrl} />
         <main className="page"><p className="supporting-text padded">Cette personne n’existe pas ou a été supprimée.</p></main>
       </>
     )
@@ -42,8 +41,8 @@ export default function StoryPage() {
   return (
     <>
       <TopAppBar
-        title={`Histoire de ${fullName(person)}`}
-        onBack={() => navigate(`${treeUrl}/personne/${person.id}`)}
+        title="Histoire de sa vie"
+        backTo={`${treeUrl}/personne/${person.id}`}
         actions={
           <button className="tonal" onClick={copy} title="Pour le coller dans un courrier ou un document">
             <Icon name="copy" />

@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon'
 import PersonSearch from '../components/PersonSearch'
 import TopAppBar from '../components/TopAppBar'
@@ -25,7 +24,6 @@ const paperHint: Record<PaperSize, string> = {
 export default function PrintPage() {
   const { data, index } = useTree()
   const { snackbar } = useUi()
-  const navigate = useNavigate()
   const treeUrl = `/arbre/${data.tree.id}`
   const defaultFocus = (data.tree.root_person_id && index.byId.has(data.tree.root_person_id) && data.tree.root_person_id) || data.persons[0]?.id
   const [focusId, setFocusId] = useState<string | undefined>(defaultFocus)
@@ -73,7 +71,7 @@ export default function PrintPage() {
 
   return (
     <>
-      <TopAppBar title="Imprimer l’arbre" onBack={() => navigate(`${treeUrl}/decouvrir`)} />
+      <TopAppBar title="Imprimer l’arbre" backTo={`${treeUrl}/decouvrir`} />
       <main className="page print-page">
         <aside className="print-options">
           <label className="field">

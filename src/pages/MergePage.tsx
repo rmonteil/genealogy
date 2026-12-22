@@ -6,6 +6,7 @@ import Icon from '../components/Icon'
 import TopAppBar from '../components/TopAppBar'
 import { mergePersons, previewMergePersons } from '../lib/api'
 import { fullName, lifeSpan, partners } from '../lib/family'
+import { joinTexts } from '../lib/joinTexts'
 import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import type { Person } from '../lib/types'
@@ -79,7 +80,7 @@ export default function MergePage() {
   const values: Record<string, string | boolean> = {}
   for (const r of rows) {
     if (r.choice === 'other') values[r.f] = r.b
-    if (r.choice === 'both') values[r.f] = `${String(r.a).trimEnd()}\n\n${String(r.b).trim()}`
+    if (r.choice === 'both') values[r.f] = joinTexts(String(r.a), String(r.b))
   }
   const conflicts = rows.filter((r) => r.conflict).length
 
@@ -169,7 +170,7 @@ export default function MergePage() {
                     <div className="merge-choices" role="radiogroup" aria-label={r.label}>
                       {radio(r, 'keep', show(r.f, r.a))}
                       {radio(r, 'other', show(r.f, r.b))}
-                      {r.f === 'notes' && radio(r, 'both', 'Garder les deux textes, l’un après l’autre')}
+                      {r.f === 'notes' && radio(r, 'both', 'Garder les deux textes (les lignes communes une seule fois)')}
                     </div>
                   )}
                 </td>

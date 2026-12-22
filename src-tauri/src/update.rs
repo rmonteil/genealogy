@@ -435,7 +435,7 @@ fn as_before(p: &Person, f: &Former) -> Person {
     }
 }
 
-/// Prénoms et nom écrits à l'identique (« Jean [?] » n'est pas « Jean »).
+/// Prénoms et nom écrits à l'identique (« Aldo [?] » n’est pas « Aldo »).
 fn exact_name(p: &Person) -> String {
     format!("{}|{}", fold(&p.first_names), fold(&p.last_name))
 }

@@ -12,6 +12,12 @@ describe('bilan de mise à jour', () => {
     expect(updateParts(base)).toEqual(['2 nouvelles personnes', 'un lien de parenté', '3 sources citées sur les fiches'])
     expect(joinFr(['a', 'b', 'c'])).toBe('a, b et c')
   })
+  it('annonce les personnes à comparer', () => {
+    const u = { id: 'a', name: 'Elio Rossi', other_id: 'b', other_name: 'Aldo Rossi' }
+    expect(updateIntro({ ...base, uncertain: [u] })).toContain('Une personne ajoutée ressemble à une fiche déjà là')
+    expect(updateIntro({ ...base, uncertain: [u, u] })).toContain('2 personnes ajoutées ressemblent')
+    expect(updateIntro(base)).not.toContain('ressembl')
+  })
   it('explique les différences gardées', () => {
     const t = updateIntro({ ...base, differences: [{ person: 'Jean', field: 'Profession', here: 'a', backup: 'b' }] })
     expect(t).toContain('Sur 10 personnes')

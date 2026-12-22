@@ -286,3 +286,16 @@ de moins de 14 px. Clic droit, clavier et glisser vérifiés aussi dans WebKitGT
 | P2 | Deux-points seul en début de ligne dans les chiffres | Espace insécable |
 
 Laissés tels quels : les cases du calendrier des dates, et les titres d'écran coupés sur téléphone en texte « Énorme ».
+
+# Contrôle avant la 0.10.1
+
+22 décembre 2026. Arbre réel (1 492 personnes), 25 écrans et fenêtres dans les cinq mêmes réglages, avec axe-core : aucune
+alerte, aucune page qui déborde, aucun texte de moins de 14 px. Mise à jour, comparaison et réunion des documents essayées
+aussi dans l'application (WebKitGTK), d'une ancienne sauvegarde à la nouvelle.
+
+| | Constat | Correction |
+|---|---|---|
+| P1 | Bilan de mise à jour : « fusionnez depuis Vérifier », où la paire ne figurait pas toujours | Bouton « Comparer » pour chaque paire |
+| P1 | Le bilan disparaissait dès qu'on ouvrait une fiche | On le retrouve en revenant |
+| P2 | Les personnes à comparer passaient après une longue liste de différences | Placées en premier, et annoncées dans l'aperçu |
+| P2 | Fusion de deux fiches : les notes communes étaient recopiées deux fois | Lignes communes gardées une seule fois |

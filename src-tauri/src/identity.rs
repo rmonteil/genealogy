@@ -29,7 +29,7 @@ pub fn init(conn: &Connection) -> Res<()> {
     conn.execute_batch(SCHEMA).map_err(err)
 }
 
-/// Ce qui était écrit sur la fiche avant une correction (« Jean » devenu « Léon » d'après un acte).
+/// Ce qui était écrit sur la fiche avant une correction (« Aldo » devenu « Elio » d'après un acte).
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default)]
 pub struct Former {

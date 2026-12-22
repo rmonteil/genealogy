@@ -89,7 +89,7 @@ export default function UpdateFromBackup() {
   )
 }
 
-/** « Jean Rossi, 1788 – 1865 » */
+/** « Anna Rossi, 1802 – 1870 » */
 const fullLabel = (p?: Person) => [fullName(p), p && lifeSpan(p)].filter(Boolean).join(', ')
 
 /** Différences montrées d'emblée ; les autres après un appui. */
@@ -109,6 +109,27 @@ function UpdateReport({ summary: s, treeUrl }: { summary: UpdateSummary; treeUrl
         <strong>Arbre mis à jour.</strong> {parts.length ? `${joinFr(parts).replace(/^./, (x) => x.toUpperCase())}.` : 'Rien de nouveau.'}{' '}
         Pour revenir en arrière : <Link to={`${treeUrl}/historique`}>Historique</Link>.
       </p>
+      {lookalikes.length > 0 && (
+        <>
+          <p>
+            {lookalikes.length === 1 ? 'Cette personne ajoutée est' : 'Ces personnes ajoutées sont'} peut-être déjà dans votre arbre
+            sous un autre nom ou une autre date. Comparez, et fusionnez seulement si c’est la même personne{'\u00a0'}:
+          </p>
+          <ul className="update-lookalikes">
+            {lookalikes.map((u) => (
+              <li key={u.id}>
+                <span>
+                  <strong>{fullLabel(index.byId.get(u.id))}</strong> (ajoutée) et <strong>{fullLabel(index.byId.get(u.other_id))}</strong> (déjà là)
+                </span>
+                <button className="tonal" onClick={() => navigate(`${treeUrl}/fusionner?a=${u.other_id}&b=${u.id}`)}>
+                  <Icon name="merge" />
+                  Comparer
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {s.differences.length > 0 && (
         <>
           <p>
@@ -129,27 +150,6 @@ function UpdateReport({ summary: s, treeUrl }: { summary: UpdateSummary; treeUrl
               Voir les {s.differences.length - shown.length} autres
             </button>
           )}
-        </>
-      )}
-      {lookalikes.length > 0 && (
-        <>
-          <p>
-            {lookalikes.length === 1 ? 'Cette personne ajoutée est' : 'Ces personnes ajoutées sont'} peut-être déjà dans votre arbre
-            sous un autre nom ou une autre date. Comparez, et fusionnez seulement si c’est la même personne{'\u00a0'}:
-          </p>
-          <ul className="update-lookalikes">
-            {lookalikes.map((u) => (
-              <li key={u.id}>
-                <span>
-                  <strong>{fullLabel(index.byId.get(u.id))}</strong> (ajoutée) et <strong>{fullLabel(index.byId.get(u.other_id))}</strong> (déjà là)
-                </span>
-                <button className="tonal" onClick={() => navigate(`${treeUrl}/fusionner?a=${u.other_id}&b=${u.id}`)}>
-                  <Icon name="merge" />
-                  Comparer
-                </button>
-              </li>
-            ))}
-          </ul>
         </>
       )}
       {s.duplicate_documents > 0 && (

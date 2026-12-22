@@ -3264,3 +3264,29 @@ main.page:has(~ button.fab) {
   display: grid;
   gap: 4px;
 }
+
+/* ---------- Envoyer une branche ---------- */
+
+.branch-page {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  padding-bottom: 96px;
+}
+.branch-page > * {
+  min-width: 0;
+}
+.branch-page .section-title {
+  margin-top: 0;
+}
+.branch-person {
+  padding-left: 0;
+}
+.branch-total {
+  margin: 0;
+}
+.branch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}

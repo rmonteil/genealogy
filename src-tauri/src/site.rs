@@ -62,16 +62,16 @@ impl Default for SiteOptions {
 
 /// Contenu de `donnees.js`.
 #[derive(Serialize, Debug)]
-struct SiteData {
+pub(crate) struct SiteData {
     format: u32,
     generated_at: String,
     living: Living,
-    tree: TreeData,
-    sources: Sources,
-    readings: Vec<Reading>,
+    pub tree: TreeData,
+    pub sources: Sources,
+    pub readings: Vec<Reading>,
     places: Vec<Place>,
     /// personnes vivantes dont les détails ont été retirés
-    private: Vec<String>,
+    pub private: Vec<String>,
 }
 
 /// Première année (4 chiffres) trouvée dans une date libre : « vers 1850 » → 1850.
@@ -105,12 +105,12 @@ pub fn is_probably_living(p: &Person, data: &TreeData, this_year: i64) -> bool {
     !child_years.into_iter().any(|y| this_year - y >= LIVING_MAX_AGE - 15)
 }
 
-fn current_year() -> i64 {
+pub fn current_year() -> i64 {
     db::now()[..4].parse().unwrap_or(2026)
 }
 
-/// Ne garde que ce qui peut sortir de l'ordinateur.
-fn build(data: &TreeData, all_sources: &Sources, all_readings: &[Reading], opts: SiteOptions, this_year: i64) -> SiteData {
+/// Ne garde que ce qui peut sortir de l'ordinateur (site familial, branche envoyée).
+pub(crate) fn protect(data: &TreeData, all_sources: &Sources, all_readings: &[Reading], opts: SiteOptions, this_year: i64) -> SiteData {
     let private: HashSet<&str> = if opts.living == Living::Tout {
         HashSet::new()
     } else {
@@ -285,13 +285,18 @@ pub fn export_site(
     opts: SiteOptions,
     viewer: &str,
 ) -> Res<SiteSummary> {
-    if !viewer.contains(VIEWER_MARK) {
-        return Err("La visionneuse du site familial manque dans cette version de l’application.".into());
-    }
     let data = db::load_tree(conn, tree_id)?;
     let all_sources = sources::load(conn, tree_id)?;
     let readings = reading::load_all(conn, tree_id)?;
-    let mut site = build(&data, &all_sources, &readings, opts, current_year());
+    let site = protect(&data, &all_sources, &readings, opts, current_year());
+    write_site(conn, docs_dir, site, dest, viewer)
+}
+
+/// Écrit dans `dest` (.zip) des données déjà protégées.
+pub(crate) fn write_site(conn: &Connection, docs_dir: &Path, mut site: SiteData, dest: &Path, viewer: &str) -> Res<SiteSummary> {
+    if !viewer.contains(VIEWER_MARK) {
+        return Err("La visionneuse du site familial manque dans cette version de l’application.".into());
+    }
     site.places = places::list(conn, &place_names(&site))?
         .into_iter()
         .filter(|p| p.lat.is_some() && p.lon.is_some())
@@ -487,7 +492,7 @@ mod tests {
     #[test]
     fn hides_living_details_and_documents() {
         let d = sample();
-        let s = build(&d, &sources_of(), &readings(), SiteOptions::default(), 2026);
+        let s = protect(&d, &sources_of(), &readings(), SiteOptions::default(), 2026);
         let get = |id: &str| s.tree.persons.iter().find(|p| p.id == id).unwrap();
         let enfant = get("enfant");
         assert!(s.private.contains(&"enfant".to_string()));
@@ -503,7 +508,7 @@ mod tests {
         assert_eq!(s.sources.sources.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["s1"]);
         assert_eq!(s.readings.iter().map(|r| r.document_id.as_str()).collect::<Vec<_>>(), ["d1"]);
 
-        let anon = build(
+        let anon = protect(
             &d,
             &sources_of(),
             &readings(),
@@ -516,7 +521,7 @@ mod tests {
         let enfant = anon.tree.persons.iter().find(|p| p.id == "enfant").unwrap();
         assert_eq!((enfant.first_names.as_str(), enfant.last_name.as_str()), ("Personne vivante", ""));
 
-        let all = build(
+        let all = protect(
             &d,
             &sources_of(),
             &readings(),
@@ -544,7 +549,7 @@ mod tests {
     #[test]
     fn script_cannot_close_tag() {
         let d = sample();
-        let s = build(&d, &sources_of(), &[], SiteOptions::default(), 2026);
+        let s = protect(&d, &sources_of(), &[], SiteOptions::default(), 2026);
         let js = data_script(&s).unwrap();
         assert!(!js.contains("</"));
         assert!(js.contains("Famille \\u003cMonteil>"));

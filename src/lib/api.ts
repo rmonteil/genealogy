@@ -19,6 +19,7 @@ import type {
   UnionKind,
   Workspace,
 } from './types'
+import type { BranchFormat, BranchOptions, BranchSummary } from './branch'
 import type { ChangeSummary, RowChange } from './changes'
 import type { InseeAccount, InseeDeath, InseeQuery } from './insee'
 import { isSite, siteCall, siteFileUrl } from './site'
@@ -244,6 +245,37 @@ export async function exportSite(tree: Tree, options: SiteOptions): Promise<Site
   })
   if (!dest) return null
   return call('export_site', { tree_id: tree.id, dest, options })
+}
+
+const branchFileName = (name: string, format: BranchFormat) =>
+  `${safeFileName(name)}${format === 'site' ? ' - site familial' : ''} ${today()}.${format === 'gedcom' ? 'ged' : 'zip'}`
+
+/** Ce que contiendra une branche, sans rien écrire. */
+export function previewBranch(treeId: string, options: BranchOptions): Promise<BranchSummary> {
+  return call('preview_branch', { tree_id: treeId, options })
+}
+
+/** Enregistre une branche à l'endroit choisi ; renvoie ce chemin, ou null si on a annulé. */
+export async function exportBranch(treeId: string, name: string, options: BranchOptions): Promise<string | null> {
+  const ext = options.format === 'gedcom' ? 'ged' : 'zip'
+  const dest = await save({
+    title: 'Enregistrer la branche',
+    defaultPath: branchFileName(name, options.format),
+    filters: [{ name: ext === 'ged' ? 'GEDCOM' : 'Branche de l’arbre (zip)', extensions: [ext] }],
+  })
+  if (!dest) return null
+  await call('export_branch', { tree_id: treeId, dest, options })
+  return dest
+}
+
+/** Sur téléphone : prépare la branche et ouvre le menu « Partager ». */
+export async function shareBranch(treeId: string, name: string, options: BranchOptions): Promise<void> {
+  await call('share_branch', { tree_id: treeId, file_name: branchFileName(name, options.format), options })
+}
+
+/** Montre un fichier enregistré dans le gestionnaire de fichiers de l'ordinateur. */
+export function showInFolder(path: string): Promise<void> {
+  return call('show_in_folder', { path })
 }
 
 /** Importe une sauvegarde .zip ou un fichier GEDCOM dans un nouvel arbre. Renvoie null si on a annulé. */

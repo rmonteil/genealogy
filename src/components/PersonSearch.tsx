@@ -4,7 +4,7 @@ import { useTree } from '../lib/TreeContext'
 import Icon from './Icon'
 
 /** Champ de recherche d'une personne par son nom. */
-export default function PersonSearch({ onPick }: { onPick: (id: string) => void }) {
+export default function PersonSearch({ onPick, placeholder = 'Rechercher une personne' }: { onPick: (id: string) => void; placeholder?: string }) {
   const { data } = useTree()
   const [q, setQ] = useState('')
   const results = useMemo(() => {
@@ -27,8 +27,8 @@ export default function PersonSearch({ onPick }: { onPick: (id: string) => void 
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Rechercher une personne"
-          aria-label="Rechercher une personne"
+          placeholder={placeholder}
+          aria-label={placeholder}
           enterKeyHint="search"
           autoComplete="off"
         />

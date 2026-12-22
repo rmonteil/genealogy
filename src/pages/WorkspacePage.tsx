@@ -127,7 +127,14 @@ export default function WorkspacePage() {
   }
 
   if (error) return <main className="page"><p className="error-text">Impossible de charger l’espace de travail : {error}</p></main>
-  if (!ws) return <main className="page loading">Chargement…</main>
+  if (!ws) {
+    return (
+      <>
+        <TopAppBar title="Recherches" />
+        <main className="page loading">Chargement…</main>
+      </>
+    )
+  }
 
   const openCount = ws.hypotheses.filter((h) => h.status === 'ouverte').length
 

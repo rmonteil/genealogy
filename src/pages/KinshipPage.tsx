@@ -124,7 +124,7 @@ function KinPath({ blood }: { blood: NonNullable<ReturnType<typeof kinship>['blo
   }
   return (
     <div className="kin-path">
-      <h3 className="section-title flush">{top.length > 1 ? 'Ancêtres communs' : 'Ancêtre commun'}</h3>
+      <h2 className="section-title flush">{top.length > 1 ? 'Ancêtres communs' : 'Ancêtre commun'}</h2>
       <div className="kin-top">{top.map(chip)}</div>
       <div className="kin-columns">
         {[left, right].filter((col) => col.length).map((col, i) => (

@@ -146,6 +146,7 @@ export default function PersonPage() {
               items={[
                 { label: 'Voir dans l’arbre', icon: 'tree', onSelect: back },
                 { label: 'Lien de parenté avec…', icon: 'kinship', onSelect: () => navigate(kinUrl()) },
+                ...(canEdit ? [{ label: 'Envoyer sa branche…', icon: 'share' as const, onSelect: () => navigate(`${treeUrl}/envoyer?p=${person.id}`) }] : []),
                 ...(canEdit ? [{ label: 'Ajouter des documents', icon: 'upload' as const, onSelect: () => setUploading(true) }] : []),
                 ...(canEdit && worthSearching(person)
                   ? [{ label: 'Chercher son décès (INSEE)', icon: 'search' as const, onSelect: () => setInsee(true) }]

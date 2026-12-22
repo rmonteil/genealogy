@@ -54,6 +54,18 @@ pub fn export_zip(conn: &Connection, docs_dir: &Path, tree_id: &str, dest: &Path
     let ws = workspace::load(conn, tree_id)?;
     let src = sources::load(conn, tree_id)?;
     let readings = crate::reading::load_all(conn, tree_id)?;
+    write_zip(docs_dir, data, ws, src, readings, dest)
+}
+
+/// Écrit une sauvegarde à partir de données déjà chargées (arbre entier ou branche).
+pub(crate) fn write_zip(
+    docs_dir: &Path,
+    data: TreeData,
+    ws: Workspace,
+    src: Sources,
+    readings: Vec<crate::reading::Reading>,
+    dest: &Path,
+) -> Res<()> {
     let tmp = dest.with_extension("zip.partiel");
     let result = (|| -> Res<()> {
         let mut zip = zip::ZipWriter::new(File::create(&tmp).map_err(err)?);
@@ -97,7 +109,11 @@ pub fn export_zip(conn: &Connection, docs_dir: &Path, tree_id: &str, dest: &Path
 pub fn export_gedcom(conn: &Connection, tree_id: &str, dest: &Path) -> Res<()> {
     let data = db::load_tree(conn, tree_id)?;
     let src = sources::load(conn, tree_id)?;
-    std::fs::write(dest, gedcom::export(&data, &src, false)).map_err(err)
+    write_gedcom(&data, &src, dest)
+}
+
+pub(crate) fn write_gedcom(data: &TreeData, src: &Sources, dest: &Path) -> Res<()> {
+    std::fs::write(dest, gedcom::export(data, src, false)).map_err(err)
 }
 
 /// Nom libre pour l'arbre importé (« Famille X (2) » si « Famille X » existe déjà).

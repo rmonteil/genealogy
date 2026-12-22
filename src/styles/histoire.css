@@ -11,6 +11,7 @@
   line-height: 1.7;
   color: var(--md-on-surface);
   max-width: 42rem;
+  overflow-wrap: anywhere;
 }
 
 .story-note {

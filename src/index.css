@@ -2080,6 +2080,11 @@ body:has(.update-banner) .snackbar {
 
 .person-kin {
   margin: 4px 0 0;
+  height: auto;
+  max-width: 100%;
+  padding-block: 6px;
+  white-space: normal;
+  text-align: left;
 }
 
 /* ---------- Lignées : éventail, sablier, descendance, liste Sosa ---------- */

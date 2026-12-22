@@ -1,6 +1,6 @@
 # Nouveautés
 
-## À venir
+## 0.7.0
 
 La frise de vie suit le pays
 - Dans **Frise de la vie**, les événements historiques sont ceux du pays où la personne vivait, d'après les lieux de
@@ -9,6 +9,13 @@ La frise de vie suit le pays
 - L'Alsace-Moselle allemande (1871-1918) a ses propres repères.
 - Si la date du départ n'est pas connue, les événements des deux pays sont affichés, et c'est écrit en haut de la frise.
 - L'**histoire de vie** suit la même règle.
+
+Corrections
+- Arbre par **dates** : quand l'écran s'ouvrait directement sur ce rangement, les années écrites à gauche ne suivaient
+  pas l'arbre et ne correspondaient pas aux cartes.
+- Frise : une longue transcription d'acte est raccourcie (on touche la carte pour ouvrir l'acte), et les adresses
+  internet ne débordent plus.
+- Sur téléphone : l'histoire de vie ne dépasse plus de l'écran et le lien de parenté de la fiche n'est plus coupé.
 
 ## 0.6.0
 

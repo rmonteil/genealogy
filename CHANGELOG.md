@@ -1,6 +1,6 @@
 # Nouveautés
 
-## À venir
+## 0.9.0
 
 Revenir en arrière
 - **Arbre** et **Lignées** : quand on choisit une personne, un bouton **Revenir à…** apparaît au-dessus du dessin, avec les

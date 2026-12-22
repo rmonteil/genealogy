@@ -2,6 +2,13 @@
 
 ## À venir
 
+Des raccourcis au clic droit
+- Partout où une personne est affichée (arbre, lignées, recherche, documents, carte, statistiques, fiches…), un **clic droit**
+  ouvre un petit menu : voir sa fiche, la voir dans l'arbre ou dans les lignées, ajouter un proche ou des documents, modifier.
+- **Plus d'actions** : lien de parenté, statistiques, impression ou envoi de sa branche, décès INSEE, suppression.
+- Sur téléphone : un **appui long** sur la personne. Au clavier : la touche Menu, ou Maj + F10.
+- Rien ne change dans l'arbre sans l'aperçu habituel, et tout peut être annulé depuis l'historique.
+
 Personnes remarquables
 - **Découvrir › Personnes remarquables** remplace « Personnes connues » : soldats et combattants, maires et notables, métiers
   hors du commun, personnes célèbres, vies très longues. Une phrase dit pourquoi chacun y est, et si c'est encore à vérifier

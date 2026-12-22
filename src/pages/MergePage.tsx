@@ -6,6 +6,7 @@ import Icon from '../components/Icon'
 import TopAppBar from '../components/TopAppBar'
 import { mergePersons, previewMergePersons } from '../lib/api'
 import { fullName, lifeSpan, partners } from '../lib/family'
+import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import type { Person } from '../lib/types'
 
@@ -94,7 +95,7 @@ export default function MergePage() {
   const head = (p: Person, label: string) => (
     <div className="merge-head">
       <span className="merge-role">{label}</span>
-      <button className="list-item" onClick={() => navigate(`${treeUrl}/personne/${p.id}`)} title="Ouvrir la fiche">
+      <button className="list-item" {...personTarget(p.id)} onClick={() => navigate(`${treeUrl}/personne/${p.id}`)} title="Ouvrir la fiche">
         <Avatar person={p} size={56} />
         <span className="text">
           <span className="headline">{fullName(p)}</span>

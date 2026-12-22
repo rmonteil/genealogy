@@ -7,6 +7,7 @@ import PersonPicker from '../components/PersonPicker'
 import TopAppBar from '../components/TopAppBar'
 import { bloodline, restrictTree, SCOPES, type BranchScope } from '../lib/branch'
 import { fullName, lifeSpan } from '../lib/family'
+import { personTarget } from '../lib/personShortcuts'
 import { computeStats, type Count } from '../lib/stats'
 import { useTree } from '../lib/TreeContext'
 import '../styles/statistiques.css'
@@ -129,7 +130,7 @@ export default function StatsPage() {
           </div>
           {branchPerson && (
             <>
-              <div className="stats-branch">
+              <div className="stats-branch" {...personTarget(branchPerson.id)}>
                 <Avatar person={branchPerson} size={56} />
                 <span className="text">
                   <span className="headline">{fullName(branchPerson)}</span>
@@ -160,7 +161,7 @@ export default function StatsPage() {
             <span className="stat-label">personnes ({plural(s.men, 'homme')}, {plural(s.women, 'femme')})</span>
           </div>
           {s.oldestBirth && (
-            <button className="stat-tile" onClick={() => navigate(`${treeUrl}/personne/${s.oldestBirth!.person.id}`)}>
+            <button className="stat-tile" {...personTarget(s.oldestBirth.person.id)} onClick={() => navigate(`${treeUrl}/personne/${s.oldestBirth!.person.id}`)}>
               <span className="stat-number">{s.oldestBirth.year}</span>
               <span className="stat-label">naissance la plus ancienne : {fullName(s.oldestBirth.person)}</span>
             </button>
@@ -233,7 +234,7 @@ export default function StatsPage() {
               <ul className="list">
                 {s.longestLives.map(({ person, age }) => (
                   <li key={person.id}>
-                    <button className="list-item" onClick={() => navigate(`${treeUrl}/personne/${person.id}`)}>
+                    <button className="list-item" {...personTarget(person.id)} onClick={() => navigate(`${treeUrl}/personne/${person.id}`)}>
                       <Avatar person={person} size={48} />
                       <span className="text">
                         <span className="headline">{fullName(person)}</span>

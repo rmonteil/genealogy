@@ -6,6 +6,7 @@ import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
 import { fullName, lifeSpan } from '../lib/family'
 import { lifeStory } from '../lib/story'
+import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import '../styles/histoire.css'
 
@@ -51,7 +52,7 @@ export default function StoryPage() {
         }
       />
       <main className="page narrow story-page">
-        <header className="timeline-head">
+        <header className="timeline-head" {...personTarget(person.id)}>
           <Avatar person={person} size={72} />
           <div className="timeline-head-text">
             <h2 className="headline">{fullName(person)}</h2>

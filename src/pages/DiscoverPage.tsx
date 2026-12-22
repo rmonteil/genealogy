@@ -7,6 +7,7 @@ import { upcomingAnniversaries, type Anniversary } from '../lib/anniversaries'
 import { isSite } from '../lib/api'
 import { MOIS } from '../lib/dates'
 import { fullName } from '../lib/family'
+import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import type { Person, UnionKind } from '../lib/types'
 
@@ -59,9 +60,9 @@ export default function DiscoverPage() {
     const p = index.byId.get(a.personIds[0])!
     return (
       <li key={a.key}>
-        <button className="list-item" onClick={() => open(p.id)}>
+        <button className="list-item" {...personTarget(p.id)} onClick={() => open(p.id)}>
           <span className="anniversary-avatars">
-            {a.personIds.map((id) => <Avatar key={id} person={index.byId.get(id)!} size={48} />)}
+            {a.personIds.map((id) => <span key={id} {...personTarget(id)}><Avatar person={index.byId.get(id)!} size={48} /></span>)}
           </span>
           <span className="text">
             <span className="headline">{title}</span>

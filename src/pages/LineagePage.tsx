@@ -16,6 +16,7 @@ import { cardZoom, getTextSize, TEXT_SIZES } from '../lib/preferences'
 import { PROBABLE_HELP } from '../lib/proof'
 import { fitText, SAFETY, wrap, type Block } from '../lib/textFit'
 import { useTrail } from '../lib/navigation'
+import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import type { Person } from '../lib/types'
 import { intersects, useZoomPan, visibleRect, type ViewRect } from '../lib/useZoomPan'
@@ -102,7 +103,7 @@ export default function LineagePage() {
         top={<VisitedTrail focusId={focus.id} trail={trail} onHome={(id) => go({ p: id })} />}
       >
         <aside className="side-pane">
-          <div className="focus-summary">
+          <div className="focus-summary" {...personTarget(focus.id)}>
             <Avatar person={focus} size={72} />
             <h2>{fullName(focus)}</h2>
             {lifeSpan(focus) && <p className="supporting-text">{lifeSpan(focus)}</p>}
@@ -153,6 +154,7 @@ export default function LineagePage() {
           {view !== 'sosa' && (
             <p className="supporting-text hint">
               Touchez une personne pour la mettre au centre, touchez-la encore pour ouvrir sa fiche. Pour zoomer : pincez avec deux doigts, ou Ctrl + molette.
+              Clic droit sur une personne, ou appui long avec le doigt : ses raccourcis.
             </p>
           )}
         </aside>
@@ -450,6 +452,7 @@ function FanSector({ slot, person, probable, onPick }: { slot: FanSlot; person?:
 
   return (
     <g
+      {...(person && personTarget(person.id))}
       className={cls}
       role={person ? 'button' : undefined}
       tabIndex={person ? 0 : undefined}
@@ -507,6 +510,7 @@ function ChartView({
         return (
           <button
             key={b.key}
+            {...personTarget(p.id)}
             className={`chart-box sex-${p.sex}${b.generation === 0 ? ' is-focus' : ''}${isProbable ? ' is-probable' : ''}`}
             style={{ left: b.x, top: b.y, width: BOX_W, height: BOX_H }}
             onClick={() => onPick(p.id)}
@@ -616,7 +620,7 @@ function SosaView({ rootId, probable }: { rootId: string; probable: Set<string> 
                 const again = twice.find((t) => t.personId === e.personId && t.sosas[0] !== e.sosa)
                 return (
                   <li key={e.sosa}>
-                    <Link className="list-item sosa-row" to={`/arbre/${data.tree.id}/personne/${p.id}`}>
+                    <Link {...personTarget(p.id)} className="list-item sosa-row" to={`/arbre/${data.tree.id}/personne/${p.id}`}>
                       <span className="sosa-number" title={sosaRelation(e.sosa)}>
                         {e.sosa}
                       </span>

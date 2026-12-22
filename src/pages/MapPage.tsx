@@ -14,6 +14,7 @@ import { GEOCODE_METHOD, isStale, locate, parsePlace, parseWithTree, suggest, us
 import { ancestorsOf, EVENT_LABEL, placeGroups, placeKey, yearsOf, type EventKind, type PlaceGroup } from '../lib/places'
 import { perTree } from '../lib/perTree'
 import { isSite } from '../lib/site'
+import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import type { TreeData } from '../lib/types'
 
@@ -448,7 +449,7 @@ function PlaceDetails({
                 {y ? ` · ${e.date.trim().length > 4 ? e.date : y}` : ''}
               </span>
               {people.map((p) => (
-                <button key={p.id} className="list-item" onClick={() => onPerson(p.id)} title="Ouvrir la fiche">
+                <button key={p.id} className="list-item" {...personTarget(p.id)} onClick={() => onPerson(p.id)} title="Ouvrir la fiche">
                   <Avatar person={p} size={40} />
                   <span className="text">
                     <span className="headline">{fullName(p)}</span>

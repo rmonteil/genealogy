@@ -11,6 +11,7 @@ import { fullName } from '../lib/family'
 import { buildMosaic, defaultSize, length, mosaicSizes, READABLE_CARD, type Orientation } from '../lib/mosaic'
 import { openPdf, saveSvgPdf, shareSvgPdf } from '../lib/pdf'
 import { getTreeArrangement, type TreeArrangement } from '../lib/preferences'
+import { personTarget } from '../lib/personShortcuts'
 import { canUseDates, PRINT_SCOPES, printLayouts, usesAncestors, usesDescendants, type PrintScope } from '../lib/printScope'
 import { PAPERS, treeToSvg, type PaperSize } from '../lib/printTree'
 import { useTree } from '../lib/TreeContext'
@@ -158,7 +159,7 @@ export default function PrintPage() {
         <aside className="print-options">
           <div className="field">
             <span>À partir de</span>
-            <strong className="print-focus">{fullName(focus)}</strong>
+            <strong className="print-focus" {...personTarget(focus.id)}>{fullName(focus)}</strong>
             <PersonSearch placeholder="Choisir quelqu’un d’autre" onPick={(id) => setParams({ p: id }, { replace: true })} />
           </div>
           <fieldset className="quality-picker">

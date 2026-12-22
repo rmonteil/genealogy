@@ -19,6 +19,7 @@ import { fullName, lifeSpan, yearOf } from '../lib/family'
 import { CARD_H, CARD_W, ROW, computeLayout, type LayoutNode, type PlaceholderKind } from '../lib/layout'
 import type { CardDetail } from '../components/PersonCard'
 import { useTrail } from '../lib/navigation'
+import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import { listTrees } from '../lib/api'
 import { cardZoom, getTreeArrangement, setTreeArrangement, type TreeArrangement } from '../lib/preferences'
@@ -242,7 +243,7 @@ export default function TreePage() {
               <span className="tree-switch-action">Changer</span>
             </Link>
           )}
-          <div className="focus-summary">
+          <div className="focus-summary" {...personTarget(focus.id)}>
             <Avatar person={focus} size={112} />
             <h2>{fullName(focus)}</h2>
             {lifeSpan(focus) && <p className="supporting-text">{lifeSpan(focus)}</p>}
@@ -349,7 +350,7 @@ export default function TreePage() {
           )}
           <p className="supporting-text hint">
             Touchez une personne pour afficher sa famille. Faites glisser pour vous déplacer. Pour zoomer : pincez avec deux
-            doigts, ou Ctrl + molette.
+            doigts, ou Ctrl + molette. Clic droit sur une personne, ou appui long avec le doigt : ses raccourcis.
           </p>
         </aside>
 

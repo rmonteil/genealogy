@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { fullName, lifeSpan } from '../lib/family'
 import { searchPersons } from '../lib/personSearch'
+import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import Icon from './Icon'
 
@@ -35,6 +36,7 @@ export default function PersonSearch({ onPick, placeholder = 'Rechercher une per
             <li key={p.id}>
               <button
                 className="list-item"
+                {...personTarget(p.id)}
                 onClick={() => {
                   onPick(p.id)
                   setQ('')

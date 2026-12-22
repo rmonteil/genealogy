@@ -13,6 +13,7 @@ import { openWikipedia } from '../lib/api'
 import type { Op } from '../lib/changes'
 import { fullName, lifeSpan } from '../lib/family'
 import { REASONS, reasonLabel, type Finding, type ReasonKey, type Remarkable } from '../lib/highlights'
+import { personTarget } from '../lib/personShortcuts'
 import { PROBABLE_HELP } from '../lib/proof'
 import { useTree } from '../lib/TreeContext'
 
@@ -64,7 +65,7 @@ export default function RemarkablePage() {
   const card = (f: Finding, actions: React.ReactNode, menu: MenuItem[] = []) => (
     <li key={`${f.reason}-${f.person.id}`} className="remarkable-item">
       <div className="remarkable-head">
-        <button className="list-item" onClick={() => navigate(`${treeUrl}/personne/${f.person.id}`)} title="Ouvrir la fiche">
+        <button className="list-item" {...personTarget(f.person.id)} onClick={() => navigate(`${treeUrl}/personne/${f.person.id}`)} title="Ouvrir la fiche">
           <Avatar person={f.person} size={64} />
           <span className="text">
             <span className="headline">{fullName(f.person)}</span>
@@ -192,7 +193,7 @@ export default function RemarkablePage() {
             </summary>
             <ul className="list">
               {hidden.map((f) => (
-                <li key={`${f.reason}-${f.person.id}`} className="remarkable-restore">
+                <li key={`${f.reason}-${f.person.id}`} className="remarkable-restore" {...personTarget(f.person.id)}>
                   <span className="text">
                     <span className="headline">{fullName(f.person)}</span>
                     <span className="supporting">{reasonLabel(f.reason)}</span>

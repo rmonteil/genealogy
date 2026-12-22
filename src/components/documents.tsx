@@ -12,6 +12,7 @@ import {
   uploadDocument,
 } from '../lib/api'
 import { fullName } from '../lib/family'
+import { personTarget } from '../lib/personShortcuts'
 import { useDocumentUrls, useTree } from '../lib/TreeContext'
 import type { DocumentKind, DocumentRow } from '../lib/types'
 import Icon from './Icon'
@@ -194,7 +195,7 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
           <h3 className="section-title flush">Personnes concernées</h3>
           <div className="chip-row">
             {linked.map((id) => (
-              <span key={id} className="input-chip">
+              <span key={id} className="input-chip" {...(!editing && personTarget(id))}>
                 {fullName(index.byId.get(id))}
                 {canEdit && isImage(doc) && index.byId.get(id)?.photo_document_id !== doc.id && (
                   <button

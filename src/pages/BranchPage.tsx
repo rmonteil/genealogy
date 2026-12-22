@@ -12,6 +12,7 @@ import {
 } from '../lib/branch'
 import { fullName, lifeSpan } from '../lib/family'
 import type { LivingMode } from '../lib/site'
+import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 
 /** Ce qui vient d'être envoyé ou enregistré ; `path` seulement sur ordinateur. */
@@ -80,7 +81,7 @@ export default function BranchPage() {
         <section>
           <h2 className="section-title">À partir de qui ?</h2>
           {person && (
-            <div className="list-item branch-person">
+            <div className="list-item branch-person" {...personTarget(person.id)}>
               <Avatar person={person} size={56} />
               <span className="text">
                 <span className="headline">{fullName(person)}</span>

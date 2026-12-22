@@ -1,14 +1,12 @@
 import { Fragment, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import AddRelativeDialog from '../components/AddRelativeDialog'
 import Avatar from '../components/Avatar'
-import { DocumentGrid, UploadDialog } from '../components/documents'
-import HighlightDialog, { REASON_ICONS, useRemarkables } from '../components/highlights'
+import { DocumentGrid } from '../components/documents'
+import { REASON_ICONS, useRemarkables } from '../components/highlights'
 import Icon from '../components/Icon'
-import InseeSearchDialog from '../components/InseeSearchDialog'
 import Menu, { type MenuItem } from '../components/Menu'
 import Modal from '../components/Modal'
-import PersonForm, { toInput } from '../components/PersonForm'
+import { usePersonActions, usePersonShortcuts } from '../components/PersonMenu'
 import { PersonSources, useProbable } from '../components/sources'
 import { PROBABLE_HELP } from '../lib/proof'
 import TopAppBar from '../components/TopAppBar'
@@ -23,11 +21,15 @@ import { worthSearching } from '../lib/insee'
 import { searchLinks } from '../lib/searchLinks'
 import { reasonLabel, type ReasonKey } from '../lib/highlights'
 import { kinship } from '../lib/kinship'
+import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import '../styles/frise.css'
 import type { Person, Union, UnionKind } from '../lib/types'
 
 const unionLabels: Record<UnionKind, string> = { mariage: 'Mariage', pacs: 'PACS', union: 'Union libre', autre: 'Union' }
+
+/** déjà des boutons de la fiche : pas répétés dans son menu ⋮ */
+const SHOWN_ON_PAGE = new Set(['Modifier', 'Ajouter un proche'])
 
 export default function PersonPage() {
   const { personId } = useParams()
@@ -44,13 +46,10 @@ export default function PersonPage() {
     }
   }
   const navigate = useNavigate()
-  const [editing, setEditing] = useState(false)
-  const [uploading, setUploading] = useState(false)
-  const [adding, setAdding] = useState<PlaceholderKind | null>(null)
+  const actions = usePersonActions()
+  const shortcuts = usePersonShortcuts(personId)
   const [editUnion, setEditUnion] = useState<Union | null>(null)
   const [storyOpen, setStoryOpen] = useState(false)
-  const [insee, setInsee] = useState(false)
-  const [highlighting, setHighlighting] = useState(false)
   const person = personId ? index.byId.get(personId) : undefined
   const treeUrl = `/arbre/${data.tree.id}`
 
@@ -65,28 +64,17 @@ export default function PersonPage() {
     )
   }
 
-  const back = () => navigate(`${treeUrl}?p=${person.id}`)
   const go = (id: string) => navigate(`${treeUrl}/personne/${id}`)
   const [father, mother] = orderedParents(index, person.id)
   const kids = childrenSorted(index, person.id)
   const mates = partners(index, person.id)
   const sibs = siblings(index, person.id)
   const docs = documentsOf(person.id)
-  const e = person.sex === 'F' ? 'e' : ''
   const rootId = data.tree.root_person_id
   const root = rootId && rootId !== person.id ? index.byId.get(rootId) : undefined
   const kin = root ? kinship(index, person.id, root.id) : null
   const reasons = remarkable.shown.filter((f) => f.person.id === person.id)
   const kinUrl = (b?: string) => `${treeUrl}/parente?a=${person.id}${b ? `&b=${b}` : ''}`
-
-  async function remove() {
-    const done = await change(`Suppression de ${fullName(person)}`, [{ op: 'delete_person', id: person!.id }], {
-      intro: 'Ses liens de famille seront retirés. Ses documents restent dans l’arbre. Vous pourrez annuler depuis l’historique.',
-      confirmLabel: 'Supprimer',
-      doneText: `${fullName(person)} a été supprimé${e} de l’arbre.`,
-    })
-    if (done) navigate(treeUrl)
-  }
 
   async function unlink(other: Person, op: Op) {
     await change(`Lien retiré entre ${fullName(other)} et ${fullName(person)}`, [op], {
@@ -110,7 +98,7 @@ export default function PersonPage() {
       ? [...more, ...(onUnlink ? [{ label: 'Retirer ce lien', icon: 'unlink' as const, danger: true, onSelect: () => unlink(p, onUnlink) }] : [])]
       : []
     return (
-      <li key={p.id} className="relative-row">
+      <li key={p.id} className="relative-row" {...personTarget(p.id)}>
         <button className="list-item" onClick={() => go(p.id)}>
           <Avatar person={p} size={48} />
           <span className="text">
@@ -127,7 +115,7 @@ export default function PersonPage() {
   const addItem = (kind: PlaceholderKind, label: string) =>
     canEdit && (
       <li>
-        <button className="list-item add-item" onClick={() => setAdding(kind)}>
+        <button className="list-item add-item" onClick={() => actions.addRelative(person.id, kind)}>
           <span className="add-icon"><Icon name="add" /></span>
           <span className="headline">{label}</span>
         </button>
@@ -142,30 +130,16 @@ export default function PersonPage() {
         actions={
           <>
             {canEdit && (
-              <button className="icon-button" onClick={() => setEditing(true)} aria-label="Modifier" title="Modifier">
+              <button className="icon-button" onClick={() => actions.edit(person.id)} aria-label="Modifier" title="Modifier">
                 <Icon name="edit" />
               </button>
             )}
-            <Menu
-              label="Plus d’actions"
-              items={[
-                { label: 'Voir dans l’arbre', icon: 'tree', onSelect: back },
-                { label: 'Lien de parenté avec…', icon: 'kinship', onSelect: () => navigate(kinUrl()) },
-                ...(canEdit ? [{ label: 'Envoyer sa branche…', icon: 'share' as const, onSelect: () => navigate(`${treeUrl}/envoyer?p=${person.id}`) }] : []),
-                ...(canEdit ? [{ label: 'Imprimer sa branche…', icon: 'print' as const, onSelect: () => navigate(`${treeUrl}/impression?p=${person.id}`) }] : []),
-                ...(canEdit ? [{ label: 'Ajouter des documents', icon: 'upload' as const, onSelect: () => setUploading(true) }] : []),
-                ...(canEdit ? [{ label: 'Mettre en avant…', icon: 'award' as const, onSelect: () => setHighlighting(true) }] : []),
-                ...(canEdit && worthSearching(person)
-                  ? [{ label: 'Chercher son décès (INSEE)', icon: 'search' as const, onSelect: () => setInsee(true) }]
-                  : []),
-                ...(canEdit ? [{ label: 'Supprimer de l’arbre', icon: 'delete' as const, danger: true, onSelect: remove }] : []),
-              ]}
-            />
+            <Menu label="Plus d’actions" items={[...shortcuts.main.filter((i) => !SHOWN_ON_PAGE.has(i.label)), ...shortcuts.more]} />
           </>
         }
       />
       <main className="page person-page">
-        <header className="person-header">
+        <header className="person-header" {...personTarget(person.id)}>
           <Avatar person={person} size={144} />
           <div className="person-header-text">
             <h2 className="headline">{fullName(person)}</h2>
@@ -182,7 +156,7 @@ export default function PersonPage() {
             )}
             {((root && kin?.label) || reasons.length > 0) && <div className="chip-row">
             {root && kin?.label && (
-              <button className="chip person-kin" onClick={() => navigate(kinUrl(root.id))} title="Voir le lien de parenté">
+              <button className="chip person-kin" {...personTarget(root.id)} onClick={() => navigate(kinUrl(root.id))} title="Voir le lien de parenté">
                 <Icon name="kinship" size={18} />
                 {kin.label.charAt(0).toUpperCase() + kin.label.slice(1)} de {fullName(root)}
               </button>
@@ -245,7 +219,7 @@ export default function PersonPage() {
           <div className="section-head">
             <h3 className="section-title">Documents et photos</h3>
             {canEdit && (
-              <button className="tonal" onClick={() => setUploading(true)}>
+              <button className="tonal" onClick={() => actions.addDocuments(person.id)}>
                 <Icon name="add" />
                 Ajouter
               </button>
@@ -261,7 +235,7 @@ export default function PersonPage() {
             <p className="supporting-text">La recherche s’ouvre dans votre navigateur, déjà remplie avec son nom et ses dates.</p>
             <div className="chip-row search-links">
               {canEdit && worthSearching(person) && (
-                <button className="tonal" onClick={() => setInsee(true)}>
+                <button className="tonal" onClick={() => actions.searchDeath(person.id)}>
                   <Icon name="search" />
                   Fichier des décès (INSEE)
                 </button>
@@ -324,18 +298,6 @@ export default function PersonPage() {
         </section>
       </main>
 
-      {editing && (
-        <Modal title={`Modifier ${fullName(person)}`} onClose={() => setEditing(false)} wide>
-          <PersonForm
-            initial={person}
-            submitLabel="Enregistrer"
-            onCancel={() => setEditing(false)}
-            onSubmit={async (v) => {
-              if (await change(`Fiche de ${fullName(person)}`, [{ op: 'update_person', id: person.id, values: toInput(v) }])) setEditing(false)
-            }}
-          />
-        </Modal>
-      )}
       {editUnion && (
         <UnionDialog
           union={editUnion}
@@ -343,30 +305,6 @@ export default function PersonPage() {
           onSave={async (v) => {
             if (await change('Modification de l’union', [{ op: 'update_union', id: editUnion.id, values: v }])) setEditUnion(null)
           }}
-        />
-      )}
-      {insee && (
-        <InseeSearchDialog
-          person={person}
-          onClose={() => setInsee(false)}
-          onApply={async (values, label) => {
-            // l'aperçu habituel, puis l'enregistrement dans l'historique (annulable)
-            setInsee(false)
-            await change(label, [{ op: 'update_person', id: person.id, values }], {
-              intro: 'Informations reprises du fichier des décès de l’INSEE.',
-              doneText: 'Fiche complétée avec le fichier des décès.',
-            })
-          }}
-        />
-      )}
-      {highlighting && <HighlightDialog person={person} onClose={() => setHighlighting(false)} />}
-      {uploading && <UploadDialog personIds={[person.id]} onClose={() => setUploading(false)} />}
-      {adding && (
-        <AddRelativeDialog
-          kind={adding}
-          relativeId={person.id}
-          onClose={() => setAdding(null)}
-          onDone={() => setAdding(null)}
         />
       )}
     </>

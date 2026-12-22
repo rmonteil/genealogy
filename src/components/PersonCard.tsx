@@ -5,6 +5,7 @@ import { getTextSize, TEXT_SIZES } from '../lib/preferences'
 import { PROBABLE_HELP } from '../lib/proof'
 import { fitText, type Frame } from '../lib/textFit'
 import { datingText } from '../lib/timeLayout'
+import { personTarget } from '../lib/personShortcuts'
 import type { Person } from '../lib/types'
 import Avatar from './Avatar'
 import Icon from './Icon'
@@ -83,7 +84,7 @@ export default function PersonCard({ person, focus, probable, onClick, style, de
   if (detail !== 'full') {
     // vue de loin : le nom en grand (lisible même réduit), ou un simple pavé coloré
     return (
-      <button className={`${cls} is-${detail}`} style={style} onClick={onClick} title={`${fullName(person)}\n${title}`} aria-label={fullName(person)}>
+      <button {...personTarget(person.id)} className={`${cls} is-${detail}`} style={style} onClick={onClick} title={`${fullName(person)}\n${title}`} aria-label={fullName(person)}>
         {detail === 'name' && (
           <span className="person-card-far" style={{ fontSize: nameFit(first, person.last_name, true).size }}>
             <span>{breakable(first)}</span>
@@ -96,7 +97,7 @@ export default function PersonCard({ person, focus, probable, onClick, style, de
   const fit = nameFit(first, person.last_name, false)
   const span = lifeSpan(person)
   return (
-    <button className={cls} style={style} onClick={onClick} title={title}>
+    <button {...personTarget(person.id)} className={cls} style={style} onClick={onClick} title={title}>
       <span className="person-card-main">
         {fit.avatar && <Avatar person={person} size={AVATAR} />}
         <span className="person-card-name" style={{ fontSize: fit.size }}>

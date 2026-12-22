@@ -32,6 +32,7 @@ import {
   validateHypothesis,
 } from '../lib/api'
 import { fullName, lifeSpan } from '../lib/family'
+import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import type { Candidate, Find, FindKind, Hypothesis, HypothesisStatus, Person, Relation, Sex, Workspace } from '../lib/types'
 
@@ -620,7 +621,7 @@ function HypothesisCard({
 
   return (
     <article className={`card ws-card${isOpen ? '' : ' closed'}`}>
-      <header className="ws-card-head">
+      <header className="ws-card-head" {...(subject && personTarget(subject.id))}>
         <span className="ws-icon">
           <Icon name={h.status === 'validee' ? 'validate' : h.status === 'abandonnee' ? 'cancel' : 'lightbulb'} />
         </span>
@@ -643,7 +644,7 @@ function HypothesisCard({
           const details = inTree ? lifeSpan(inTree) : candidateDetails(c)
           return (
             <li key={c.id} className={chosen ? 'chosen' : ''}>
-              <div className="ws-candidate-text">
+              <div className="ws-candidate-text" {...(inTree && personTarget(inTree.id))}>
                 <strong>{candidateName(c, index.byId)}</strong>
                 {chosen && <span className="ws-badge">Retenue</span>}
                 {inTree && !chosen && <span className="ws-badge muted">Déjà dans l’arbre</span>}

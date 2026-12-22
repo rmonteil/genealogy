@@ -68,6 +68,14 @@ interface TrailState {
 
 const trailOf = (location: Location) => (location.state as TrailState | null)?.trail ?? []
 
+/** Pour mettre `id` au centre à la place de `focusId` : l'état de la nouvelle étape, ou revenir en arrière. */
+export function trailStep(location: Location, focusId: string | undefined, id: string): TrailState | 'back' {
+  const trail = trailOf(location)
+  // retour sur la personne d'avant : on revient en arrière plutôt que d'allonger le chemin
+  if (trail.at(-1) === id) return 'back'
+  return { trail: focusId ? [...trail, focusId] : trail }
+}
+
 /**
  * Personnes vues avant celle du centre, dans l'arbre et les lignées. Chaque personne choisie est une étape de
  * l'historique : le bouton « Revenir à… », Alt + ← et le bouton retour du téléphone font la même chose.
@@ -79,9 +87,9 @@ export function useTrail(index: FamilyIndex, focusId: string | undefined) {
   /** Va à `to` (adresse ou recherche) en se souvenant de la personne quittée. */
   const visit = (id: string, search: string) => {
     if (id === focusId) return
-    // retour sur la personne d'avant : on revient en arrière plutôt que d'allonger le chemin
-    if (trail.at(-1) === id) navigate(-1)
-    else navigate({ search }, { state: { trail: focusId ? [...trail, focusId] : trail } satisfies TrailState })
+    const step = trailStep(location, focusId, id)
+    if (step === 'back') navigate(-1)
+    else navigate({ search }, { state: step })
   }
   const steps = useMemo(
     () =>

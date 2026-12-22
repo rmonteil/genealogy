@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { MOIS } from '../lib/dates'
 import { fullName } from '../lib/family'
 import { dateGrid, datedEvents, DAYS_IN_MONTH, gridLevel, type DateEvent } from '../lib/stats'
+import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import type { TreeData } from '../lib/types'
 import Icon from './Icon'
@@ -143,9 +144,16 @@ export default function DateHeatmap({ data }: { data: TreeData }) {
                     .sort((a, b) => (a.year ?? 0) - (b.year ?? 0))
                     .map((e, i) => (
                       <li key={i}>
-                        <button className="list-item" onClick={() => navigate(`/arbre/${data.tree.id}/personne/${e.personIds[0]}`)}>
+                        <button className="list-item" {...personTarget(e.personIds[0])} onClick={() => navigate(`/arbre/${data.tree.id}/personne/${e.personIds[0]}`)}>
                           <span className="text">
-                            <span className="headline">{e.personIds.map((id) => fullName(index.byId.get(id))).join(' et ')}</span>
+                            <span className="headline">
+                              {e.personIds.map((id, n) => (
+                                <Fragment key={id}>
+                                  {n > 0 && ' et '}
+                                  <span {...personTarget(id)}>{fullName(index.byId.get(id))}</span>
+                                </Fragment>
+                              ))}
+                            </span>
                             <span className="supporting">
                               {EVENT_WORD[e.event]}
                               {e.year ? ` en ${e.year}` : ''}

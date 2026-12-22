@@ -34,6 +34,10 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
   tenir le nom entier dans son cadre ; pas de « … » ni de `line-clamp` sur un nom de personne.
 - **Carte** (`src/lib/geocode.ts`) : un lieu n'est cherché que dans le pays et la région écrits ; une position moins précise
   (commune à la place du hameau) est signalée. Si la recherche change, augmenter `GEOCODE_METHOD`.
+- **Raccourcis d'une personne** (clic droit, appui long, touche Menu) : tout élément qui montre une personne de l'arbre porte
+  `{...personTarget(id)}` (`src/lib/personShortcuts.ts`) ; `PersonMenuProvider` écoute pour toute l'application. Une nouvelle
+  action s'ajoute dans `personShortcuts`, qui sert aussi au menu ⋮ de la fiche : 6 entrées au plus dans `main`, le reste dans
+  `more`. Ne pas marquer les listes où l'on choisit quelqu'un (`<PersonPicker>`, formulaires) : partir ferait perdre la saisie.
 - **Personnes remarquables** (`src/lib/highlights.ts`) : l'application repère ce qui est écrit clairement (métier, dates, lignes
   « Première Guerre mondiale : … » des notes) sans rien enregistrer ; un indice mince n'est qu'une proposition, un nom ne prouve
   rien. Le choix fait à la main l'emporte. Chaque carte dit pourquoi en une phrase, et « Selon la famille » ou « À vérifier »

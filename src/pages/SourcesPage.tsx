@@ -9,6 +9,7 @@ import { useUi } from '../components/ui'
 import { applySourceImport, openLink, planSourceImport, previewSourceImport } from '../lib/api'
 import { fullName } from '../lib/family'
 import { EVENTS, SOURCE_KINDS } from '../lib/sources'
+import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import type { PlannedSource, Source, SourceKind } from '../lib/types'
 
@@ -139,7 +140,7 @@ export default function SourcesPage() {
                     <ul className="source-citations">
                       {cites.map((c) => (
                         <li key={c.id}>
-                          <button className="text" onClick={() => navigate(`/arbre/${data.tree.id}/personne/${c.person_id}`)}>
+                          <button className="text" {...personTarget(c.person_id)} onClick={() => navigate(`/arbre/${data.tree.id}/personne/${c.person_id}`)}>
                             {fullName(index.byId.get(c.person_id))}
                           </button>
                           <QualityBadge quality={c.quality} />

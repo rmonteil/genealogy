@@ -1,7 +1,7 @@
 /* Styles de l'écran (jetons --md-* de styles/m3.css). */
 /* ---------- Impression de l'arbre ---------- */
 
-.print-page {
+.page.print-page {
   display: grid;
   grid-template-columns: minmax(18rem, 22rem) 1fr;
   gap: 24px;
@@ -19,27 +19,40 @@
   color: var(--md-on-surface);
 }
 
-.print-papers {
-  display: flex;
+.print-options > * {
+  min-width: 0;
 }
 
-.print-papers button {
-  flex: 1;
-  min-width: 0;
+.print-size,
+.print-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.print-size > *,
+.print-actions > * {
+  flex: 1 1 auto;
+}
+
+.print-options .print-total {
+  margin: 0;
+  font: var(--md-body-large);
+  color: var(--md-on-surface);
 }
 
 .print-preview {
   position: sticky;
   top: 80px;
   display: grid;
-  place-items: center;
+  place-items: start center;
   min-height: 60vh;
   padding: 24px;
   border-radius: var(--md-shape-lg);
   background: var(--md-surface-container-high);
 }
 
-.print-preview img {
+.print-preview > img {
   display: block;
   max-width: 100%;
   max-height: calc(100vh - 160px);
@@ -48,12 +61,112 @@
   outline: 1px solid var(--md-outline-variant);
 }
 
-.print-preview img.portrait {
+.print-preview > img.portrait {
   height: calc(100vh - 160px);
   width: auto;
 }
 
-.print-preview img.landscape {
+.print-preview > img.landscape {
   width: 100%;
   height: auto;
+}
+
+/* ---------- Plusieurs feuilles A4 à assembler ---------- */
+
+.mosaic-preview {
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.mosaic-preview > .segmented {
+  max-width: 28rem;
+}
+
+.mosaic-preview > .supporting-text {
+  margin: 0;
+  text-align: center;
+}
+
+/* un arbre très large défile sur le côté plutôt que de devenir illisible */
+.mosaic-scroll {
+  width: 100%;
+  overflow: auto;
+  max-height: calc(100vh - 260px);
+}
+
+.mosaic-poster {
+  position: relative;
+  width: max(min(100%, 60rem), var(--cols) * 56px);
+  margin: 0 auto;
+  background: white;
+  outline: 1px solid var(--md-outline-variant);
+}
+
+.mosaic-poster img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mosaic-cell {
+  position: absolute;
+  display: grid;
+  place-content: start;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  padding: 0;
+  border: 1px dashed var(--paper-cut);
+  border-radius: 0;
+  background: transparent;
+}
+
+.mosaic-poster {
+  /* le papier est toujours clair : ces deux couleurs ne suivent pas le thème sombre */
+  --paper-cut: #3e5f90;
+  --paper-blank: #dcdde4;
+}
+
+button.mosaic-cell:hover,
+button.mosaic-cell:focus-visible {
+  background: color-mix(in srgb, var(--paper-cut) 14%, transparent);
+}
+
+.mosaic-cell > span {
+  display: grid;
+  place-items: center;
+  min-width: 1.75rem;
+  height: 1.5rem;
+  margin: 3px;
+  padding: 0 5px;
+  border-radius: var(--md-shape-full);
+  background: var(--paper-cut);
+  color: white;
+  font: var(--md-label-large);
+}
+
+.mosaic-cell.is-blank {
+  background: var(--paper-blank);
+}
+
+.mosaic-pager {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mosaic-pager strong {
+  min-width: 12rem;
+  text-align: center;
+}
+
+.mosaic-sheet {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 260px);
+  background: white;
+  outline: 1px solid var(--md-outline-variant);
 }

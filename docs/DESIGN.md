@@ -41,6 +41,8 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
   sa propre ligne sous 600 px, cibles de 48 px au doigt).
 - Pas de compte ni de connexion : on ouvre l'application et on retrouve ses arbres.
 - Impression : un dessin SVG converti en PDF vectoriel par le cœur Rust (`src/lib/pdf.ts` → `save_svg_pdf`), pas `window.print()` ; le papier reste blanc en thème sombre.
+  Un grand arbre se découpe en feuilles A4 (`src/lib/mosaic.ts`) : 10 mm de marge, 10 mm de recouvrement, repères de coupe et de collage.
+  `src/lib/familyLayout.ts` dispose une branche entière ; qui a sa place à deux endroits n'est dessiné qu'une fois, avec une carte de rappel ailleurs.
 - Fichiers : les actions sur l’ordinateur passent par les fenêtres du système (choisir un fichier, enregistrer sous) ;
   on dit où le fichier est enregistré, sans jargon (« Sauvegarde complète », « Dossier des données »).
 

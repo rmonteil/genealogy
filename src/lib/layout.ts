@@ -20,6 +20,12 @@ export interface LayoutNode {
   personId?: string
   placeholder?: { kind: PlaceholderKind; relativeId: string }
   isFocus?: boolean
+  /** personne déjà dessinée ailleurs : carte de rappel (impression, familyLayout.ts) */
+  repeat?: boolean
+  /** grand arbre coupé en groupes : numéro du groupe où la famille de cette personne continue */
+  next?: number
+  /** carte de rappel : numéro du groupe où la personne est dessinée en entier */
+  from?: number
   /** ancêtres connus mais repliés au-dessus de cette carte (bouton « déplier ») */
   moreUp?: number
   /** descendants connus mais repliés sous cette carte */
@@ -56,6 +62,8 @@ export interface TreeLayout {
   persons: number
   /** nombre de générations dessinées, la personne centrale comprise */
   generations: number
+  /** grand arbre coupé en groupes (impression) : le titre de chacun */
+  titles?: Array<{ x: number; y: number; width: number; group: number; personId: string }>
   /** arbre selon les dates : `y` du dessin pour une année, et inversement */
   scale?: { yOf: (year: number) => number; yearAt: (y: number) => number }
 }
@@ -67,6 +75,8 @@ export interface LayoutOptions {
   descendants: number
   /** afficher les cases « Ajouter... » (désactivé en lecture seule) */
   placeholders: boolean
+  /** `false` : sans les conjoints (seulement les ancêtres, à l'impression) */
+  partners?: boolean
   /** personnes dont la branche a été dépliée : UNFOLD_STEP générations de plus au-delà d'elles */
   expanded?: ReadonlySet<string>
 }
@@ -136,7 +146,7 @@ export function buildLineage(index: FamilyIndex, focusId: string, opts: LayoutOp
   const buildD = (personId: string, gen: number, key: string, budget: number): DNode => {
     const node: DNode = { key, personId, gen, partners: [], children: [], x: 0 }
     if (gen > 0 && expanded.has(personId)) budget = Math.max(budget, UNFOLD_STEP)
-    for (const pid of partners(index, personId)) {
+    for (const pid of opts.partners === false ? [] : partners(index, personId)) {
       if (visited.has(pid)) continue
       visited.add(pid)
       node.partners.push({ key: `${key}~${pid}`, personId: pid, gen, partners: [], children: [], x: 0 })

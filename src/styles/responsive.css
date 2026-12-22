@@ -135,7 +135,7 @@ button.list-item,
   }
 
   /* Imprimer l'arbre : réglages puis aperçu, l'un sous l'autre (l'aperçu était écrasé à 48 px de large) */
-  .content .print-page {
+  .content .page.print-page {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -145,9 +145,14 @@ button.list-item,
     padding: 16px;
   }
 
-  .content .print-preview img.portrait {
+  .content .print-preview > img.portrait {
     height: auto;
     width: 100%;
+    max-height: none;
+  }
+
+  .content .mosaic-scroll,
+  .content .mosaic-sheet {
     max-height: none;
   }
 

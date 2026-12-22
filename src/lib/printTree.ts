@@ -1,5 +1,6 @@
 import { fullName, lifeSpan, type FamilyIndex } from './family'
 import { CARD_H, CARD_W, type TreeLayout } from './layout'
+import { datingText, ticks, tickStep, YEAR_H } from './timeLayout'
 
 /**
  * Dessin de l'arbre à imprimer, en SVG autonome (converti en PDF vectoriel par l'application).
@@ -17,8 +18,8 @@ export const PAPERS: Record<PaperSize, [number, number]> = {
   A0: [841, 1189],
 }
 
-const PT_PER_MM = 72 / 25.4
-const COLORS = {
+export const PT_PER_MM = 72 / 25.4
+export const COLORS = {
   ink: '#191c20',
   inkVariant: '#43474e',
   primary: '#3e5f90',
@@ -27,7 +28,7 @@ const COLORS = {
   F: { fill: '#f8d8fe', text: '#553e5d' },
   U: { fill: '#e1e2e9', text: '#43474e' },
 }
-const FONT = "Roboto, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', 'Liberation Sans', sans-serif"
+export const FONT = "Roboto, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', 'Liberation Sans', sans-serif"
 
 export function escapeXml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;')
@@ -56,6 +57,95 @@ export interface PrintPage {
   heightMm: number
 }
 
+/** Un morceau du dessin et la place qu'il occupe [x, y, largeur, hauteur], en unités de mise en page. */
+export interface DrawnItem {
+  box: [number, number, number, number]
+  svg: string
+}
+
+/** Tous les traits puis toutes les cartes, prêts à être posés sur une ou plusieurs feuilles. */
+export function drawItems(layout: TreeLayout, index: FamilyIndex): DrawnItem[] {
+  const out: DrawnItem[] = []
+  for (const t of layout.titles ?? []) {
+    const label = fit(`Groupe ${t.group} : famille de ${fullName(index.byId.get(t.personId))}`, Math.max(t.width, CARD_W), 30)
+    out.push({
+      box: [t.x, t.y - 30, t.width, 38],
+      svg: `<text x="${t.x}" y="${t.y}" font-size="30" font-weight="700" fill="${COLORS.primary}">${escapeXml(label)}</text>`,
+    })
+  }
+  for (const e of layout.edges) {
+    const pts = e.points.map(([x, y]) => `${x},${y}`).join(' ')
+    out.push({
+      box: e.box,
+      svg: `<polyline points="${pts}" fill="none" stroke="${COLORS.line}" stroke-width="2" ${e.kind === 'union' ? 'stroke-dasharray="6 4"' : ''}/>`,
+    })
+  }
+  for (const n of layout.nodes) {
+    if (!n.personId) continue
+    const p = index.byId.get(n.personId)
+    if (!p) continue
+    const c = COLORS[p.sex] ?? COLORS.U
+    const x = n.x - CARD_W / 2
+    const y = n.y
+    const pad = 14
+    const textW = CARD_W - 2 * pad
+    const svg: string[] = ['<g>']
+    svg.push(
+      n.repeat
+        ? `<rect x="${x + 1}" y="${y + 1}" width="${CARD_W - 2}" height="${CARD_H - 2}" rx="14" fill="#ffffff" stroke="${c.text}" stroke-width="2" stroke-dasharray="8 6"/>`
+        : `<rect x="${x}" y="${y}" width="${CARD_W}" height="${CARD_H}" rx="14" fill="${c.fill}" stroke="${n.isFocus ? COLORS.primary : c.fill}" stroke-width="${n.isFocus ? 4 : 1}"/>`,
+    )
+    const first = p.first_names || (p.last_name ? '' : fullName(p))
+    const lines: Array<[string, number, string, string]> = [] // texte, taille, graisse, couleur
+    if (first) lines.push([fit(first, textW, 20), 20, '400', c.text])
+    if (p.last_name) lines.push([fit(p.last_name.toUpperCase(), textW, 21), 21, '700', c.text])
+    const span = lifeSpan(p)
+    if (span) lines.push([fit(span, textW, 17), 17, '400', COLORS.inkVariant])
+    if (n.repeat) lines.push([n.from ? `voir groupe ${n.from}` : REPEAT_TEXT, 16, '700', COLORS.primary])
+    else if (n.next) lines.push([`suite : groupe ${n.next}`, 16, '700', COLORS.primary])
+    else if (p.birth_place) lines.push([fit(p.birth_place, textW, 15), 15, '400', COLORS.inkVariant])
+    if (n.dating) {
+      const when = datingText(n.dating, p)
+      lines.push([/\d/.test(when) ? `Naissance : ${when}` : when, 15, '400', COLORS.inkVariant])
+    }
+    const total = lines.reduce((s, l) => s + l[1] * 1.25, 0)
+    let ty = y + (CARD_H - total) / 2
+    for (const [text, size, weight, color] of lines) {
+      ty += size * 1.25
+      svg.push(
+        `<text x="${n.x}" y="${ty - size * 0.3}" font-size="${size}" font-weight="${weight}" text-anchor="middle" fill="${color}">${escapeXml(text)}</text>`,
+      )
+    }
+    svg.push('</g>')
+    out.push({ box: [x, y, CARD_W, CARD_H], svg: svg.join('') })
+  }
+  return out
+}
+
+/** écrit sur une carte de rappel (la personne est dessinée en entier à une autre place) */
+export const REPEAT_TEXT = 'déjà sur l’arbre'
+
+/**
+ * Arbre selon les dates : une ligne par repère, et l'année écrite au début de chaque feuille.
+ * En millimètres : `at` place une hauteur du dessin, `columns` donne le bord gauche des feuilles.
+ */
+export function drawYears(layout: TreeLayout, scale: number, at: (y: number) => number, width: number, columns: number[]): string {
+  if (!layout.scale) return ''
+  const { yOf, yearAt } = layout.scale
+  const out: string[] = []
+  for (const year of ticks(yearAt(0), yearAt(layout.height), tickStep(YEAR_H * scale, 12))) {
+    const y = at(yOf(year))
+    out.push(`<line x1="0" y1="${y}" x2="${width}" y2="${y}" stroke="#c4c6d0" stroke-width="0.25"/>`)
+    for (const x of columns) out.push(`<text x="${x + 1.5}" y="${y - 0.8}" font-size="3.5" fill="${COLORS.inkVariant}">${year}</text>`)
+  }
+  return out.join('\n')
+}
+
+/** Début d'un SVG à la taille d'une feuille, dessiné en millimètres et déclaré en points. */
+export function openSvg(w: number, h: number): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${(w * PT_PER_MM).toFixed(2)}" height="${(h * PT_PER_MM).toFixed(2)}" viewBox="0 0 ${w} ${h}" font-family="${escapeXml(FONT)}">\n<rect width="${w}" height="${h}" fill="#ffffff"/>`
+}
+
 /** Met en page l'arbre sur une feuille : orientation choisie pour que l'arbre soit le plus grand possible. */
 export function treeToSvg(layout: TreeLayout, index: FamilyIndex, opts: PrintOptions): PrintPage {
   const [pw, ph] = PAPERS[opts.paper]
@@ -74,12 +164,7 @@ export function treeToSvg(layout: TreeLayout, index: FamilyIndex, opts: PrintOpt
   const offsetX = (W - drawnW) / 2
   const offsetY = margin + header + (H - 2 * margin - header - footer - drawnH) / 2
 
-  // Tout est dessiné en millimètres, puis la feuille est déclarée en points.
-  const out: string[] = []
-  out.push(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${(W * PT_PER_MM).toFixed(2)}" height="${(H * PT_PER_MM).toFixed(2)}" viewBox="0 0 ${W} ${H}" font-family="${escapeXml(FONT)}">`,
-  )
-  out.push(`<rect width="${W}" height="${H}" fill="#ffffff"/>`)
+  const out: string[] = [openSvg(W, H)]
   const titleSize = Math.min(12, W / 30)
   out.push(
     `<text x="${W / 2}" y="${margin + titleSize * 0.8}" font-size="${titleSize}" font-weight="500" text-anchor="middle" fill="${COLORS.ink}">${escapeXml(opts.title)}</text>`,
@@ -89,43 +174,9 @@ export function treeToSvg(layout: TreeLayout, index: FamilyIndex, opts: PrintOpt
       `<text x="${W / 2}" y="${margin + titleSize * 0.8 + titleSize * 0.75}" font-size="${titleSize * 0.5}" text-anchor="middle" fill="${COLORS.inkVariant}">${escapeXml(opts.subtitle)}</text>`,
     )
   }
+  if (layout.scale) out.push(drawYears(layout, scale, (y) => offsetY + y * scale, W, [margin - 4]))
   out.push(`<g transform="translate(${offsetX} ${offsetY}) scale(${scale})">`)
-  for (const e of layout.edges) {
-    const pts = e.points.map(([x, y]) => `${x},${y}`).join(' ')
-    out.push(
-      `<polyline points="${pts}" fill="none" stroke="${COLORS.line}" stroke-width="2" ${e.kind === 'union' ? 'stroke-dasharray="6 4"' : ''}/>`,
-    )
-  }
-  for (const n of layout.nodes) {
-    if (!n.personId) continue
-    const p = index.byId.get(n.personId)
-    if (!p) continue
-    const c = COLORS[p.sex] ?? COLORS.U
-    const x = n.x - CARD_W / 2
-    const y = n.y
-    const pad = 14
-    const textW = CARD_W - 2 * pad
-    out.push(`<g>`)
-    out.push(
-      `<rect x="${x}" y="${y}" width="${CARD_W}" height="${CARD_H}" rx="14" fill="${c.fill}" stroke="${n.isFocus ? COLORS.primary : c.fill}" stroke-width="${n.isFocus ? 4 : 1}"/>`,
-    )
-    const first = p.first_names || (p.last_name ? '' : fullName(p))
-    const lines: Array<[string, number, string, string]> = [] // texte, taille, graisse, couleur
-    if (first) lines.push([fit(first, textW, 20), 20, '400', c.text])
-    if (p.last_name) lines.push([fit(p.last_name.toUpperCase(), textW, 21), 21, '700', c.text])
-    const span = lifeSpan(p)
-    if (span) lines.push([fit(span, textW, 17), 17, '400', COLORS.inkVariant])
-    if (p.birth_place) lines.push([fit(p.birth_place, textW, 15), 15, '400', COLORS.inkVariant])
-    const total = lines.reduce((s, l) => s + l[1] * 1.25, 0)
-    let ty = y + (CARD_H - total) / 2
-    for (const [text, size, weight, color] of lines) {
-      ty += size * 1.25
-      out.push(
-        `<text x="${n.x}" y="${ty - size * 0.3}" font-size="${size}" font-weight="${weight}" text-anchor="middle" fill="${color}">${escapeXml(text)}</text>`,
-      )
-    }
-    out.push(`</g>`)
-  }
+  for (const item of drawItems(layout, index)) out.push(item.svg)
   out.push(`</g>`)
   out.push(
     `<text x="${W - margin}" y="${H - margin + 2}" font-size="${Math.max(2.5, titleSize * 0.3)}" text-anchor="end" fill="${COLORS.inkVariant}">${escapeXml(opts.footer)}</text>`,

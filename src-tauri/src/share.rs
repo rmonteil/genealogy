@@ -38,10 +38,14 @@ mod android {
     }
 
     pub fn share_file(app: &AppHandle, path: &Path, title: &str) -> Res<()> {
-        let zip = path.extension().is_some_and(|e| e == "zip");
+        let mime = match path.extension().and_then(|e| e.to_str()) {
+            Some("zip") => "application/zip",
+            Some("pdf") => "application/pdf",
+            _ => "application/octet-stream",
+        };
         let args = serde_json::json!({
             "path": path.to_string_lossy(),
-            "mime": if zip { "application/zip" } else { "application/octet-stream" },
+            "mime": mime,
             "title": title,
         });
         app.state::<Sheet>().0.run_mobile_plugin::<()>("partager", args).map_err(err)

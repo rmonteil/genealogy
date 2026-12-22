@@ -4,6 +4,7 @@
  */
 import type { BirthYear } from './birthYears'
 import type { FamilyIndex } from './family'
+import type { Person } from './types'
 import {
   CARD_H, CARD_W, H_GAP, MARGIN, ROW, buildLineage, maxGenA, maxGenD, normalize,
   type ANode, type DNode, type Dating, type LayoutEdge, type LayoutNode, type LayoutOptions, type TreeLayout,
@@ -254,6 +255,15 @@ export function computeTimeLayout(
     generations: maxGenA(aRoot) + maxGenD(dRoot) + 1,
     scale: { yOf: (year) => zero + (year - origin) * YEAR_H, yearAt: (y) => origin + (y - zero) / YEAR_H },
   }
+}
+
+/** Ce qu'on écrit sur une carte dont la place n'est pas une date sûre. */
+export function datingText({ kind, year }: Dating, person: Person): string {
+  if (kind === 'approx') return `vers ${year}`
+  if (kind === 'shifted') return 'Dates à vérifier'
+  // personne peut-être vivante : on n'écrit pas d'âge deviné
+  if (!person.is_deceased && year > new Date().getFullYear() - 100) return 'Sans date'
+  return `${year} ?`
 }
 
 /** Écart entre deux repères de l'axe : assez de place pour lire les années, quel que soit le zoom. */

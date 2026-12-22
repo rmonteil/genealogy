@@ -581,15 +581,16 @@ mod tests {
             },
         )
         .unwrap();
-        places::save(
+        places::save_found(
             &conn,
             "cardaillac ",
-            "trouve",
             Some(&places::Suggestion {
                 lat: 44.68,
                 lon: 2.0,
                 label: "Cardaillac, Lot".into(),
             }),
+            "",
+            1,
         )
         .unwrap();
         let dest = dir.path().join("site.zip");

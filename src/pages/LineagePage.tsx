@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import Icon from '../components/Icon'
 import type { IconName } from '../components/icons'
+import PersonPicker from '../components/PersonPicker'
 import PersonSearch from '../components/PersonSearch'
 import ProbableLegend from '../components/ProbableLegend'
 import { useProbable } from '../components/sources'
@@ -10,7 +11,9 @@ import TopAppBar from '../components/TopAppBar'
 import { BOX_H, BOX_W, computeChart, computeFan, fanRadii, FAN_SPAN, polar, sectorPath, type ChartLayout, type FanSlot } from '../lib/chartLayout'
 import { fullName, lifeSpan, partners, yearOf, type FamilyIndex } from '../lib/family'
 import { completeness, generationName, implexes, sosaList, sosaRelation, type SosaEntry } from '../lib/sosa'
+import { cardZoom, getTextSize, TEXT_SIZES } from '../lib/preferences'
 import { PROBABLE_HELP } from '../lib/proof'
+import { fitText, SAFETY, wrap, type Block } from '../lib/textFit'
 import { useTree } from '../lib/TreeContext'
 import type { Person } from '../lib/types'
 import { intersects, useZoomPan, visibleRect, type ViewRect } from '../lib/useZoomPan'
@@ -40,6 +43,10 @@ export default function LineagePage() {
   const [hgUp, setHgUp] = useState(() => num('gen.hg.up', 4))
   const [hgDown, setHgDown] = useState(() => num('gen.hg.down', 2))
   const [descGens, setDescGens] = useState(() => num('gen.desc', 10))
+
+  const [picking, setPicking] = useState(false)
+  const rootId = data.tree.root_person_id
+  const root = rootId ? index.byId.get(rootId) : undefined
 
   const requested = params.get('p')
   const focusId =
@@ -90,6 +97,22 @@ export default function LineagePage() {
         onSearch={(id) => go({ p: id })}
       >
         <aside className="side-pane">
+          <div className="focus-summary">
+            <Avatar person={focus} size={72} />
+            <h2>{fullName(focus)}</h2>
+            {lifeSpan(focus) && <p className="supporting-text">{lifeSpan(focus)}</p>}
+            {probable.has(focus.id) && <span className="probable-tag" title={PROBABLE_HELP}>Probable</span>}
+          </div>
+          <button className="primary" onClick={() => setPicking(true)}>
+            <Icon name="swap" />
+            Changer de personne
+          </button>
+          {root && root.id !== focus.id && (
+            <button className="text" onClick={() => go({ p: root.id })}>
+              <Icon name="home" />
+              Revenir à {fullName(root)}
+            </button>
+          )}
           <div className="lineage-views" role="tablist" aria-label="Choix de la vue">
             {VIEWS.map((v) => (
               <button
@@ -106,12 +129,6 @@ export default function LineagePage() {
           </div>
           <p className="supporting-text hint">{current.help}</p>
 
-          <div className="focus-summary">
-            <Avatar person={focus} size={88} />
-            <h2>{fullName(focus)}</h2>
-            {lifeSpan(focus) && <p className="supporting-text">{lifeSpan(focus)}</p>}
-            {probable.has(focus.id) && <span className="probable-tag" title={PROBABLE_HELP}>Probable</span>}
-          </div>
           <Link className="button tonal" to={`/arbre/${data.tree.id}/personne/${focus.id}`}>
             <Icon name="person" />
             Voir sa fiche
@@ -142,6 +159,17 @@ export default function LineagePage() {
         </aside>
 
       </Drawing>
+      {picking && (
+        <PersonPicker
+          title="Lignée de qui ?"
+          currentId={focus.id}
+          onClose={() => setPicking(false)}
+          onPick={(id) => {
+            go({ p: id })
+            setPicking(false)
+          }}
+        />
+      )}
     </main>
   )
 }
@@ -219,10 +247,12 @@ function Drawing({
     if (!el || !size) return
     // l'éventail tient toujours en entier, le sablier autant que possible sans devenir illisible ;
     // la descendance garde le zoom choisi (100 % avec « Recentrer »)
-    const fit = Math.min(1, (el.clientWidth - 16) / size.width, (el.clientHeight - 16) / size.height)
+    // texte « Très grand » : c'est le dessin qu'on agrandit, comme dans l'arbre
+    const base = cardZoom()
+    const fit = Math.min(base, (el.clientWidth - 16) / size.width, (el.clientHeight - 16) / size.height)
     if (fan) zoomAt(fit)
-    else if (view === 'sablier') zoomAt(Math.max(0.6, fit))
-    else if (recenter !== lastRecenter.current) zoomAt(1)
+    else if (view === 'sablier') zoomAt(Math.max(0.6 * base, fit))
+    else if (recenter !== lastRecenter.current) zoomAt(base)
     lastRecenter.current = recenter
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [size, recenter])
@@ -294,9 +324,36 @@ function Drawing({
 // (au-delà de 5 générations, le zoom reste nécessaire pour lire les cases du bord)
 const FAN_FONT = [0, 18, 17, 16, 15, 14, 12, 11, 10]
 
-function cut(text: string, max: number) {
-  if (max < 2) return ''
-  return text.length <= max ? text : `${text.slice(0, Math.max(1, max - 1))}…`
+const FAN_LINE = 1.15
+
+/**
+ * Lignes à écrire dans une case, jamais coupées : tous les prénoms si le texte reste assez grand, sinon le prénom
+ * usuel ; le nom de famille est toujours entier, quitte à être plus petit (on zoome pour le lire).
+ */
+function fanLines(p: Person, width: number, height: number, font: number) {
+  const l = slotLines(p)
+  const options: Block[][] = [
+    [{ text: l.firstFull || l.first }, { text: l.last, bold: true }, { text: l.span }],
+    [{ text: l.first }, { text: l.last, bold: true }, { text: l.span }],
+    [{ text: l.first }, { text: l.last, bold: true }],
+    [{ text: `${l.first} ${l.last}`, bold: true }],
+  ]
+  let best: { blocks: Block[]; size: number; option: number } | null = null
+  for (const [option, blocks] of options.entries()) {
+    const size = fitText(blocks, { width, height, from: font, to: 4, lineHeight: FAN_LINE })
+    if (size && (!best || size > best.size)) best = { blocks, size, option }
+    if (best && best.size >= font * 0.8) break
+  }
+  if (!best) return null
+  const { blocks, size } = best
+  return {
+    size,
+    /** pour comparer deux cadres : d'abord ce qui est écrit, puis la taille */
+    score: size - best.option * font * 0.2,
+    lines: blocks.flatMap((b) =>
+      (wrap(b.text, width * SAFETY, size, b.bold ?? false) ?? []).map((text) => ({ text, bold: b.bold, years: b.text === l.span })),
+    ),
+  }
 }
 
 function slotLines(p: Person) {
@@ -341,43 +398,50 @@ function FanSector({ slot, person, probable, onPick }: { slot: FanSlot; person?:
   const rMid = (slot.inner + slot.outer) / 2
   const ring = slot.outer - slot.inner
 
-  let text: ReactNode = null
-  if (person) {
-    const l = slotLines(person)
+  const drawn = useMemo(() => {
+    if (!person) return null
     if (g === 1) {
-      text = (
-        <text className="fan-text" textAnchor="middle" fontSize={font}>
-          <tspan x={0} y={-12}>{l.firstFull.length <= 16 ? l.firstFull : cut(l.first, 16)}</tspan>
-          <tspan x={0} dy={font + 3} fontWeight={600}>{cut(l.last, 14)}</tspan>
-          <tspan x={0} dy={font + 3} className="fan-years">{l.span}</tspan>
-        </text>
-      )
-    } else {
-      const arc = (rMid * (slot.end - slot.start) * Math.PI) / 180
-      // texte le long de l'arc quand il y a la place, sinon le long du rayon
-      const tangent = arc >= ring * 1.1
-      const room = tangent ? arc - 8 : ring - 10
-      const maxChars = Math.floor(room / (font * 0.56))
-      const thickness = tangent ? ring - 8 : arc - 4
-      const lines = [cut(l.first, maxChars), cut(l.last, maxChars), l.span].filter(Boolean)
-      const fit = Math.max(1, Math.min(lines.length, Math.floor(thickness / (font + 2))))
-      const shown = lines.slice(0, fit)
-      const [x, y] = polar(rMid, mid)
-      let angle = tangent ? mid : mid - 90
-      if (tangent && (mid > 90 || mid < -90)) angle += 180
-      if (!tangent && mid < 0) angle += 180
-      const lh = font + 2
-      text = (
-        <text className="fan-text" textAnchor="middle" fontSize={font} transform={`translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${angle.toFixed(1)})`}>
-          {shown.map((t, i) => (
-            <tspan key={i} x={0} y={(i - (shown.length - 1) / 2) * lh + font * 0.35} fontWeight={i === 1 ? 600 : undefined} className={t === l.span ? 'fan-years' : undefined}>
-              {t}
-            </tspan>
-          ))}
-        </text>
-      )
+      // un rectangle dans le rond du centre
+      const fit = fanLines(person, slot.outer * 1.6, slot.outer * 1.15, font)
+      return fit && { ...fit, place: undefined }
     }
-  }
+    const arc = (rMid * (slot.end - slot.start) * Math.PI) / 180
+    // texte le long de l'arc quand il y a la place, sinon le long du rayon
+    const tangent = arc >= ring * 1.1
+    let fit = tangent ? null : fanLines(person, ring - 10, arc - 4, font)
+    if (tangent) {
+      // l'anneau est courbe et le texte droit : plus le bloc est haut, moins il peut être large
+      for (const share of [0.45, 0.6, 0.75, 0.9]) {
+        const h = ring * share
+        const outside = Math.sqrt(Math.max(0, (slot.outer - 4) ** 2 - (rMid + h / 2) ** 2))
+        const half = ((slot.end - slot.start) / 2) * (Math.PI / 180)
+        const beside = half < 1.5 ? (rMid - h / 2) * Math.tan(half) - 4 : Infinity
+        const tried = fanLines(person, 2 * Math.min(outside, beside), h, font)
+        if (tried && (!fit || tried.score > fit.score)) fit = tried
+      }
+    }
+    const [x, y] = polar(rMid, mid)
+    let angle = tangent ? mid : mid - 90
+    if (tangent && (mid > 90 || mid < -90)) angle += 180
+    if (!tangent && mid < 0) angle += 180
+    return fit && { ...fit, place: `translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${angle.toFixed(1)})` }
+  }, [person, g, slot, font, mid, rMid, ring])
+
+  const text = drawn && (
+    <text className="fan-text" textAnchor="middle" fontSize={drawn.size} transform={drawn.place}>
+      {drawn.lines.map((t, i) => (
+        <tspan
+          key={i}
+          x={0}
+          y={(i - (drawn.lines.length - 1) / 2) * drawn.size * FAN_LINE + drawn.size * 0.35}
+          fontWeight={t.bold ? 600 : undefined}
+          className={t.years ? 'fan-years' : undefined}
+        >
+          {t.text}
+        </tspan>
+      ))}
+    </text>
+  )
 
   return (
     <g
@@ -396,6 +460,14 @@ function FanSector({ slot, person, probable, onPick }: { slot: FanSlot; person?:
 }
 
 // ---------- Sablier et descendance ----------
+
+/** Noms de l'étiquette et de ses conjoints, écrits en entier : taille du texte qui les fait tenir (marges et ligne des dates déduites). */
+function boxFit(name: string, spouses: string) {
+  const from = Math.min(16, Math.round(TEXT_SIZES[getTextSize()].px * 0.875))
+  const blocks: Block[] = [{ text: name, bold: true }, { text: spouses, scale: SPOUSE_SCALE }]
+  return fitText(blocks, { width: BOX_W - 30, height: BOX_H - 12 - 4 - 20 - 4, from, to: 10, lineHeight: 1.2 })
+}
+const SPOUSE_SCALE = 0.9
 
 function ChartView({
   chart,
@@ -421,6 +493,12 @@ function ChartView({
         const spouses = b.generation >= 0 ? partners(index, p.id).map((id) => index.byId.get(id)!) : []
         const tag = b.generation < 0 ? `Sosa ${b.sosa}` : b.generation > 0 ? b.aboville : null
         const isProbable = probable.has(p.id)
+        const name = `${p.first_names || 'Sans prénom'} ${p.last_name}`
+        const names = spouses.length ? `∞ ${spouses.map(fullName).join(', ')}` : ''
+        const size = boxFit(name, names)
+        // vraiment trop de conjoints pour l'étiquette : leur nombre, plutôt qu'une liste coupée
+        const spouseText = size ? names : `∞ ${spouses.length} conjoints`
+        const nameSize = size ?? boxFit(name, spouseText) ?? 10
         return (
           <button
             key={b.key}
@@ -429,7 +507,7 @@ function ChartView({
             onClick={() => onPick(p.id)}
             title={`${b.generation === 0 ? 'Ouvrir la fiche' : 'Mettre au centre'}${isProbable ? `\n${PROBABLE_HELP}` : ''}`}
           >
-            <span className="chart-box-name">
+            <span className="chart-box-name" style={{ fontSize: nameSize }}>
               {p.first_names || 'Sans prénom'} <strong>{p.last_name}</strong>
             </span>
             <span className="chart-box-meta">
@@ -438,8 +516,8 @@ function ChartView({
               {lifeSpan(p)}
             </span>
             {spouses.length > 0 && (
-              <span className="chart-box-spouse" title={spouses.map(fullName).join(', ')}>
-                ∞ {spouses.map(fullName).join(', ')}
+              <span className="chart-box-spouse" style={{ fontSize: nameSize * SPOUSE_SCALE }} title={spouses.map(fullName).join(', ')}>
+                {spouseText}
               </span>
             )}
             {b.moreAncestors && <span className="chart-more before" title="Ancêtres non affichés" />}

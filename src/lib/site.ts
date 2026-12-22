@@ -70,7 +70,16 @@ export async function siteCall<T>(cmd: string, args: Record<string, unknown> = {
       const known = new Map(b.places.map((p) => [placeKey(p.name), p]))
       return answer(
         ((args.names as string[]) ?? []).map(
-          (name): Place => ({ ...(known.get(placeKey(name)) ?? { status: 'introuvable', lat: null, lon: null, label: '' }), name }),
+          (name): Place => ({
+            status: 'introuvable',
+            lat: null,
+            lon: null,
+            label: '',
+            precision: '',
+            method: 0,
+            ...known.get(placeKey(name)),
+            name,
+          }),
         ),
       )
     }

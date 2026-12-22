@@ -495,21 +495,16 @@ fn list_places(state: S, names: Vec<String>) -> Res<Vec<places::Place>> {
     places::list(&*state.db()?, &names)
 }
 
-/// Cherche la position d'un lieu sur Internet et la garde en cache.
+/// Cherche un lieu sur Internet, dans les pays donnés (« it », « fr,lu ») ou dans le monde entier.
 #[tauri::command(rename_all = "snake_case")]
-async fn locate_place(state: S<'_>, name: String) -> Res<places::Place> {
-    if let Some(p) = places::get(&*state.db()?, &name)? {
-        return Ok(p);
-    }
-    let found = places::locate(&name).await?;
-    let status = if found.is_some() { "trouve" } else { "introuvable" };
-    places::save(&*state.db()?, &name, status, found.as_ref())
+async fn search_place(query: String, countries: String) -> Res<Vec<places::Hit>> {
+    places::search(&query, &countries).await
 }
 
-/// Propositions pour corriger la position d'un lieu.
+/// Garde le résultat de la recherche automatique ; sans position, le lieu est noté introuvable.
 #[tauri::command(rename_all = "snake_case")]
-async fn search_place(query: String) -> Res<Vec<places::Suggestion>> {
-    places::search(&query, 6).await
+fn save_found_place(state: S, name: String, found: Option<places::Suggestion>, precision: String, method: i64) -> Res<places::Place> {
+    places::save_found(&*state.db()?, &name, found.as_ref(), &precision, method)
 }
 
 /// Position choisie à la main pour un lieu.
@@ -518,7 +513,7 @@ fn set_place(state: S, name: String, lat: f64, lon: f64, label: String) -> Res<p
     if !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
         return Err("Position invalide.".into());
     }
-    places::save(&*state.db()?, &name, "manuel", Some(&places::Suggestion { lat, lon, label }))
+    places::set_manual(&*state.db()?, &name, &places::Suggestion { lat, lon, label })
 }
 
 /// Oublie la position d'un lieu (elle sera cherchée de nouveau).
@@ -1030,8 +1025,8 @@ pub fn run() {
             insee_account,
             insee_forget_account,
             list_places,
-            locate_place,
             search_place,
+            save_found_place,
             set_place,
             forget_place,
         ])

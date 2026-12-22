@@ -19,7 +19,7 @@ const bundle: SiteBundle = {
     { id: 'r1', tree_id: 't', document_id: 'd', tool: 'Claude', text: 'ancienne', status: 'a-verifier', created_at: '2026-01-01' },
     { id: 'r2', tree_id: 't', document_id: 'd', tool: 'Claude', text: 'récente', status: 'verifiee', created_at: '2026-06-01' },
   ],
-  places: [{ name: 'Cardaillac (Lot)', status: 'trouve', lat: 44.68, lon: 2.01, label: 'Cardaillac, Lot' }],
+  places: [{ name: 'Cardaillac (Lot)', status: 'trouve', lat: 44.68, lon: 2.01, label: 'Cardaillac, Lot', precision: '', method: 1 }],
   private: ['vivant'],
 }
 

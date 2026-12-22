@@ -791,13 +791,13 @@ mod tests {
 
         // un lieu placé à la main sur A arrive sur B ; la correction la plus récente l'emporte
         let spot = |lat| crate::places::Suggestion { lat, lon: 1.9, label: "ici".into() };
-        crate::places::save(&a, "Cardaillac", "manuel", Some(&spot(44.6))).unwrap();
+        crate::places::set_manual(&a, "Cardaillac", &spot(44.6)).unwrap();
         status(&a, &tree.id).unwrap();
         status(&b, &tree.id).unwrap();
         let lat = |c: &Connection| crate::places::manual(c).unwrap().first().map(|p| p.lat);
         assert_eq!(lat(&b), Some(44.6));
         std::thread::sleep(std::time::Duration::from_millis(1100)); // dates à la seconde
-        crate::places::save(&b, "Cardaillac", "manuel", Some(&spot(44.7))).unwrap();
+        crate::places::set_manual(&b, "Cardaillac", &spot(44.7)).unwrap();
         status(&b, &tree.id).unwrap();
         status(&a, &tree.id).unwrap();
         assert_eq!(lat(&a), Some(44.7));

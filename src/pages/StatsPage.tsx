@@ -1,9 +1,12 @@
-import { useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import DateHeatmap from '../components/DateHeatmap'
+import Icon from '../components/Icon'
+import PersonPicker from '../components/PersonPicker'
 import TopAppBar from '../components/TopAppBar'
-import { fullName } from '../lib/family'
+import { branchMembers, restrictTree, SCOPES, type BranchScope } from '../lib/branch'
+import { fullName, lifeSpan } from '../lib/family'
 import { computeStats, type Count } from '../lib/stats'
 import { useTree } from '../lib/TreeContext'
 import '../styles/statistiques.css'
@@ -33,12 +36,27 @@ function Bars({ rows, unit = '' }: { rows: Count[]; unit?: string }) {
 
 const genNames = ['parents', 'grands-parents', 'arrière-grands-parents']
 
-/** Chiffres de l'arbre : prénoms, métiers, lieux, longévité, ancêtres retrouvés. */
+/**
+ * Chiffres de l'arbre, ou d'une seule branche (`?p=personne&s=ancetres|famille|descendants`) :
+ * prénoms, métiers, lieux, longévité, ancêtres retrouvés.
+ */
 export default function StatsPage() {
-  const { data, index } = useTree()
+  const { data: tree, index } = useTree()
   const navigate = useNavigate()
-  const treeUrl = `/arbre/${data.tree.id}`
-  const rootId = data.tree.root_person_id && index.byId.has(data.tree.root_person_id) ? data.tree.root_person_id : null
+  const [params, setParams] = useSearchParams()
+  const [picking, setPicking] = useState(false)
+  const treeUrl = `/arbre/${tree.tree.id}`
+  const branchPerson = index.byId.get(params.get('p') ?? '')
+  const branchId = branchPerson?.id
+  const scope = (Object.keys(SCOPES) as BranchScope[]).find((s) => s === params.get('s')) ?? 'famille'
+  const data = useMemo(
+    () => (branchId ? restrictTree(tree, branchMembers(index, branchId, scope)) : tree),
+    [tree, index, branchId, scope],
+  )
+  const treeRoot = tree.tree.root_person_id && index.byId.has(tree.tree.root_person_id) ? tree.tree.root_person_id : null
+  // les ancêtres retrouvés : ceux de la branche choisie (sans objet pour des descendants)
+  const rootId = branchId ? (scope === 'descendants' ? null : branchId) : treeRoot
+  const choose = (p: string, s: BranchScope = scope) => setParams({ p, s }, { replace: true })
   const s = useMemo(() => computeStats(data, index, rootId), [data, index, rootId])
   const root = rootId ? index.byId.get(rootId) : undefined
 
@@ -53,6 +71,49 @@ export default function StatsPage() {
     <>
       <TopAppBar title="Statistiques" onBack={() => navigate(`${treeUrl}/decouvrir`)} />
       <main className="page stats-page">
+        <section className="stats-scope card" aria-label="Personnes comptées">
+          <div className="segmented" role="radiogroup" aria-label="Personnes comptées">
+            <button role="radio" aria-checked={!branchPerson} className={branchPerson ? '' : 'on'} onClick={() => setParams({}, { replace: true })}>
+              {!branchPerson && <Icon name="check" size={18} />}
+              Tout l’arbre
+            </button>
+            <button
+              role="radio"
+              aria-checked={Boolean(branchPerson)}
+              className={branchPerson ? 'on' : ''}
+              onClick={() => !branchPerson && (treeRoot ? choose(treeRoot) : setPicking(true))}
+            >
+              {branchPerson && <Icon name="check" size={18} />}
+              Une branche
+            </button>
+          </div>
+          {branchPerson && (
+            <>
+              <div className="stats-branch">
+                <Avatar person={branchPerson} size={56} />
+                <span className="text">
+                  <span className="headline">{fullName(branchPerson)}</span>
+                  {lifeSpan(branchPerson) && <span className="supporting-text">{lifeSpan(branchPerson)}</span>}
+                </span>
+                <button className="tonal" onClick={() => setPicking(true)}>
+                  <Icon name="swap" />
+                  Changer de personne
+                </button>
+              </div>
+              <div className="chip-row" role="radiogroup" aria-label="Partie de la famille">
+                {(Object.keys(SCOPES) as BranchScope[]).map((s) => (
+                  <button key={s} role="radio" aria-checked={scope === s} className={scope === s ? 'chip on' : 'chip'} onClick={() => choose(branchPerson.id, s)}>
+                    {scope === s && <Icon name="check" size={18} />}
+                    {SCOPES[s].label}
+                  </button>
+                ))}
+              </div>
+              <p className="supporting-text" aria-live="polite">
+                {plural(s.persons, 'personne')}{'\u00a0'}: {fullName(branchPerson)}, {SCOPES[scope].help}
+              </p>
+            </>
+          )}
+        </section>
         <div className="stats-tiles">
           <div className="stat-tile">
             <span className="stat-number">{s.persons.toLocaleString('fr-FR')}</span>
@@ -101,7 +162,7 @@ export default function StatsPage() {
               <p className="supporting-text">Chaque génération double le nombre d’ancêtres possibles : 2 parents, 4 grands-parents, 8 arrière-grands-parents…</p>
             </section>
           )}
-          <DateHeatmap />
+          <DateHeatmap key={`${branchId}-${scope}`} data={data} />
           {section('Prénoms masculins les plus portés', s.firstNamesM, 'Aucun prénom masculin.')}
           {section('Prénoms féminins les plus portés', s.firstNamesF, 'Aucun prénom féminin.')}
           {section('Métiers les plus fréquents', s.occupations, 'Aucun métier renseigné.')}
@@ -134,6 +195,17 @@ export default function StatsPage() {
           )}
         </div>
       </main>
+      {picking && (
+        <PersonPicker
+          title="Statistiques de quelle branche ?"
+          currentId={branchId}
+          onClose={() => setPicking(false)}
+          onPick={(id) => {
+            choose(id)
+            setPicking(false)
+          }}
+        />
+      )}
     </>
   )
 }

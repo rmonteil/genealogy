@@ -6,7 +6,7 @@ import { fullName } from '../lib/family'
 import { FACT_LABELS, PROOF_LEVELS, personProof, probableIds } from '../lib/proof'
 import { AI_READINGS, EVENTS, QUALITIES, SOURCE_KINDS } from '../lib/sources'
 import { useTree } from '../lib/TreeContext'
-import type { AiReading, Citation, CitationEvent, EvidenceQuality, Person, Source, SourceKind, SourcesData } from '../lib/types'
+import type { AiReading, Citation, CitationEvent, EvidenceQuality, Person, Source, SourceKind, SourcesData, TreeData } from '../lib/types'
 import { useChangePreview } from './ChangePreview'
 import Icon from './Icon'
 import Modal from './Modal'
@@ -16,21 +16,45 @@ import Modal from './Modal'
 // ---------------------------------------------------------------------
 
 const listeners = new Set<() => void>()
+const NO_SOURCES: SourcesData = { sources: [], citations: [] }
+
+/** dernière lecture, gardée d'un écran à l'autre tant que l'arbre (`data`) et ses sources n'ont pas changé */
+let last: { data: TreeData; loading: Promise<SourcesData>; value?: SourcesData } | null = null
+
+function readSources(data: TreeData): Promise<SourcesData> {
+  if (last?.data === data) return last.loading
+  const entry: NonNullable<typeof last> = {
+    data,
+    loading: loadSources(data.tree.id).then(
+      (s) => (entry.value = s),
+      () => {
+        // lecture manquée : on réessaiera à la prochaine ouverture
+        if (last === entry) last = null
+        return NO_SOURCES
+      },
+    ),
+  }
+  last = entry
+  return entry.loading
+}
 
 /** À appeler après une écriture sur les sources. */
 export function refreshSources() {
+  last = null
   listeners.forEach((f) => f())
 }
 
 export function useSources(): SourcesData | null {
   const { data } = useTree()
-  const [sources, setSources] = useState<SourcesData | null>(null)
+  const [sources, setSources] = useState<SourcesData | null>(() => (last?.data === data ? (last.value ?? null) : null))
   useEffect(() => {
     let alive = true
+    let turn = 0
     const load = () => {
-      loadSources(data.tree.id)
-        .then((s) => alive && setSources(s))
-        .catch(() => alive && setSources({ sources: [], citations: [] }))
+      const mine = ++turn
+      void readSources(data).then((s) => {
+        if (alive && mine === turn) setSources(s)
+      })
     }
     load()
     listeners.add(load)
@@ -43,11 +67,20 @@ export function useSources(): SourcesData | null {
   return sources
 }
 
+const NOBODY = new Set<string>()
+let lastProbable: { persons: Person[]; sources: SourcesData; ids: Set<string> } | null = null
+
 /** Personnes probables de l'arbre (vide tant que les sources ne sont pas chargées). */
 export function useProbable(): Set<string> {
   const { data } = useTree()
   const sources = useSources()
-  return useMemo(() => probableIds(data.persons, sources?.citations ?? []), [data.persons, sources])
+  return useMemo(() => {
+    // même résultat pour tous les écrans, tant que rien n'a changé
+    if (!sources) return NOBODY
+    if (lastProbable?.persons !== data.persons || lastProbable.sources !== sources)
+      lastProbable = { persons: data.persons, sources, ids: probableIds(data.persons, sources.citations) }
+    return lastProbable.ids
+  }, [data.persons, sources])
 }
 
 /** Aperçu puis enregistrement d'un lot d'opérations sur les sources. */

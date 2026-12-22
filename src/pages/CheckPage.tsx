@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import Icon from '../components/Icon'
@@ -6,7 +6,13 @@ import TopAppBar from '../components/TopAppBar'
 import { checkTree, type Issue } from '../lib/checks'
 import { findDuplicates, type DuplicatePair } from '../lib/duplicates'
 import { fullName, lifeSpan } from '../lib/family'
+import { perTree } from '../lib/perTree'
 import { useTree } from '../lib/TreeContext'
+import type { TreeData } from '../lib/types'
+
+// gardés tant que l'arbre ne change pas : on revient souvent ici après avoir ouvert une fiche
+const issuesOf = perTree((data: TreeData) => checkTree(data))
+const duplicatesOf = perTree((data: TreeData) => findDuplicates(data))
 
 type Tab = 'incoherences' | 'doublons'
 
@@ -44,8 +50,8 @@ export default function CheckPage() {
   const [showHidden, setShowHidden] = useState(false)
   const treeUrl = `/arbre/${data.tree.id}`
 
-  const issues = useMemo(() => checkTree(data), [data])
-  const pairs = useMemo(() => findDuplicates(data), [data])
+  const issues = issuesOf(data)
+  const pairs = duplicatesOf(data)
   const hiddenIssues = useDismissed(data.tree.id, 'incoherences')
   const hiddenPairs = useDismissed(data.tree.id, 'doublons')
 

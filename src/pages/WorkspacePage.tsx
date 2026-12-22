@@ -17,12 +17,12 @@ import {
   deleteDocument,
   deleteFind,
   deleteHypothesis,
-  documentUrl,
   guessKind,
   loadWorkspace,
   MAX_FILE_MB,
   openDocument,
   openLink,
+  thumbnailUrl,
   updateCandidate,
   updateFind,
   updateHypothesis,
@@ -276,7 +276,7 @@ function FindCard({ find, hypothesis, onEdit, onAttach, onChanged }: { find: Fin
       </header>
       {doc && (
         <button className="ws-doc" onClick={() => openDocument(doc).catch((e: Error) => snackbar(e.message))} title="Ouvrir avec l’ordinateur">
-          {isImage ? <img src={documentUrl(doc.storage_path)} alt="" loading="lazy" /> : <Icon name={doc.mime_type === 'application/pdf' ? 'pdf' : 'attach'} size={40} />}
+          {isImage ? <img src={thumbnailUrl(doc.storage_path, 640)} alt="" loading="lazy" decoding="async" /> : <Icon name={doc.mime_type === 'application/pdf' ? 'pdf' : 'attach'} size={40} />}
           <span>Ouvrir le document</span>
         </button>
       )}

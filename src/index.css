@@ -1193,6 +1193,25 @@ dialog[open] {
   white-space: normal;
 }
 
+/* longues listes : ce qui est hors de l'écran n'est ni mis en page ni dessiné */
+.doc-grid > li,
+.sosa-list > li,
+.place-list > li,
+.source-list > li,
+.check-list > li {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 5rem;
+}
+
+.doc-grid > li {
+  contain-intrinsic-size: auto 15rem;
+}
+
+/* le contour du clavier est dessiné à l'intérieur : dehors, il serait coupé */
+:is(.doc-grid, .sosa-list, .place-list, .source-list, .check-list) > li :focus-visible {
+  outline-offset: -3px;
+}
+
 .doc-thumb {
   aspect-ratio: 4 / 3;
   display: grid;

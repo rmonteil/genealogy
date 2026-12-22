@@ -7,6 +7,7 @@ import {
   MAX_FILE_MB,
   openDocument,
   saveDocumentCopy,
+  thumbnailUrl,
   uploadDocument,
 } from '../lib/api'
 import { fullName } from '../lib/family'
@@ -41,7 +42,6 @@ const isPdf = (d: DocumentRow) => d.mime_type === 'application/pdf'
 // Grille de documents
 // ---------------------------------------------------------------------
 export function DocumentGrid({ documents, emptyText }: { documents: DocumentRow[]; emptyText?: string }) {
-  const urls = useDocumentUrls(documents.filter(isImage).map((d) => d.storage_path))
   const [open, setOpen] = useState<string | null>(null)
   const current = documents.find((d) => d.id === open)
   if (!documents.length) return <p className="supporting-text">{emptyText ?? 'Aucun document pour le moment.'}</p>
@@ -52,8 +52,8 @@ export function DocumentGrid({ documents, emptyText }: { documents: DocumentRow[
           <li key={d.id}>
             <button className="doc-tile" onClick={() => setOpen(d.id)} title={d.title || undefined}>
               <span className="doc-thumb">
-                {isImage(d) && urls[d.storage_path] ? (
-                  <img src={urls[d.storage_path]} alt="" loading="lazy" />
+                {isImage(d) ? (
+                  <img src={thumbnailUrl(d.storage_path, 640)} alt="" loading="lazy" decoding="async" />
                 ) : (
                   <Icon name={isPdf(d) && d.kind === 'autre' ? 'pdf' : kindIcon[d.kind]} size={48} />
                 )}

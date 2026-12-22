@@ -39,5 +39,8 @@ export function updateIntro(s: UpdateSummary): string {
       ? ` ${cap(n(s.differences.length, 'une information diffère', 'informations diffèrent'))} : celles de la sauvegarde remplaceront les vôtres.`
       : ` ${cap(n(s.differences.length, 'une information diffère', 'informations diffèrent'))} : les vôtres sont gardées (la liste s’affichera ensuite).`
     : ''
-  return `${recognized}${brings}${diff} Rien n’est supprimé. Vérifiez les changements avant de les enregistrer ; vous pourrez revenir en arrière depuis l’historique.`
+  const alike = s.uncertain.length
+    ? ` ${cap(n(s.uncertain.length, 'une personne ajoutée ressemble', 'personnes ajoutées ressemblent'))} à une fiche déjà là : vous pourrez les comparer ensuite.`
+    : ''
+  return `${recognized}${brings}${alike}${diff} Rien n’est supprimé. Vérifiez les changements avant de les enregistrer ; vous pourrez revenir en arrière depuis l’historique.`
 }

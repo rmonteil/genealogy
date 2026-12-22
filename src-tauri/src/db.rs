@@ -145,6 +145,7 @@ pub fn init(conn: &Connection) -> Res<()> {
     crate::sync::init(conn)?;
     crate::reading::init(conn)?;
     crate::highlights::init(conn)?;
+    crate::identity::init(conn)?;
     // en dernier : l'historique suit les tables créées ci-dessus
     crate::history::init(conn)?;
     Ok(())

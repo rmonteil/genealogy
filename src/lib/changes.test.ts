@@ -33,6 +33,18 @@ const data = {
 } as unknown as TreeData
 
 describe('describeRows', () => {
+  it('ne détaille pas les identifiants techniques, mais dit quand il n’y a qu’eux', () => {
+    const uid = (op: 'insert' | 'delete'): RowChange => {
+      const row = { tree_id: 't', uid: 'x', person_id: 'a' }
+      return { tbl: 'person_uids', op, key: { uid: 'x' }, before: op === 'delete' ? row : null, after: op === 'insert' ? row : null }
+    }
+    const add: RowChange = { tbl: 'persons', op: 'insert', key: { id: 'b' }, before: null, after: person('b', 'Paul') }
+    expect(describeRows([add, uid('insert')], data).map((l) => l.title)).toEqual(['Nouvelle personne : Paul Monteil'])
+    expect(describeRows([uid('insert'), uid('insert')], data)).toHaveLength(1)
+    expect(describeRows([uid('insert')], data)[0].title).toContain('mieux reconnues')
+    expect(describeRows([uid('delete')], data)[0].title).toContain('moins bien reconnues')
+    expect(describeRows([], data)).toEqual([])
+  })
   it('décrit une modification champ par champ', () => {
     const rows: RowChange[] = [
       { tbl: 'persons', op: 'update', key: { id: 'a' }, before: person('a', 'Jean'), after: person('a', 'Jean', { birth_date: '1888', is_deceased: 1, updated_at: 'y' }) },

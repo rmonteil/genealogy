@@ -35,6 +35,24 @@ impl Lab {
     fn load(&self, tree: &str) -> TreeData {
         db::load_tree(&self.conn, tree).unwrap()
     }
+    /// La même sauvegarde sous d'autres identifiants, comme celles d'avant person_uids : seuls les
+    /// noms, les dates et les proches permettent de reconnaître les personnes.
+    fn unknown_zip(&self, tree: &str) -> PathBuf {
+        let zip = self.zip(tree);
+        let mut z = zip::ZipArchive::new(std::fs::File::open(&zip).unwrap()).unwrap();
+        let mut text = String::new();
+        std::io::Read::read_to_string(&mut z.by_name("arbre.json").unwrap(), &mut text).unwrap();
+        for p in self.load(tree).persons {
+            text = text.replace(&p.id, &db::new_id());
+        }
+        let out = self.dir.path().join(format!("{}.zip", db::new_id()));
+        let mut w = zip::ZipWriter::new(std::fs::File::create(&out).unwrap());
+        w.start_file("arbre.json", zip::write::SimpleFileOptions::default()).unwrap();
+        std::io::Write::write_all(&mut w, text.as_bytes()).unwrap();
+        w.finish().unwrap();
+        out
+    }
+
     fn zip(&self, tree: &str) -> PathBuf {
         let p = self.dir.path().join("arbre.zip");
         archive::export_zip(&self.conn, &self.docs(), tree, &p).unwrap();
@@ -269,12 +287,29 @@ fn mise_a_jour_avec_sa_propre_sauvegarde_ne_change_rien() {
         let lab = Lab::new();
         let (t, _) = lab.write(&f);
         let before = lab.load(&t);
-        let s = lab.update(&t, &lab.zip(&t));
+        let s = lab.update(&t, &lab.unknown_zip(&t));
         let after = lab.load(&t);
         assert!(s.differences.is_empty(), "personnes confondues, famille {seed} : {:?}", s.differences);
         assert_eq!((s.added, s.links, s.unions), (0, 0, 0), "famille {seed} : {:?} {:?}", s.uncertain, s.skipped_links);
         assert!(s.skipped_links.is_empty(), "famille {seed} : {:?}", s.skipped_links);
         assert_eq!(links(&after), links(&before), "famille {seed}");
+    }
+}
+
+/// Des noms et des dates corrigés après coup : les identifiants suffisent, même sans rien d'autre en commun.
+#[test]
+fn fiches_corrigees_reconnues_par_leurs_identifiants() {
+    for (seed, f) in families() {
+        let mut lab = Lab::new();
+        let (t, _) = lab.write(&f);
+        let copy = lab.import(&lab.zip(&t));
+        lab.conn.execute("update persons set first_names = 'Prénom ' || rowid, last_name = 'Nom', birth_date = '1500' where tree_id = ?1", [&t]).unwrap();
+        // dans les deux sens, et encore après un second passage par une sauvegarde
+        let again = lab.import(&lab.zip(&copy));
+        for (from, to) in [(&t, &copy), (&copy, &t), (&t, &again), (&again, &t)] {
+            let s = lab.update(to, &lab.zip(from));
+            assert_eq!((s.matched, s.added, s.links, s.unions, s.skipped_links.len()), (f.persons.len(), 0, 0, 0, 0), "famille {seed}");
+        }
     }
 }
 
@@ -285,7 +320,7 @@ fn mise_a_jour_sans_etiquettes_n_ajoute_personne() {
         let lab = Lab::new();
         let (t, _) = lab.write(&f);
         lab.conn.execute("update persons set occupation = ''", []).unwrap();
-        let s = lab.update(&t, &lab.zip(&t));
+        let s = lab.update(&t, &lab.unknown_zip(&t));
         assert_eq!((s.added, s.links, s.unions, s.skipped_links.len()), (0, 0, 0, 0), "famille {seed} : {:?} {:?}", s.uncertain, s.skipped_links);
     }
 }
@@ -305,7 +340,7 @@ fn mise_a_jour_avec_des_noms_seulement() {
     let (t, _) = lab.write(&f);
     f.persons.iter_mut().for_each(|p| p.birth_date.clear());
     let (o, _) = lab.write(&f);
-    let s = lab.update(&t, &lab.zip(&o));
+    let s = lab.update(&t, &lab.unknown_zip(&o));
     assert_eq!((s.matched, s.added, s.links, s.differences.len()), (4, 0, 0, 0), "{:?}", s.uncertain);
 }
 
@@ -324,7 +359,7 @@ fn mise_a_jour_complete_un_arbre_partiel() {
         part.unions.retain(|(a, b, _)| kept.contains(a.as_str()) && kept.contains(b.as_str()));
         let (t, _) = lab.write(&part);
         let had = links(&lab.load(&t));
-        let s = lab.update(&t, &lab.zip(&full));
+        let s = lab.update(&t, &lab.unknown_zip(&full));
         let after = links(&lab.load(&t));
         assert!(after.is_superset(&had), "un lien d'ici a disparu, famille {seed}");
         let missing: Vec<_> = links(&lab.load(&full)).difference(&after).cloned().collect();
@@ -466,7 +501,7 @@ fn mise_a_jour_ne_cree_pas_de_boucle() {
     there.child("g", &["m"]);
     let (t, _) = lab.write(&here);
     let (o, _) = lab.write(&there);
-    let s = lab.update(&t, &lab.zip(&o));
+    let s = lab.update(&t, &lab.unknown_zip(&o));
     assert_eq!(links(&lab.load(&t)), pairs(&[("g", "m")]));
     assert_eq!(s.skipped_links.len(), 1, "le lien laissé de côté est signalé");
 }

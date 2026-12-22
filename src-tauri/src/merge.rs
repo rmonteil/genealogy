@@ -113,6 +113,10 @@ pub fn merge_persons(conn: &Connection, keep: &str, drop: &str, values: &Map<Str
          select tree_id, ?1, reason, hidden, text from highlights where person_id = ?2",
     )?;
     exec("delete from highlights where person_id = ?2")?;
+    // la fiche gardée répond désormais aux identifiants de l'autre : une mise à jour depuis une
+    // sauvegarde ne ramènera pas la fiche en double
+    exec("update person_uids set person_id = ?1 where person_id = ?2")?;
+    crate::identity::add(conn, &tree, drop, keep)?;
 
     exec("delete from persons where id = ?2")?;
     Ok(())

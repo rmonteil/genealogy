@@ -1,5 +1,19 @@
 # Nouveautés
 
+## 0.10.1
+
+Plus rien en double après une mise à jour
+- **Mettre à jour depuis une sauvegarde** ne rajoute plus une photo ou un acte déjà dans l'arbre. Certains espaces de partage
+  ajoutent une marque invisible aux images : l'application la prenait pour une image différente.
+- Une personne dont le nom, le prénom ou une date a été corrigé est reconnue et corrigée, au lieu d'être ajoutée une deuxième
+  fois. Deux fiches que vous avez fusionnées restent fusionnées.
+- En cas de doute, l'application ne réunit rien toute seule : après la mise à jour, elle montre les deux fiches côte à côte et
+  vous laisse décider.
+- Les notes d'une fiche ne sont plus recopiées en entier quand une seule ligne a changé.
+- **Vérifier › Doublons possibles** : les documents déjà en double sont réunis en un seul geste, sans perdre les personnes, les
+  sources ni les lectures qui y sont rattachées. Comme toujours, avec un aperçu et un retour en arrière.
+- Si vous synchronisez plusieurs ordinateurs, installez cette version sur tous avant de mettre l'arbre à jour.
+
 ## 0.10.0
 
 Des raccourcis au clic droit

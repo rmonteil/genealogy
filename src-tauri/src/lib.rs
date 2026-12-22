@@ -9,10 +9,12 @@ mod archive;
 mod branch;
 mod dates;
 mod db;
+mod doc_merge;
 mod files;
 mod gdrive;
 mod gedcom;
 mod highlights;
+mod identity;
 mod online;
 mod reading;
 mod history;
@@ -428,6 +430,23 @@ fn merge_persons(state: S, keep: String, drop: String, values: Map<String, Value
         format!("Fusion de deux fiches : {}", person_name(&conn, &keep))
     };
     rec(&state, &label, |c| merge::merge_persons(c, &keep, &drop, &values))
+}
+
+// ---------- Documents en double (aperçu puis historique) ----------
+#[tauri::command(rename_all = "snake_case")]
+async fn duplicate_documents(state: S<'_>, tree_id: String) -> Res<Vec<doc_merge::DuplicateDocument>> {
+    let docs = db::load_tree(&*state.db()?, &tree_id)?.documents;
+    Ok(doc_merge::find_among(&state.docs_dir, docs))
+}
+
+#[tauri::command(rename_all = "snake_case")]
+async fn preview_merge_documents(state: S<'_>, tree_id: String) -> Res<Vec<history::RowChange>> {
+    Ok(history::preview(&mut *state.db()?, |c| doc_merge::merge_all(c, &state.docs_dir, &tree_id))?.1)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+async fn merge_documents(state: S<'_>, tree_id: String) -> Res<usize> {
+    rec(&state, "Documents en double réunis", |c| doc_merge::merge_all(c, &state.docs_dir, &tree_id))
 }
 
 // ---------- Sources structurées ----------
@@ -944,6 +963,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             preview_merge_persons,
             merge_persons,
+            duplicate_documents,
+            preview_merge_documents,
+            merge_documents,
             load_sources,
             preview_source_ops,
             apply_source_ops,

@@ -1,14 +1,18 @@
 //! « Mettre à jour depuis une sauvegarde » : fait entrer le contenu d'une sauvegarde .zip
 //! (ou d'un fichier GEDCOM) dans un arbre qui existe déjà, au lieu d'en créer un nouveau.
 //!
-//! Les identifiants de la sauvegarde ne disent rien (ils sont régénérés à chaque import) :
-//! on reconnaît les mêmes personnes par leur nom, leurs prénoms, leurs dates, puis par leurs
-//! proches déjà reconnus. Ensuite :
+//! On reconnaît d'abord les personnes déjà venues d'une sauvegarde par les identifiants retenus
+//! (identity.rs), quoi qu'on ait corrigé depuis sur leur fiche. Les autres le sont par leur nom,
+//! leurs prénoms, leurs dates, puis par leurs proches déjà reconnus. La sauvegarde peut aussi dire
+//! ce qui était écrit avant une correction (`former`) : il faut alors les anciens nom et prénoms
+//! exacts et un proche commun, car réunir deux personnes différentes est pire qu'un doublon.
+//! Ensuite :
 //! - une personne inconnue est ajoutée ;
 //! - une personne reconnue est complétée : un champ vide est rempli, une valeur plus complète
 //!   (« 1888 » → « 12/03/1888 ») remplace l'ancienne ; une valeur différente est gardée telle
-//!   quelle et signalée, sauf si l'on a demandé de prendre celle de la sauvegarde. Les notes
-//!   différentes sont mises bout à bout (rien n'est perdu) ;
+//!   quelle et signalée, sauf si l'on a demandé de prendre celle de la sauvegarde, ou si
+//!   l'arbre a encore la valeur que la sauvegarde dit avoir corrigée. Les lignes de notes qui
+//!   manquent sont ajoutées à la suite (rien n'est perdu) ;
 //! - liens de parenté, unions, documents, sources, citations et lectures d'actes manquants
 //!   sont ajoutés.
 //!
@@ -16,6 +20,8 @@
 //! `history::preview` (aperçu) puis `history::record` (entrée annulable, synchronisée).
 
 use crate::db::{self, err, new_id, now, Document, Person, Res, TreeData, Union};
+use crate::doc_merge::{self, Print};
+use crate::identity::{self, Former, Identity};
 use crate::reading::{self, Reading};
 use crate::sources::{self, Citation, Source, Sources};
 use crate::{archive, gedcom, storage};
@@ -32,6 +38,7 @@ struct Incoming {
     data: TreeData,
     sources: Sources,
     readings: Vec<Reading>,
+    identities: Vec<Identity>,
     /// archive d'où lire les fichiers des documents (None pour un GEDCOM)
     zip: Option<zip::ZipArchive<File>>,
 }
@@ -43,6 +50,16 @@ pub struct Difference {
     pub field: String,
     pub here: String,
     pub backup: String,
+}
+
+/// Une personne ajoutée qui est peut-être déjà dans l'arbre sous un autre nom.
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct Lookalike {
+    pub id: String,
+    pub name: String,
+    /// la fiche qui était déjà là
+    pub other_id: String,
+    pub other_name: String,
 }
 
 /// Bilan de la mise à jour, montré avant de valider.
@@ -68,8 +85,10 @@ pub struct Summary {
     pub differences: Vec<Difference>,
     /// vrai si les informations différentes ont été remplacées par celles de la sauvegarde
     pub replaced: bool,
-    /// ajoutées alors qu'une fiche proche existe déjà (doublons possibles, à voir dans Vérifier)
-    pub uncertain: Vec<String>,
+    /// ajoutées alors qu'une fiche proche existe déjà (à comparer, puis à fusionner si c'est la même personne)
+    pub uncertain: Vec<Lookalike>,
+    /// documents présents plusieurs fois dans l'arbre (à réunir dans Vérifier)
+    pub duplicate_documents: usize,
     /// liens de parenté laissés de côté (l'enfant a déjà deux parents, un autre parent du même sexe, ou serait son propre ancêtre)
     pub skipped_links: Vec<String>,
 }
@@ -90,6 +109,7 @@ fn read_incoming(path: &Path) -> Res<Incoming> {
             },
             sources: Sources { sources: g.sources, citations: g.citations },
             readings: vec![],
+            identities: vec![],
             zip: None,
         })
     };
@@ -102,7 +122,7 @@ fn read_incoming(path: &Path) -> Res<Incoming> {
             let mut zip = zip::ZipArchive::new(File::open(path).map_err(err)?)
                 .map_err(|_| "Ce fichier n’est pas une archive .zip lisible.".to_string())?;
             match archive::read_manifest(&mut zip)? {
-                Some(m) => Ok(Incoming { data: m.data, sources: m.sources, readings: m.readings, zip: Some(zip) }),
+                Some(m) => Ok(Incoming { data: m.data, sources: m.sources, readings: m.readings, identities: m.identities, zip: Some(zip) }),
                 None => {
                     let names: Vec<String> = zip.file_names().filter_map(|n| n.ok()).map(|n| n.to_string()).collect();
                     let ged = names.iter().find(|n| n.to_lowercase().ends_with(".ged")).ok_or("Cette archive ne contient pas d’arbre.")?;
@@ -222,6 +242,26 @@ fn close_surname(a: &Person, b: &Person) -> bool {
     na.iter().any(|x| nb.iter().any(|y| x.contains(y.as_str()) || y.contains(x.as_str()) || near(x, y)))
 }
 
+/// Autres façons d'écrire le nom, d'après la ligne « Autres orthographes : … » des notes.
+fn other_spellings(p: &Person) -> Vec<String> {
+    p.notes
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("Autres orthographes")?.trim_start().strip_prefix(':'))
+        .flat_map(|l| l.split([',', ';', '/']))
+        .map(bare_surname)
+        .filter(|s| s.len() > 2)
+        .collect()
+}
+
+/// Le nom d'une des fiches est cité parmi les autres orthographes de l'autre.
+fn listed_surname(a: &Person, b: &Person) -> bool {
+    let cites = |x: &Person, y: &Person| {
+        let listed = other_spellings(x);
+        [&y.last_name, &y.birth_name].iter().any(|n| listed.contains(&bare_surname(n)))
+    };
+    cites(a, b) || cites(b, a)
+}
+
 /// Années citées dans une date libre, et tolérance (plus large pour « vers », « avant »…).
 fn years(s: &str) -> (Vec<i32>, i32) {
     let digits: Vec<i32> = s
@@ -276,7 +316,7 @@ fn likeness(a: &Person, b: &Person) -> Option<(i32, bool)> {
     };
     // un nom écrit autrement passe après un nom écrit pareil, et demande une date commune ou des proches reconnus
     let respelled = !same_surname(a, b);
-    if respelled && (ga.is_empty() || !close_surname(a, b)) {
+    if respelled && (ga.is_empty() || !(close_surname(a, b) || listed_surname(a, b))) {
         return None;
     }
     if ["F", "M"].contains(&a.sex.as_str()) && ["F", "M"].contains(&b.sex.as_str()) && a.sex != b.sex {
@@ -360,9 +400,83 @@ fn mutual_best<S: Ord + Copy>(pairs: &[(&String, &String, S)]) -> Vec<(String, S
     pairs.iter().filter(|(p, q, s)| only(left[p], *s) && only(right[q], *s)).map(|(p, q, _)| ((*p).clone(), (*q).clone())).collect()
 }
 
+/// Une fiche de l'arbre qui pourrait être la personne cherchée.
+struct Candidate {
+    id: String,
+    score: i32,
+    /// une date, un lieu ou une note en commun
+    confirmed: bool,
+    /// reconnue par ce que la fiche disait avant une correction : il faudra un proche commun
+    former: bool,
+}
+
+#[derive(Default)]
+struct Matching {
+    /// identifiant dans la sauvegarde → identifiant dans l'arbre
+    matched: HashMap<String, String>,
+    /// personnes de la sauvegarde que l'arbre a déjà réunies avec une autre : leur fiche a été
+    /// fusionnée à la main, on n'y touche plus
+    absorbed: HashSet<String>,
+    /// sans correspondance, alors qu'une fiche proche existe : personne → fiche de l'arbre
+    uncertain: HashMap<String, String>,
+}
+
+/// La fiche telle qu'elle était avant une correction.
+fn as_before(p: &Person, f: &Former) -> Person {
+    Person {
+        first_names: f.first_names.clone(),
+        last_name: f.last_name.clone(),
+        birth_name: f.birth_name.clone(),
+        birth_date: f.birth_date.clone(),
+        birth_place: f.birth_place.clone(),
+        death_date: f.death_date.clone(),
+        death_place: f.death_place.clone(),
+        ..p.clone()
+    }
+}
+
+/// Prénoms et nom écrits à l'identique (« Aldo [?] » n’est pas « Aldo »).
+fn exact_name(p: &Person) -> String {
+    format!("{}|{}", fold(&p.first_names), fold(&p.last_name))
+}
+
+/// Reconnaît les personnes par leurs identifiants (identity.rs).
+fn match_identities(local: &TreeData, inc: &TreeData, local_ids: &[Identity], inc_ids: &[Identity], out: &mut Matching) {
+    let mut owner: HashMap<&str, &str> = HashMap::new();
+    for (person, uids) in identity::by_person(local.persons.iter().map(|p| p.id.as_str()), local_ids) {
+        owner.extend(uids.into_iter().map(|u| (u, person)));
+    }
+    let persons: HashMap<&str, &Person> = local.persons.iter().map(|p| (p.id.as_str(), p)).collect();
+    let inc_uids = identity::by_person(inc.persons.iter().map(|p| p.id.as_str()), inc_ids);
+    // fiche de l'arbre → personnes de la sauvegarde qui la désignent
+    let mut claims: HashMap<&str, Vec<&Person>> = HashMap::new();
+    for p in &inc.persons {
+        let mut found: Vec<&str> = inc_uids[p.id.as_str()].iter().filter_map(|u| owner.get(u).copied()).collect();
+        // réunies dans la sauvegarde, encore séparées ici : la fiche qui porte l'identifiant même, sinon la plus ressemblante
+        found.sort_by_key(|q| (owner.get(p.id.as_str()) != Some(q), std::cmp::Reverse(same_fields(p, persons[q])), *q));
+        if let Some(q) = found.first() {
+            claims.entry(q).or_default().push(p);
+        }
+    }
+    for (q, mut list) in claims {
+        list.sort_by_key(|p| (std::cmp::Reverse(same_fields(p, persons[q])), p.id.as_str()));
+        for (i, p) in list.into_iter().enumerate() {
+            out.matched.insert(p.id.clone(), q.to_string());
+            if i > 0 {
+                out.absorbed.insert(p.id.clone());
+            }
+        }
+    }
+}
+
 /// Associe chaque personne de la sauvegarde à une fiche de l'arbre (ou à rien).
-/// Renvoie la correspondance et les personnes laissées sans fiche alors qu'une fiche proche existe.
-fn match_persons(local: &TreeData, inc: &TreeData) -> (HashMap<String, String>, HashSet<String>) {
+fn match_persons(local: &TreeData, inc: &TreeData, local_ids: &[Identity], inc_ids: &[Identity]) -> Matching {
+    let mut out = Matching::default();
+    match_identities(local, inc, local_ids, inc_ids, &mut out);
+    let mut matched = std::mem::take(&mut out.matched);
+    let mut taken: HashSet<String> = matched.values().cloned().collect();
+    let former: HashMap<&str, &[Former]> = inc_ids.iter().map(|i| (i.person_id.as_str(), i.former.as_slice())).collect();
+
     let (lrel, irel) = (relatives(local), relatives(inc));
     let inc_persons: HashMap<&str, &Person> = inc.persons.iter().map(|p| (p.id.as_str(), p)).collect();
     let empty = HashSet::new();
@@ -372,7 +486,10 @@ fn match_persons(local: &TreeData, inc: &TreeData) -> (HashMap<String, String>, 
     let mut no_surname: Vec<&Person> = vec![];
     // et par premier prénom : le nom a pu être corrigé d'après un acte
     let mut by_given: HashMap<String, Vec<&Person>> = HashMap::new();
-    for p in &local.persons {
+    // et par nom exact, pour les anciennes fiches
+    let mut by_exact: HashMap<String, Vec<&Person>> = HashMap::new();
+    for p in local.persons.iter().filter(|p| !taken.contains(&p.id)) {
+        by_exact.entry(exact_name(p)).or_default().push(p);
         if let Some(g) = given_names(p).into_iter().next() {
             by_given.entry(g).or_default().push(p);
         }
@@ -384,9 +501,8 @@ fn match_persons(local: &TreeData, inc: &TreeData) -> (HashMap<String, String>, 
             by_surname.entry(n).or_default().push(p);
         }
     }
-    // candidats : (fiche, score, confirmé par une date ou un lieu)
-    let mut cands: HashMap<String, Vec<(String, i32, bool)>> = HashMap::new();
-    for p in &inc.persons {
+    let mut cands: HashMap<String, Vec<Candidate>> = HashMap::new();
+    for p in inc.persons.iter().filter(|p| !matched.contains_key(&p.id)) {
         let s = surnames(p);
         let pool: Vec<&Person> = if s.is_empty() {
             no_surname.clone()
@@ -395,23 +511,37 @@ fn match_persons(local: &TreeData, inc: &TreeData) -> (HashMap<String, String>, 
             let given = given_names(p).into_iter().next().and_then(|g| by_given.get(&g).cloned()).unwrap_or_default();
             s.iter().flat_map(|n| by_surname.get(n).cloned().unwrap_or_default()).chain(given).filter(|q| seen.insert(q.id.clone())).collect()
         };
-        let list: Vec<(String, i32, bool)> =
-            pool.iter().filter_map(|q| likeness(p, q).map(|(sc, ev)| (q.id.clone(), sc, ev))).collect();
+        let mut list: Vec<Candidate> = pool
+            .iter()
+            .filter_map(|q| likeness(p, q).map(|(score, confirmed)| Candidate { id: q.id.clone(), score, confirmed, former: false }))
+            .collect();
+        for f in former.get(p.id.as_str()).copied().unwrap_or_default() {
+            let before = as_before(p, f);
+            for q in by_exact.get(&exact_name(&before)).into_iter().flatten() {
+                if list.iter().any(|c| c.id == q.id) {
+                    continue;
+                }
+                if let Some((score, confirmed)) = likeness(&before, q) {
+                    list.push(Candidate { id: q.id.clone(), score, confirmed, former: true });
+                }
+            }
+        }
         if !list.is_empty() {
             cands.insert(p.id.clone(), list);
         }
     }
 
-    let mut matched: HashMap<String, String> = HashMap::new();
-    let mut taken: HashSet<String> = HashSet::new();
-
     // 1. correspondances évidentes : chacun est, sans ex aequo, le meilleur candidat de l'autre, avec une
     // date ou un lieu en commun. Un frère mort jeune et son cadet du même nom ont souvent deux ans
     // d'écart : la date exacte l'emporte sur la date voisine.
+    // Une ancienne fiche ne suffit pas ici, mais elle empêche de conclure trop vite pour une autre.
     let mut confirmed: Vec<(&String, &String, i32)> =
-        cands.iter().flat_map(|(p, list)| list.iter().filter(|c| c.2).map(move |c| (p, &c.0, c.1))).collect();
+        cands.iter().flat_map(|(p, list)| list.iter().filter(|c| c.confirmed || c.former).map(move |c| (p, &c.id, c.score))).collect();
     confirmed.sort();
     for (p, q) in mutual_best(&confirmed) {
+        if cands[&p].iter().any(|c| c.id == q && c.former) {
+            continue;
+        }
         taken.insert(q.clone());
         matched.insert(p, q);
     }
@@ -419,6 +549,7 @@ fn match_persons(local: &TreeData, inc: &TreeData) -> (HashMap<String, String>, 
     // 2. par les proches déjà reconnus, tant que ça avance : le plus de proches en commun, puis la
     // meilleure ressemblance. Quand plus rien n'avance, le reste de la fiche départage les ex aequo.
     let local_persons: HashMap<&str, &Person> = local.persons.iter().map(|p| (p.id.as_str(), p)).collect();
+    let by_former: HashSet<&String> = cands.values().flatten().filter(|c| c.former).map(|c| &c.id).collect();
     loop {
         let mut tie_break = false;
         loop {
@@ -429,9 +560,10 @@ fn match_persons(local: &TreeData, inc: &TreeData) -> (HashMap<String, String>, 
                 if mine.is_empty() {
                     continue;
                 }
-                for (q, sc, _) in list.iter().filter(|c| !taken.contains(&c.0)) {
+                for Candidate { id: q, score: sc, .. } in list.iter().filter(|c| !taken.contains(&c.id)) {
                     let n = lrel.get(q).unwrap_or(&empty).iter().filter(|r| mine.contains(r)).count();
-                    if n > 0 {
+                    // une ancienne fiche en jeu : on ne tranche pas sur des détails, un doublon vaut mieux
+                    if n > 0 && !(tie_break && by_former.contains(q)) {
                         let same = if tie_break { same_fields(inc_persons[pid.as_str()], local_persons[q.as_str()]) } else { 0 };
                         pairs.push((pid, q, (n, *sc, same)));
                     }
@@ -474,14 +606,14 @@ fn match_persons(local: &TreeData, inc: &TreeData) -> (HashMap<String, String>, 
             // des proches reconnus mais aucun en commun avec le candidat : ce n'est sans doute pas lui
             .filter(|(p, _)| !irel.get(*p).unwrap_or(&empty).iter().any(|(_, r)| matched.contains_key(r)))
             .filter_map(|(p, list)| {
-                let mut free: Vec<&(String, i32, bool)> = list.iter().filter(|c| !taken.contains(&c.0)).collect();
-                free.sort_by_key(|c| std::cmp::Reverse(c.1));
+                let mut free: Vec<&Candidate> = list.iter().filter(|c| !taken.contains(&c.id) && !c.former).collect();
+                free.sort_by_key(|c| std::cmp::Reverse(c.score));
                 let best = *free.first()?;
-                let alone = free.get(1).map_or(true, |c| c.1 < best.1);
+                let alone = free.get(1).map_or(true, |c| c.score < best.score);
                 // sans prénom, ou avec un nom écrit autrement, il faut au moins une date, un lieu ou une note en commun
                 let person = inc_persons[p.as_str()];
-                let enough = best.2 || (!given_names(person).is_empty() && same_surname(person, local_persons[best.0.as_str()]));
-                (alone && enough).then_some((best.1, p, &best.0))
+                let enough = best.confirmed || (!given_names(person).is_empty() && same_surname(person, local_persons[best.id.as_str()]));
+                (alone && enough).then_some((best.score, p, &best.id))
             })
             .collect();
         left.sort_by_key(|(score, p, _)| (std::cmp::Reverse(*score), *p));
@@ -489,8 +621,31 @@ fn match_persons(local: &TreeData, inc: &TreeData) -> (HashMap<String, String>, 
         taken.insert((*q).clone());
         matched.insert((*p).clone(), (*q).clone());
     }
-    let uncertain = cands.keys().filter(|p| !matched.contains_key(*p)).cloned().collect();
-    (matched, uncertain)
+    // reste-t-il une fiche ressemblante que personne d'autre ne réclame ?
+    for p in inc.persons.iter().filter(|p| !matched.contains_key(&p.id)) {
+        let mut free: Vec<&Candidate> = cands.get(&p.id).into_iter().flatten().filter(|c| !taken.contains(&c.id)).collect();
+        free.sort_by_key(|c| (std::cmp::Reverse(c.score), &c.id));
+        let found = free.first().map(|c| c.id.clone()).or_else(|| {
+            // mêmes nom, prénom et proche, mais des dates qui se contredisent : un frère ou une sœur du
+            // même nom, ou une date corrigée depuis. À comparer.
+            let mine: HashSet<(char, String)> =
+                irel.get(&p.id).unwrap_or(&empty).iter().filter_map(|(k, r)| matched.get(r).map(|q| (*k, q.clone()))).collect();
+            let given = given_names(p);
+            let same = by_given.get(given.first()?)?.iter().filter(|q| {
+                !taken.contains(&q.id)
+                    && given_names(q).first() == given.first()
+                    && same_surname(p, q)
+                    && (p.sex == q.sex || p.sex == "U" || q.sex == "U")
+                    && !lrel.get(&q.id).unwrap_or(&empty).is_disjoint(&mine)
+            });
+            same.map(|q| q.id.clone()).min()
+        });
+        if let Some(q) = found {
+            out.uncertain.insert(p.id.clone(), q);
+        }
+    }
+    out.matched = matched;
+    out
 }
 
 // ---------------------------------------------------------------------
@@ -549,6 +704,21 @@ fn field<'a>(p: &'a Person, name: &str) -> &'a str {
     }
 }
 
+/// Ce que disait une ancienne fiche ; None pour une information qu'elle ne garde pas.
+fn was<'a>(f: &'a Former, name: &str) -> Option<&'a str> {
+    match name {
+        "first_names" => Some(&f.first_names),
+        "last_name" => Some(&f.last_name),
+        "birth_name" => Some(&f.birth_name),
+        "birth_date" => Some(&f.birth_date),
+        "birth_place" => Some(&f.birth_place),
+        "death_date" => Some(&f.death_date),
+        "death_place" => Some(&f.death_place),
+        "occupation" => Some(&f.occupation),
+        _ => None,
+    }
+}
+
 fn display_name(p: &Person) -> String {
     let n = format!("{} {}", p.first_names.trim(), p.last_name.trim()).trim().to_string();
     if n.is_empty() {
@@ -559,13 +729,17 @@ fn display_name(p: &Person) -> String {
 }
 
 /// Valeurs à changer sur une fiche reconnue.
-fn person_changes(here: &Person, b: &Person, replace: bool, did: &HashMap<String, String>, diffs: &mut Vec<Difference>) -> Map<String, Value> {
+fn person_changes(here: &Person, b: &Person, former: &[Former], replace: bool, did: &HashMap<String, String>, diffs: &mut Vec<Difference>) -> Map<String, Value> {
     let mut v = Map::new();
     for (f, label) in PERSON_TEXT {
         match merge_text(field(here, f), field(b, f)) {
             Merge::Same => {}
             Merge::Take(x) => {
                 v.insert((*f).into(), x.into());
+            }
+            // la sauvegarde corrige justement ce qui est écrit ici
+            Merge::Differ if former.iter().any(|x| was(x, f).is_some_and(|x| !x.trim().is_empty() && fold(x) == fold(field(here, f)))) => {
+                v.insert((*f).into(), field(b, f).trim().into());
             }
             Merge::Differ => {
                 diffs.push(Difference {
@@ -580,7 +754,7 @@ fn person_changes(here: &Person, b: &Person, replace: bool, did: &HashMap<String
             }
         }
     }
-    // notes : rien ne se perd, les textes différents sont mis bout à bout
+    // notes : rien ne se perd, les lignes qui manquent sont ajoutées à la suite
     match merge_text(&here.notes, &b.notes) {
         Merge::Same => {}
         Merge::Take(x) => {
@@ -590,7 +764,9 @@ fn person_changes(here: &Person, b: &Person, replace: bool, did: &HashMap<String
             v.insert("notes".into(), b.notes.trim().into());
         }
         Merge::Differ => {
-            v.insert("notes".into(), format!("{}\n\n{}", here.notes.trim_end(), b.notes.trim()).into());
+            if let Some(x) = doc_merge::join_texts(&here.notes, &b.notes) {
+                v.insert("notes".into(), x.into());
+            }
         }
     }
     let known = |s: &str| s == "F" || s == "M";
@@ -631,15 +807,54 @@ pub fn update_tree(conn: &Connection, docs_dir: &Path, tree_id: &str, path: &Pat
     let mut inc = read_incoming(path)?;
     let local = db::load_tree(conn, tree_id)?;
     let local_src = sources::load(conn, tree_id)?;
+    let local_ids = identity::load(conn, tree_id)?;
     let mut s = Summary { persons: inc.data.persons.len(), replaced: replace, ..Default::default() };
     let mut written: Vec<PathBuf> = vec![];
-    let result = apply(conn, docs_dir, tree_id, &mut inc, &local, &local_src, replace, write_files, &mut s, &mut written);
+    let result = apply(conn, docs_dir, tree_id, &mut inc, &local, &local_src, &local_ids, replace, write_files, &mut s, &mut written);
     if result.is_err() {
         for f in written {
             let _ = std::fs::remove_file(f);
         }
     }
     result.map(|_| s)
+}
+
+fn read_document(zip: &mut zip::ZipArchive<File>, d: &Document) -> Res<Option<Vec<u8>>> {
+    let Ok(mut entry) = zip.by_name(&format!("documents/{}", d.storage_path)) else { return Ok(None) };
+    let mut bytes = Vec::new();
+    entry.read_to_end(&mut bytes).map_err(err)?;
+    Ok(Some(bytes))
+}
+
+/// Documents de la sauvegarde déjà dans l'arbre, reconnus à leur contenu (document → document de
+/// l'arbre). Une même page porte parfois deux actes, rangés sous deux titres : le titre départage.
+fn match_documents(docs_dir: &Path, local: &[Document], inc: &[Document], zip: &mut zip::ZipArchive<File>) -> Res<HashMap<String, String>> {
+    let mut by_print: HashMap<Print, Vec<&Document>> = HashMap::new();
+    for l in local.iter().rev() {
+        if let Some(p) = doc_merge::print_of_document(docs_dir, l) {
+            by_print.entry(p).or_default().push(l);
+        }
+    }
+    let mut out: HashMap<String, String> = HashMap::new();
+    if by_print.is_empty() {
+        return Ok(out);
+    }
+    let mut left: Vec<(&Document, &Vec<&Document>)> = vec![];
+    for d in inc {
+        let Some(list) = read_document(zip, d)?.and_then(|b| by_print.get(&doc_merge::print_of(&b))) else { continue };
+        match list.iter().find(|l| fold(&l.title) == fold(&d.title)) {
+            Some(l) => {
+                out.insert(d.id.clone(), l.id.clone());
+            }
+            None => left.push((d, list)),
+        }
+    }
+    // titre changé : de préférence une copie que rien d'autre ne réclame
+    for (d, list) in left {
+        let l = list.iter().find(|l| !out.values().any(|id| *id == l.id)).unwrap_or(&list[0]);
+        out.insert(d.id.clone(), l.id.clone());
+    }
+    Ok(out)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -650,6 +865,7 @@ fn apply(
     inc: &mut Incoming,
     local: &TreeData,
     local_src: &Sources,
+    local_ids: &[Identity],
     replace: bool,
     write_files: bool,
     s: &mut Summary,
@@ -657,17 +873,14 @@ fn apply(
 ) -> Res<()> {
     // 1. documents (avant les personnes : photo de profil)
     let mut did: HashMap<String, String> = HashMap::new();
+    let same_docs = match inc.zip.as_mut() {
+        Some(zip) => match_documents(docs_dir, &local.documents, &inc.data.documents, zip)?,
+        None => HashMap::new(),
+    };
+    let local_docs: HashMap<&str, &Document> = local.documents.iter().map(|d| (d.id.as_str(), d)).collect();
     for d in &inc.data.documents {
         let Some(zip) = inc.zip.as_mut() else { break };
-        let Ok(mut entry) = zip.by_name(&format!("documents/{}", d.storage_path)) else { continue };
-        let mut bytes = Vec::new();
-        entry.read_to_end(&mut bytes).map_err(err)?;
-        // même fichier déjà dans l'arbre ?
-        let same = local.documents.iter().find(|l| {
-            l.size_bytes == bytes.len() as i64
-                && storage::resolve(docs_dir, &l.storage_path).and_then(|p| std::fs::read(p).ok()).is_some_and(|b| b == bytes)
-        });
-        if let Some(l) = same {
+        if let Some(l) = same_docs.get(&d.id).map(|id| local_docs[id.as_str()]) {
             did.insert(d.id.clone(), l.id.clone());
             let mut v = Map::new();
             changed(&mut v, "description", &l.description, &d.description);
@@ -677,6 +890,7 @@ fn apply(
             }
             continue;
         }
+        let Some(bytes) = read_document(zip, d)? else { continue };
         let id = new_id();
         let ext = d.storage_path.rsplit_once('.').map(|(_, e)| e).unwrap_or("bin");
         let new_path = format!("{}/{}.{}", tree_id, id, storage::clean_ext(ext));
@@ -695,14 +909,18 @@ fn apply(
     }
 
     // 2. personnes
-    let (matched, uncertain) = match_persons(local, &inc.data);
+    let Matching { matched, absorbed, uncertain } = match_persons(local, &inc.data, local_ids, &inc.identities);
+    let former: HashMap<&str, &[Former]> = inc.identities.iter().map(|i| (i.person_id.as_str(), i.former.as_slice())).collect();
     let locals: HashMap<&str, &Person> = local.persons.iter().map(|p| (p.id.as_str(), p)).collect();
     let mut pid: HashMap<String, String> = HashMap::new();
     for p in &inc.data.persons {
         if let Some(q) = matched.get(&p.id) {
             pid.insert(p.id.clone(), q.clone());
             s.matched += 1;
-            let v = person_changes(locals[q.as_str()], p, replace, &did, &mut s.differences);
+            if absorbed.contains(&p.id) {
+                continue;
+            }
+            let v = person_changes(locals[q.as_str()], p, former.get(p.id.as_str()).copied().unwrap_or_default(), replace, &did, &mut s.differences);
             if !v.is_empty() {
                 db::update_person(conn, q, &v)?;
                 s.completed += 1;
@@ -718,13 +936,16 @@ fn apply(
                     ..p.clone()
                 },
             )?;
-            if uncertain.contains(&p.id) {
-                s.uncertain.push(display_name(p));
+            if let Some(other) = uncertain.get(&p.id) {
+                s.uncertain.push(Lookalike { id: id.clone(), name: display_name(p), other_id: other.clone(), other_name: display_name(locals[other.as_str()]) });
             }
             pid.insert(p.id.clone(), id);
             s.added += 1;
         }
     }
+    identity::import_into(conn, tree_id, &inc.identities, &pid)?;
+    // fiches de l'arbre que la sauvegarde ne connaît pas
+    let known: HashSet<&String> = matched.values().collect();
     let name_of = |id: &str| -> String {
         conn.query_row("select trim(first_names || ' ' || last_name) from persons where id = ?1", [id], |r| r.get::<_, String>(0))
             .unwrap_or_default()
@@ -747,6 +968,14 @@ fn apply(
             || (sex != "U" && parents.iter().any(|q| sex_of(q) == sex))
             || crate::workspace::is_descendant(conn, child, par)?;
         if clash {
+            // l'enfant est le même, mais il a déjà un père (ou une mère) sous un autre nom, que la
+            // sauvegarde ne connaît pas : sans doute la même personne, corrigée d'après un acte
+            let rival = parents.iter().find(|q| sex != "U" && sex_of(q) == sex && locals.contains_key(q.as_str()) && !known.contains(q));
+            if let Some(q) = rival {
+                if !locals.contains_key(par.as_str()) && !s.uncertain.iter().any(|u| u.id == *par) {
+                    s.uncertain.push(Lookalike { id: par.clone(), name: name_of(par), other_id: q.clone(), other_name: name_of(q) });
+                }
+            }
             s.skipped_links.push(format!("{} comme parent de {}", name_of(par), name_of(child)));
             continue;
         }
@@ -905,6 +1134,7 @@ fn apply(
         )?;
         s.readings += 1;
     }
+    s.duplicate_documents = doc_merge::find(conn, docs_dir, tree_id)?.iter().map(|g| g.extra.len()).sum();
     Ok(())
 }
 
@@ -1043,7 +1273,7 @@ mod tests {
         let j2 = create_person(&c, &o, person("Jean", "Monteil", "")).unwrap();
         db::add_parent_link(&c, &o, &b2.id, &j2.id).unwrap();
         let inc = db::load_tree(&c, &o).unwrap();
-        let (m, unsure) = match_persons(&local, &inc);
+        let Matching { matched: m, uncertain: unsure, .. } = match_persons(&local, &inc, &[], &[]);
         assert_eq!(m.get(&b2.id), Some(&b.id));
         assert_eq!(m.get(&j2.id), Some(&jb.id));
         assert!(unsure.is_empty());
@@ -1074,12 +1304,274 @@ mod tests {
         let son2 = create_person(&c, &o, person("Laurent", "Valmoix", "")).unwrap();
         let other2 = create_person(&c, &o, person("Denis", "Valmois", "")).unwrap();
         db::add_parent_link(&c, &o, &father2.id, &son2.id).unwrap();
-        let (m, unsure) = match_persons(&db::load_tree(&c, &t).unwrap(), &db::load_tree(&c, &o).unwrap());
+        let Matching { matched: m, uncertain: unsure, .. } = match_persons(&db::load_tree(&c, &t).unwrap(), &db::load_tree(&c, &o).unwrap(), &[], &[]);
         assert_eq!(m.get(&father2.id), Some(&father.id), "même date de naissance");
         assert_eq!(m.get(&son2.id), Some(&son.id), "même père");
         assert_eq!(m.get(&other2.id), None, "rien d'autre que le prénom : à vérifier");
-        assert!(unsure.contains(&other2.id));
+        assert!(unsure.contains_key(&other2.id));
         let _ = other;
+    }
+
+    /// Un arbre d'ici et une sauvegarde préparée par un outil, qui sait dire ce qu'il a corrigé.
+    struct Bench {
+        c: Connection,
+        dir: tempfile::TempDir,
+        here: String,
+        there: String,
+        identities: Vec<Identity>,
+    }
+
+    impl Bench {
+        fn new() -> Bench {
+            let c = Connection::open_in_memory().unwrap();
+            init(&c).unwrap();
+            let (here, there) = (create_tree(&c, "Ici").unwrap().id, create_tree(&c, "Ailleurs").unwrap().id);
+            Bench { c, dir: tempfile::tempdir().unwrap(), here, there, identities: vec![] }
+        }
+
+        fn docs(&self) -> PathBuf {
+            self.dir.path().join("documents")
+        }
+
+        fn add(&self, tree: &str, sex: &str, first: &str, last: &str, birth: &str, parents: &[&String]) -> String {
+            let id = create_person(&self.c, tree, Person { sex: sex.into(), ..person(first, last, birth) }).unwrap().id;
+            for p in parents {
+                db::add_parent_link(&self.c, tree, p, &id).unwrap();
+            }
+            id
+        }
+
+        fn was(&mut self, id: &str, first: &str, last: &str, birth: &str) {
+            let former = Former { first_names: first.into(), last_name: last.into(), birth_date: birth.into(), ..Default::default() };
+            self.identities.push(Identity { person_id: id.into(), uids: vec![], former: vec![former] });
+        }
+
+        fn doc(&self, tree: &str, title: &str, bytes: &[u8], person: &str) -> String {
+            let new = storage::NewDocument {
+                tree_id: tree.into(),
+                file_name: "acte.jpg".into(),
+                mime_type: "image/jpeg".into(),
+                title: title.into(),
+                kind: "acte".into(),
+                description: String::new(),
+                doc_date: String::new(),
+                person_ids: vec![person.into()],
+            };
+            storage::add_document(&self.c, &self.docs(), new, bytes).unwrap().id
+        }
+
+        fn zip(&self) -> PathBuf {
+            let out = self.dir.path().join("sauvegarde.zip");
+            let data = db::load_tree(&self.c, &self.there).unwrap();
+            archive::write_zip(&self.docs(), data, Default::default(), Default::default(), vec![], self.identities.clone(), &out).unwrap();
+            out
+        }
+
+        fn update(&mut self) -> Summary {
+            let zip = self.zip();
+            let (docs, here) = (self.docs(), self.here.clone());
+            crate::history::record(&mut self.c, "Mise à jour", "sauvegarde", |c| update_tree(c, &docs, &here, &zip, false, true)).unwrap().0
+        }
+
+        fn names(&self) -> Vec<String> {
+            let mut v: Vec<String> = db::load_tree(&self.c, &self.here).unwrap().persons.iter().map(|p| format!("{} {}", display_name(p), p.birth_date).trim().to_string()).collect();
+            v.sort();
+            v
+        }
+    }
+
+    #[test]
+    fn fiche_corrigee_reconnue_par_son_ancien_nom_et_un_proche() {
+        let mut b = Bench::new();
+        let (h, t) = (b.here.clone(), b.there.clone());
+        // ici : le père et la mère mal lus, et une épouse mal datée
+        let father = b.add(&h, "M", "Aldo [?]", "Valombre", "", &[]);
+        let mother = b.add(&h, "F", "Nina", "Tosca [?]", "", &[]);
+        let child = b.add(&h, "F", "Livia", "Valombre", "1788", &[&father, &mother]);
+        b.add(&h, "F", "Oda", "Sorbier", "vers 1725", &[&child]);
+        // la sauvegarde a lu les actes
+        let f2 = b.add(&t, "M", "Elio", "Valombre", "", &[]);
+        let m2 = b.add(&t, "F", "Nina", "Brusca", "", &[]);
+        let c2 = b.add(&t, "F", "Livia", "Valombre", "1788", &[&f2, &m2]);
+        let o2 = b.add(&t, "F", "Oda", "Sorbier", "31/12/1736", &[&c2]);
+        b.was(&f2, "Aldo [?]", "Valombre", "");
+        b.was(&m2, "Nina", "Tosca [?]", "");
+        b.was(&o2, "Oda", "Sorbier", "vers 1725");
+        let s = b.update();
+        assert_eq!((s.matched, s.added, s.links), (4, 0, 0), "{:?}", s.uncertain);
+        assert!(s.differences.is_empty(), "l'arbre avait l'ancienne valeur : {:?}", s.differences);
+        assert_eq!(b.names(), ["Elio Valombre", "Livia Valombre 1788", "Nina Brusca", "Oda Sorbier 31/12/1736"]);
+        // les identifiants sont retenus : plus besoin des anciennes fiches
+        b.identities.clear();
+        b.c.execute("update persons set first_names = 'Dario' where id = ?1", [&f2]).unwrap();
+        let s = b.update();
+        assert_eq!((s.matched, s.added), (4, 0));
+        assert_eq!(s.differences.len(), 1, "ton prénom reste, la différence est signalée");
+    }
+
+    #[test]
+    fn ancienne_fiche_sans_proche_commun_non_reunie() {
+        let mut b = Bench::new();
+        let (h, t) = (b.here.clone(), b.there.clone());
+        let homonym = b.add(&h, "M", "Aldo", "Valombre", "", &[]);
+        let elio = b.add(&t, "M", "Elio", "Valombre", "", &[]);
+        b.add(&t, "F", "Livia", "Valombre", "1788", &[&elio]);
+        b.was(&elio, "Aldo", "Valombre", "");
+        let s = b.update();
+        assert_eq!((s.matched, s.added), (0, 2));
+        // mais on propose de comparer
+        assert_eq!(s.uncertain.len(), 1);
+        assert_eq!((s.uncertain[0].name.as_str(), &s.uncertain[0].other_id), ("Elio Valombre", &homonym));
+    }
+
+    #[test]
+    fn ancien_nom_porte_par_un_frere() {
+        // Aldo, mal lu, est devenu Elio ; un vrai Aldo, son frère, a été trouvé depuis
+        let mut b = Bench::new();
+        let (h, t) = (b.here.clone(), b.there.clone());
+        let p = b.add(&h, "M", "Remo", "Valombre", "1700", &[]);
+        let aldo = b.add(&h, "M", "Aldo", "Valombre", "", &[&p]);
+        let p2 = b.add(&t, "M", "Remo", "Valombre", "1700", &[]);
+        let elio = b.add(&t, "M", "Elio", "Valombre", "", &[&p2]);
+        b.add(&t, "M", "Aldo", "Valombre", "", &[&p2]);
+        b.was(&elio, "Aldo", "Valombre", "");
+        let s = b.update();
+        // impossible de trancher : personne n'est réuni à tort, et c'est dit
+        assert_eq!((s.matched, s.added), (1, 2));
+        assert!(s.uncertain.iter().all(|u| u.other_id == aldo) && !s.uncertain.is_empty());
+
+        // un enfant connu des deux côtés tranche
+        let mut b = Bench::new();
+        let (h, t) = (b.here.clone(), b.there.clone());
+        let p = b.add(&h, "M", "Remo", "Valombre", "1700", &[]);
+        let aldo = b.add(&h, "M", "Aldo", "Valombre", "", &[&p]);
+        b.add(&h, "F", "Livia", "Valombre", "1760", &[&aldo]);
+        let p2 = b.add(&t, "M", "Remo", "Valombre", "1700", &[]);
+        let elio = b.add(&t, "M", "Elio", "Valombre", "", &[&p2]);
+        b.add(&t, "M", "Aldo", "Valombre", "", &[&p2]);
+        b.add(&t, "F", "Livia", "Valombre", "1760", &[&elio]);
+        b.was(&elio, "Aldo", "Valombre", "");
+        assert_eq!(b.update().added, 1);
+        assert_eq!(b.c.query_row("select first_names from persons where id = ?1", [&aldo], |r| r.get::<_, String>(0)).unwrap(), "Elio");
+    }
+
+    #[test]
+    fn nom_cite_parmi_les_autres_orthographes() {
+        let a = person("Nina", "TOSCA [?]", "");
+        let b = Person { notes: "Lue sur l'acte.\nAutres orthographes : Brusque, Tosca".into(), ..person("Nina", "Brusca", "") };
+        assert!(likeness(&a, &b).is_some_and(|(_, confirmed)| !confirmed));
+        assert!(likeness(&a, &Person { notes: String::new(), ..b.clone() }).is_none());
+        assert!(likeness(&Person { first_names: "Rosa".into(), ..a }, &b).is_none());
+    }
+
+    #[test]
+    fn pere_sous_un_autre_nom_propose_a_comparer() {
+        let mut b = Bench::new();
+        let (h, t) = (b.here.clone(), b.there.clone());
+        let father = b.add(&h, "M", "Aldo", "Valombre", "", &[]);
+        b.add(&h, "F", "Livia", "Valombre", "1788", &[&father]);
+        let f2 = b.add(&t, "M", "Elio", "Valombre", "", &[]);
+        b.add(&t, "F", "Livia", "Valombre", "1788", &[&f2]);
+        let s = b.update();
+        assert_eq!((s.added, s.skipped_links.len(), s.uncertain.len()), (1, 1, 1));
+        let u = &s.uncertain[0];
+        assert_eq!((u.name.as_str(), u.other_name.as_str(), &u.other_id), ("Elio Valombre", "Aldo Valombre", &father));
+
+        // une fois les deux fiches fusionnées, la mise à jour suivante ne ramène pas le doublon
+        crate::merge::merge_persons(&b.c, &father, &u.id, &Map::new()).unwrap();
+        let s = b.update();
+        assert_eq!((s.matched, s.added, s.uncertain.len()), (2, 0, 0));
+        assert_eq!(b.names().len(), 2);
+    }
+
+    #[test]
+    fn date_corrigee_sans_le_dire_proposee_a_comparer() {
+        let mut b = Bench::new();
+        let (h, t) = (b.here.clone(), b.there.clone());
+        let father = b.add(&h, "M", "Aldo", "Valombre", "1698", &[]);
+        let oda = b.add(&h, "F", "Oda", "Valombre", "vers 1725", &[&father]);
+        let f2 = b.add(&t, "M", "Aldo", "Valombre", "1698", &[]);
+        b.add(&t, "F", "Oda", "Valombre", "31/12/1736", &[&f2]);
+        let s = b.update();
+        assert_eq!((s.matched, s.added, s.uncertain.len()), (1, 1, 1));
+        assert_eq!(s.uncertain[0].other_id, oda);
+    }
+
+    #[test]
+    fn deux_fiches_reunies_ici_restent_reunies() {
+        let mut b = Bench::new();
+        let (h, t) = (b.here.clone(), b.there.clone());
+        let a = b.add(&t, "M", "Aldo", "Valombre", "1700", &[]);
+        let twin = b.add(&t, "M", "Alduccio", "Valombre", "", &[]);
+        b.add(&t, "F", "Livia", "Valombre", "1730", &[&twin]);
+        assert_eq!(b.update().added, 3);
+        let id = |b: &Bench, n: &str| b.c.query_row("select id from persons where tree_id = ?1 and first_names = ?2", [&h, n], |r| r.get::<_, String>(0)).unwrap();
+        let (x, y) = (id(&b, "Aldo"), id(&b, "Alduccio"));
+        crate::merge::merge_persons(&b.c, &x, &y, &Map::new()).unwrap();
+        let s = b.update();
+        assert_eq!((s.matched, s.added, s.links, s.differences.len()), (3, 0, 0, 0));
+        let _ = a;
+    }
+
+    #[test]
+    fn identifiant_ecrit_a_la_main_ignore() {
+        // « p1 » peut être quelqu'un d'autre dans chaque fichier
+        let b = Bench::new();
+        let (h, t) = (b.here.clone(), b.there.clone());
+        b.c.execute("insert into persons (id, tree_id, first_names, last_name, created_at, updated_at) values ('p1', ?1, 'Aldo', 'Valombre', '', '')", [&h]).unwrap();
+        b.add(&t, "F", "Rosa", "Brusca", "", &[]);
+        let zip = b.zip();
+        let mut inc = read_incoming(&zip).unwrap().data;
+        inc.persons[0].id = "p1".into();
+        let m = match_persons(&db::load_tree(&b.c, &h).unwrap(), &inc, &[], &[]);
+        assert!(m.matched.is_empty());
+    }
+
+    #[test]
+    fn image_deja_la_malgre_sa_marque_de_provenance() {
+        let jpeg = |pixels: &[u8], mark: bool| {
+            let mut v = vec![0xff, 0xd8];
+            if mark {
+                v.extend([0xff, 0xeb, 0, 6, b'J', b'U', b'M', b'B']);
+            }
+            v.extend([0xff, 0xda, 0, 2]);
+            v.extend(pixels);
+            v
+        };
+        let mut b = Bench::new();
+        let (h, t) = (b.here.clone(), b.there.clone());
+        let p = b.add(&h, "M", "Aldo", "Valombre", "1700", &[]);
+        let p2 = b.add(&t, "M", "Aldo", "Valombre", "1700", &[]);
+        let marriage = b.doc(&h, "Mariage", &jpeg(b"page 1", false), &p);
+        let baptism = b.doc(&h, "Baptême", &jpeg(b"page 1", false), &p);
+        // la même page, marquée, sous ses deux titres dans l'autre ordre, et une page nouvelle
+        b.doc(&t, "Baptême", &jpeg(b"page 1", true), &p2);
+        b.doc(&t, "Mariage", &jpeg(b"page 1", true), &p2);
+        b.doc(&t, "Mariage", &jpeg(b"page 2", true), &p2);
+        let s = b.update();
+        assert_eq!((s.documents, s.duplicate_documents), (1, 0));
+        let docs = db::load_tree(&b.c, &h).unwrap().documents;
+        assert_eq!(docs.len(), 3);
+        assert!([&marriage, &baptism].iter().all(|id| docs.iter().any(|d| d.id == **id)));
+        let s = b.update();
+        assert_eq!((s.documents, s.added), (0, 0));
+        // copie arrivée avec une version précédente de l'application : signalée
+        b.doc(&h, "Mariage", &jpeg(b"page 1", true), &p);
+        assert_eq!(b.update().duplicate_documents, 1);
+    }
+
+    #[test]
+    fn notes_completees_sans_les_recopier() {
+        let mut b = Bench::new();
+        let (h, t) = (b.here.clone(), b.there.clone());
+        let p = b.add(&h, "M", "Aldo", "Valombre", "1700", &[]);
+        let p2 = b.add(&t, "M", "Aldo", "Valombre", "1700", &[]);
+        b.c.execute("update persons set notes = 'Laboureur.\nPiste : Turin.' where id = ?1", [&p]).unwrap();
+        b.c.execute("update persons set notes = 'Laboureur.\nProuvé par son mariage.' where id = ?1", [&p2]).unwrap();
+        b.update();
+        let notes = |b: &Bench| b.c.query_row("select notes from persons where id = ?1", [&p], |r| r.get::<_, String>(0)).unwrap();
+        assert_eq!(notes(&b), "Laboureur.\nPiste : Turin.\n\nProuvé par son mariage.");
+        assert_eq!(b.update().completed, 0);
     }
 
     #[test]
@@ -1119,7 +1611,7 @@ mod essai_reel {
         let local = crate::db::load_tree(&c, &t).unwrap();
         let mut z = zip::ZipArchive::new(std::fs::File::open(&path).unwrap()).unwrap();
         let inc = crate::archive::read_manifest(&mut z).unwrap().unwrap().data;
-        let (m, _) = super::match_persons(&local, &inc);
+        let m = super::match_persons(&local, &inc, &[], &[]).matched;
         let by: std::collections::HashMap<_, _> = local.persons.iter().map(|p| (p.id.clone(), p)).collect();
         let wrong: Vec<_> = inc.persons.iter().filter(|p| m.get(&p.id).is_some_and(|q| by[q].notes != p.notes || by[q].birth_date != p.birth_date || by[q].first_names != p.first_names)).collect();
         println!("mal appariées : {}", wrong.len());
@@ -1129,13 +1621,15 @@ mod essai_reel {
         }
         assert!(wrong.is_empty() && rows.is_empty() && s.added == 0);
 
+        // sans les identifiants, comme un arbre importé par une ancienne version de l'application
+        c.execute("delete from person_uids", []).unwrap();
         // ancienne version de l'arbre : une personne sur vingt absente, des dates et prénoms en moins
         c.execute("delete from persons where tree_id = ?1 and rowid % 20 = 0", [&t]).unwrap();
         c.execute("update persons set birth_date = '', first_names = substr(first_names, 1, instr(first_names || ' ', ' ') - 1) where tree_id = ?1 and rowid % 7 = 0", [&t]).unwrap();
         let local = crate::db::load_tree(&c, &t).unwrap();
         let (s, _) = crate::history::preview(&mut c, |c| super::update_tree(c, &docs, &t, std::path::Path::new(&path), false, false)).unwrap();
         println!("ancienne version : {} fiches ; {} reconnues, {} complétées, {} ajoutées, {} liens, {} différences, incertaines {:?}, liens écartés {:?}", local.persons.len(), s.matched, s.completed, s.added, s.links, s.differences.len(), s.uncertain, s.skipped_links);
-        let (m, _) = super::match_persons(&local, &inc);
+        let m = super::match_persons(&local, &inc, &[], &[]).matched;
         let by: std::collections::HashMap<_, _> = local.persons.iter().map(|p| (p.id.clone(), p)).collect();
         let wrong: Vec<_> = inc.persons.iter().filter(|p| m.get(&p.id).is_some_and(|q| by[q].notes != p.notes)).collect();
         println!("mal appariées : {}", wrong.len());
@@ -1145,5 +1639,38 @@ mod essai_reel {
         }
         assert!(wrong.is_empty());
         assert_eq!(s.matched, local.persons.len());
+    }
+
+    /// D'une ancienne sauvegarde à la nouvelle :
+    /// `ANCIENNE=/a.zip SAUVEGARDE=/b.zip cargo test ancienne_puis_nouvelle -- --ignored --nocapture`.
+    /// `SANS_IDENTIFIANTS=1` : arbre importé par une version qui ne les retenait pas.
+    #[test]
+    #[ignore]
+    fn ancienne_puis_nouvelle() {
+        let (Ok(old), Ok(new)) = (std::env::var("ANCIENNE"), std::env::var("SAUVEGARDE")) else { return };
+        let (old, new) = (std::path::Path::new(&old), std::path::Path::new(&new));
+        let dir = tempfile::tempdir().unwrap();
+        let docs = dir.path().join("documents");
+        let mut c = rusqlite::Connection::open_in_memory().unwrap();
+        crate::db::init(&c).unwrap();
+        let t = crate::archive::import(&mut c, &docs, old).unwrap().id;
+        if std::env::var("SANS_IDENTIFIANTS").is_ok() {
+            c.execute("delete from person_uids", []).unwrap();
+        }
+        let before = crate::db::load_tree(&c, &t).unwrap();
+        println!("avant : {} personnes, {} documents", before.persons.len(), before.documents.len());
+        for turn in 1..=2 {
+            let start = std::time::Instant::now();
+            let (s, change) = crate::history::record(&mut c, "Mise à jour", "sauvegarde", |c| super::update_tree(c, &docs, &t, new, false, true)).unwrap();
+            let after = crate::db::load_tree(&c, &t).unwrap();
+            println!(
+                "tour {turn} ({:.1?}) : {} dans la sauvegarde, {} reconnues, {} ajoutées, {} complétées, {} liens, {} documents, {} citations, {} documents en double, {} lignes ; arbre : {} personnes, {} documents",
+                start.elapsed(), s.persons, s.matched, s.added, s.completed, s.links, s.documents, s.citations, s.duplicate_documents,
+                change.map_or(0, |c| c.row_count), after.persons.len(), after.documents.len()
+            );
+            s.uncertain.iter().for_each(|u| println!("  à comparer : {} / {}", u.name, u.other_name));
+            s.skipped_links.iter().for_each(|l| println!("  lien écarté : {l}"));
+            s.differences.iter().for_each(|d| println!("  différence : {} {} : {:.60} / {:.60}", d.person, d.field, d.here, d.backup));
+        }
     }
 }

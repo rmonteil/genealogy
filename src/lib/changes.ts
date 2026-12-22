@@ -231,7 +231,16 @@ const VERB = { insert: 'add', update: 'edit', delete: 'remove' } as const
 /** Traduit les lignes touchées en phrases (« Nouvelle personne : Jean Monteil », champ par champ). */
 export function describeRows(rows: RowChange[], data?: TreeData): ChangeLine[] {
   const n = namer(rows, data)
-  return rows.map((r) => ({ tbl: r.tbl, ...describeRow(r, n) }))
+  // identifiants techniques qui accompagnent les fiches (src-tauri/src/identity.rs) : jamais détaillés,
+  // mais annoncés s'ils sont le seul changement
+  const shown = rows.filter((r) => r.tbl !== 'person_uids')
+  if (!shown.length && rows.length) {
+    const title = rows.some((r) => r.op !== 'delete')
+      ? 'Aucune information ne change. Vos fiches seront seulement mieux reconnues aux prochaines mises à jour.'
+      : 'Aucune information ne change. Vos fiches seront moins bien reconnues aux prochaines mises à jour.'
+    return [{ tbl: 'person_uids', kind: 'edit', title, fields: [] }]
+  }
+  return shown.map((r) => ({ tbl: r.tbl, ...describeRow(r, n) }))
 }
 
 function describeRow(r: RowChange, n: ReturnType<typeof namer>): Omit<ChangeLine, 'tbl'> {

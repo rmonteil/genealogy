@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Avatar from '../components/Avatar'
+import DuplicateDocuments from '../components/DuplicateDocuments'
 import Icon from '../components/Icon'
 import TopAppBar from '../components/TopAppBar'
+import { duplicateDocuments, type DuplicateDocument } from '../lib/api'
 import { checkTree, type Issue } from '../lib/checks'
 import { findDuplicates, type DuplicatePair } from '../lib/duplicates'
 import { fullName, lifeSpan } from '../lib/family'
@@ -42,6 +44,22 @@ function useDismissed(treeId: string, kind: Tab) {
   }
 }
 
+/** Documents en double de l'arbre, cherchés de nouveau quand il change. */
+function useDuplicateDocuments(data: TreeData): DuplicateDocument[] {
+  const [found, setFound] = useState<DuplicateDocument[]>([])
+  useEffect(() => {
+    let current = true
+    duplicateDocuments(data.tree.id).then(
+      (list) => current && setFound(list),
+      () => current && setFound([]),
+    )
+    return () => {
+      current = false
+    }
+  }, [data])
+  return found
+}
+
 /** Écran « Vérifier » : incohérences de dates et de liens, fiches en double. */
 export default function CheckPage() {
   const { data, index } = useTree()
@@ -53,6 +71,7 @@ export default function CheckPage() {
 
   const issues = issuesOf(data)
   const pairs = duplicatesOf(data)
+  const documents = useDuplicateDocuments(data)
   const hiddenIssues = useDismissed(data.tree.id, 'incoherences')
   const hiddenPairs = useDismissed(data.tree.id, 'doublons')
 
@@ -155,7 +174,7 @@ export default function CheckPage() {
           </button>
           <button role="tab" aria-selected={tab === 'doublons'} className={tab === 'doublons' ? 'on' : ''} onClick={() => choose('doublons')}>
             {tab === 'doublons' && <Icon name="check" size={18} />}
-            Doublons possibles ({pairCount})
+            Doublons possibles ({pairCount + documents.length})
           </button>
         </div>
 
@@ -181,12 +200,13 @@ export default function CheckPage() {
               Fiches qui semblent décrire la même personne : même nom à l’orthographe près, mêmes prénoms, dates compatibles.
               Comparez-les côte à côte avant de les fusionner.
             </p>
+            <DuplicateDocuments groups={documents} />
             {visiblePairs.length ? (
               <ul className="check-list">{visiblePairs.map(pairItem)}</ul>
             ) : (
               <div className="empty-state">
                 <Icon name="group" size={48} />
-                <h2>Aucun doublon trouvé</h2>
+                <h2>{documents.length ? 'Aucune personne en double' : 'Aucun doublon trouvé'}</h2>
                 <p>Aucune paire de fiches ne se ressemble assez pour être la même personne.</p>
               </div>
             )}

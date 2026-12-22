@@ -752,9 +752,10 @@ mod tests {
 
     type Store = std::sync::Arc<std::sync::Mutex<(HashMap<String, FakeFile>, u32)>>;
 
+    // une vraie empreinte : avec une simple somme d'octets, deux dates différentes se confondaient parfois
     fn fake_json(f: &FakeFile, id: &str) -> Value {
         json!({ "id": id, "name": f.name, "mimeType": f.mime, "parents": f.parents,
-                "appProperties": f.props, "md5Checksum": format!("{}-{}", f.content.len(), f.content.iter().map(|b| *b as u32).sum::<u32>()) })
+                "appProperties": f.props, "md5Checksum": b64url(&Sha256::digest(&f.content)) })
     }
 
     fn fake_handle(store: &Store, method: &str, target: &str, body: &[u8], port: u16) -> (u16, Vec<(String, String)>, Vec<u8>) {
@@ -930,8 +931,6 @@ mod tests {
         assert_eq!(drive.push(&mb).await.unwrap(), 1); // appareil.json de B
 
         // A modifie : envoi dans la copie locale puis sur Drive ; B reçoit (aperçu d'abord)
-        // (la date d'appareil.json est à la seconde près : sans cette attente, il serait réécrit à l'identique)
-        tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
         history::record(&mut a, "Fiche", "local", |c| {
             db::update_person(c, &p.id, json!({ "first_names": "Jean-Pierre" }).as_object().unwrap())
         })

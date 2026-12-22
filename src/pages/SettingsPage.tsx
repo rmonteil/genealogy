@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
@@ -16,7 +16,6 @@ const THEMES: Array<{ value: Theme; label: string }> = [
 
 export default function SettingsPage() {
   const { treeId } = useParams()
-  const navigate = useNavigate()
   const { snackbar } = useUi()
   const updates = useUpdates()
   const checking = updates.state.step === 'checking'
@@ -37,7 +36,7 @@ export default function SettingsPage() {
 
   return (
     <>
-      <TopAppBar title={isSite ? 'Affichage' : 'Réglages'} onBack={treeId ? undefined : () => navigate('/')} />
+      <TopAppBar title={isSite ? 'Affichage' : 'Réglages'} backTo={treeId ? undefined : '/'} />
       <main className="page narrow">
         {treeId && !isSite && (
           <>

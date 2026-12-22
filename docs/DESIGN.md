@@ -17,6 +17,9 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
 - **Titres** : le titre de l'écran reprend le mot de l'onglet. Un écran dont la barre d'app est une recherche passe
   quand même `title` à `<TopAppBar>` (titre caché pour les lecteurs d'écran).
   Chaque écran commence par une `<TopAppBar>` ; un écran enfant (fiche) a une flèche de retour, jamais de lien « ← Retour ».
+- **Retour** (`src/lib/navigation.tsx`) : la flèche ramène à l'écran d'où l'on vient ; `backTo` ne sert que si
+  l'application s'est ouverte directement sur l'écran. Choisir une personne dans un dessin est une étape de l'historique
+  (`useTrail`), avec « Revenir à… » (`<VisitedTrail>`) au-dessus. Changer une vue ou un filtre n'en est pas une (`replace`).
 - **Fiches** : s'ouvrent en lecture (seulement les informations connues) ; « Modifier » (crayon) dans la barre d'app,
   actions rares ou destructrices dans le menu ⋮.
 - **Confirmations** : dialogue M3 (`useUi().confirm`) avec un verbe précis ; messages brefs en snackbar
@@ -31,7 +34,8 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
   tenir le nom entier dans son cadre ; pas de « … » ni de `line-clamp` sur un nom de personne.
 - **Carte** (`src/lib/geocode.ts`) : un lieu n'est cherché que dans le pays et la région écrits ; une position moins précise
   (commune à la place du hameau) est signalée. Si la recherche change, augmenter `GEOCODE_METHOD`.
-- **Choisir une personne** : `<PersonPicker>` (recherche et accès rapide aux proches).
+- **Choisir une personne** : `<PersonPicker>` (recherche et accès rapide aux proches), jamais un `<select>` de tout l'arbre.
+- **Images** : `thumbnailUrl` dans les listes et les cartes, l'original seulement dans la visionneuse.
 - **Choix exclusif** : `.segmented` ; filtres : `.chip` ; listes : `.list` > `.list-item`.
 
 ## Écarts assumés par rapport à Robliv (public âgé)

@@ -1,23 +1,26 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import {
   claudeStatus,
+  isMobile,
   isSite,
   listDocumentReadings,
   guessKind,
   MAX_FILE_MB,
   openDocument,
   saveDocumentCopy,
+  thumbnailUrl,
   uploadDocument,
 } from '../lib/api'
 import { fullName } from '../lib/family'
 import { useDocumentUrls, useTree } from '../lib/TreeContext'
 import type { DocumentKind, DocumentRow } from '../lib/types'
 import Icon from './Icon'
+import ImageZoom from './ImageZoom'
 import type { IconName } from './icons'
 import Modal from './Modal'
 import ReadingDialog from './ReadingDialog'
 import { useChangePreview } from './ChangePreview'
-import { personLabel } from './PersonCard'
+import PersonPicker from './PersonPicker'
 import { useUi } from './ui'
 
 export const kindLabels: Record<DocumentKind, string> = {
@@ -41,7 +44,6 @@ const isPdf = (d: DocumentRow) => d.mime_type === 'application/pdf'
 // Grille de documents
 // ---------------------------------------------------------------------
 export function DocumentGrid({ documents, emptyText }: { documents: DocumentRow[]; emptyText?: string }) {
-  const urls = useDocumentUrls(documents.filter(isImage).map((d) => d.storage_path))
   const [open, setOpen] = useState<string | null>(null)
   const current = documents.find((d) => d.id === open)
   if (!documents.length) return <p className="supporting-text">{emptyText ?? 'Aucun document pour le moment.'}</p>
@@ -52,8 +54,8 @@ export function DocumentGrid({ documents, emptyText }: { documents: DocumentRow[
           <li key={d.id}>
             <button className="doc-tile" onClick={() => setOpen(d.id)} title={d.title || undefined}>
               <span className="doc-thumb">
-                {isImage(d) && urls[d.storage_path] ? (
-                  <img src={urls[d.storage_path]} alt="" loading="lazy" />
+                {isImage(d) ? (
+                  <img src={thumbnailUrl(d.storage_path, 640)} alt="" loading="lazy" decoding="async" />
                 ) : (
                   <Icon name={isPdf(d) && d.kind === 'autre' ? 'pdf' : kindIcon[d.kind]} size={48} />
                 )}
@@ -83,7 +85,8 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
   const [kind, setKind] = useState(doc.kind)
   const [docDate, setDocDate] = useState(doc.doc_date)
   const [description, setDescription] = useState(doc.description)
-  const [addId, setAddId] = useState('')
+  const [zooming, setZooming] = useState(false)
+  const [picking, setPicking] = useState(false)
   const [reading, setReading] = useState(false)
   const [claude, setClaude] = useState(false)
   const [saved, setSaved] = useState(0)
@@ -94,9 +97,6 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
   }, [doc, reading])
 
   const linked = data.documentPersons.filter((dp) => dp.document_id === doc.id).map((dp) => dp.person_id)
-  const others = data.persons
-    .filter((p) => !linked.includes(p.id))
-    .sort((a, b) => fullName(a).localeCompare(fullName(b), 'fr'))
 
   async function save() {
     if (await change(`Document « ${doc.title || 'Sans titre'} »`, [{ op: 'update_document', id: doc.id, values: { title, kind, doc_date: docDate, description } }])) setEditing(false)
@@ -116,7 +116,11 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
       <div className="viewer">
         <div className="viewer-media">
           {!url && <p className="supporting-text">Chargement…</p>}
-          {url && isImage(doc) && <img src={url} alt={doc.title} />}
+          {url && isImage(doc) && (
+            <button className="viewer-image" onClick={() => setZooming(true)} aria-label="Voir l’image en grand" title="Voir l’image en grand">
+              <img src={url} alt={doc.title} />
+            </button>
+          )}
           {url && isPdf(doc) && <iframe src={url} title={doc.title} />}
           {url && !isImage(doc) && !isPdf(doc) && (
             <div className="doc-placeholder">
@@ -124,6 +128,12 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
             </div>
           )}
           <div className="form-actions">
+            {url && isImage(doc) && (
+              <button className="primary" onClick={() => setZooming(true)}>
+                <Icon name="zoom-in" />
+                Voir en grand
+              </button>
+            )}
             {(claude || saved > 0) && (
               <button className="tonal" onClick={() => setReading(true)}>
                 <Icon name="description" />
@@ -132,7 +142,7 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
             )}
             <button onClick={() => openDocument(doc).catch((e: Error) => snackbar(e.message))}>
               <Icon name="open" />
-              {isSite ? 'Ouvrir en grand' : 'Ouvrir avec l’ordinateur'}
+              {isSite ? 'Ouvrir dans un onglet' : isMobile ? 'Ouvrir avec une application' : 'Ouvrir avec l’ordinateur'}
             </button>
             <button
               onClick={async () => {
@@ -216,21 +226,11 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
             ))}
             {!linked.length && <span className="supporting-text">Personne pour l’instant</span>}
           </div>
-          {canEdit && others.length > 0 && (
-            <div className="inline-form">
-              <label className="field">
-                <span>Ajouter une personne</span>
-                <select value={addId} onChange={(e) => setAddId(e.target.value)}>
-                  <option value="">Choisir…</option>
-                  {others.map((p) => <option key={p.id} value={p.id}>{personLabel(p)}</option>)}
-                </select>
-              </label>
-              <button className="tonal" disabled={!addId} onClick={async () => {
-                  if (await change(`Document « ${doc.title || 'Sans titre'} » rattaché à ${fullName(index.byId.get(addId))}`, [{ op: 'link_document', document_id: doc.id, person_id: addId }])) setAddId('')
-                }}>
-                Ajouter
-              </button>
-            </div>
+          {canEdit && (
+            <button className="tonal" onClick={() => setPicking(true)}>
+              <Icon name="person-add" />
+              Ajouter une personne
+            </button>
           )}
 
           {canEdit && !editing && (
@@ -247,6 +247,19 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
           )}
         </div>
       </div>
+      {zooming && url && <ImageZoom src={url} title={doc.title || 'Document'} onClose={() => setZooming(false)} />}
+      {picking && (
+        <PersonPicker
+          title="Qui est concerné ?"
+          currentId={linked[0]}
+          onClose={() => setPicking(false)}
+          onPick={(id) => {
+            setPicking(false)
+            if (linked.includes(id)) snackbar(`${fullName(index.byId.get(id))} est déjà dans la liste.`)
+            else void change(`Document « ${doc.title || 'Sans titre'} » rattaché à ${fullName(index.byId.get(id))}`, [{ op: 'link_document', document_id: doc.id, person_id: id }])
+          }}
+        />
+      )}
       {reading && <ReadingDialog doc={doc} canEdit={canEdit} onClose={() => setReading(false)} />}
     </Modal>
   )

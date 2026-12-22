@@ -8,6 +8,25 @@ export type Measure = (text: string, size: number, bold: boolean) => number
 let context: CanvasRenderingContext2D | null | undefined
 let family = ''
 
+/**
+ * Largeurs déjà mesurées, par police : les mêmes prénoms et noms reviennent sans cesse, et mesurer est lent.
+ * Chaque taille est mesurée : sous Linux, la largeur affichée n'est pas proportionnelle à la taille (jusqu'à 15 % d'écart).
+ */
+const measured = new Map<string, Map<string, number>>()
+
+function widthAt(context: CanvasRenderingContext2D, text: string, size: number, bold: boolean): number {
+  const font = `${bold ? 600 : 400} ${size}px ${family}`
+  let widths = measured.get(font)
+  if (!widths) measured.set(font, (widths = new Map()))
+  let width = widths.get(text)
+  if (width === undefined) {
+    context.font = font
+    width = context.measureText(text).width
+    widths.set(text, width)
+  }
+  return width
+}
+
 /** Largeur réelle à l'écran ; hors navigateur (tests), une estimation. */
 const measureOnScreen: Measure = (text, size, bold) => {
   if (context === undefined) {
@@ -15,8 +34,7 @@ const measureOnScreen: Measure = (text, size, bold) => {
     if (context) family = getComputedStyle(document.body).fontFamily
   }
   if (!context) return text.length * size * 0.6
-  context.font = `${bold ? 600 : 400} ${size}px ${family}`
-  return context.measureText(text).width
+  return widthAt(context, text, size, bold)
 }
 
 /** Morceaux que le navigateur peut séparer d'un retour à la ligne : après un espace, un tiret ou une barre. */
@@ -66,19 +84,29 @@ export const SAFETY = 0.97
 /** Plus grande taille à laquelle tous les blocs, l'un sous l'autre, tiennent en entier dans le cadre ; null si aucune. */
 export function fitText(blocks: Block[], frame: Frame, measure: Measure = measureOnScreen): number | null {
   const width = frame.width * SAFETY
-  for (let size = frame.from; size >= frame.to; size -= 1) {
+  const fits = (size: number) => {
     let height = 0
     for (const b of blocks) {
       if (!b.text) continue
       const s = size * (b.scale ?? 1)
       const lines = wrap(b.text, width, s, b.bold ?? false, measure)
-      if (lines === null) {
-        height = Infinity
-        break
-      }
+      if (lines === null) return false
       height += lines.length * s * frame.lineHeight
+      if (height > frame.height) return false
     }
-    if (height <= frame.height) return size
+    return true
   }
-  return null
+  if (fits(frame.from)) return frame.from
+  // par moitiés plutôt que taille après taille : trois ou quatre essais au lieu d'une quinzaine
+  let best: number | null = null
+  let low = 1
+  let high = Math.floor(frame.from - frame.to)
+  while (low <= high) {
+    const step = (low + high) >> 1
+    if (fits(frame.from - step)) {
+      best = frame.from - step
+      high = step - 1
+    } else low = step + 1
+  }
+  return best
 }

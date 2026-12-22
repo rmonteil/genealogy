@@ -1,10 +1,12 @@
 import { useChangePreview } from '../components/ChangePreview'
 import { previewValidateHypothesis } from '../lib/changes'
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon'
 import type { IconName } from '../components/icons'
 import Modal from '../components/Modal'
+import { personLabel } from '../components/PersonCard'
+import PersonPicker from '../components/PersonPicker'
 import PersonSearch from '../components/PersonSearch'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
@@ -17,12 +19,12 @@ import {
   deleteDocument,
   deleteFind,
   deleteHypothesis,
-  documentUrl,
   guessKind,
   loadWorkspace,
   MAX_FILE_MB,
   openDocument,
   openLink,
+  thumbnailUrl,
   updateCandidate,
   updateFind,
   updateHypothesis,
@@ -276,7 +278,7 @@ function FindCard({ find, hypothesis, onEdit, onAttach, onChanged }: { find: Fin
       </header>
       {doc && (
         <button className="ws-doc" onClick={() => openDocument(doc).catch((e: Error) => snackbar(e.message))} title="Ouvrir avec l’ordinateur">
-          {isImage ? <img src={documentUrl(doc.storage_path)} alt="" loading="lazy" /> : <Icon name={doc.mime_type === 'application/pdf' ? 'pdf' : 'attach'} size={40} />}
+          {isImage ? <img src={thumbnailUrl(doc.storage_path, 640)} alt="" loading="lazy" decoding="async" /> : <Icon name={doc.mime_type === 'application/pdf' ? 'pdf' : 'attach'} size={40} />}
           <span>Ouvrir le document</span>
         </button>
       )}
@@ -732,7 +734,7 @@ function HypothesisDialog({ hypothesis, onClose, onSaved }: { hypothesis?: Hypot
   const [notes, setNotes] = useState(hypothesis?.notes ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const persons = useMemo(() => [...data.persons].sort((a, b) => fullName(a).localeCompare(fullName(b), 'fr')), [data.persons])
+  const [picking, setPicking] = useState(false)
   const subject = index.byId.get(personId)
   const suggested = subject && relation !== 'autre' ? `Qui est ${relationPhrase(relation, fullName(subject))} ?` : ''
 
@@ -762,18 +764,20 @@ function HypothesisDialog({ hypothesis, onClose, onSaved }: { hypothesis?: Hypot
     <Modal title={hypothesis ? 'Modifier l’hypothèse' : 'Nouvelle hypothèse'} onClose={onClose} wide>
       <form className="stack" onSubmit={submit}>
         <div className="grid-2">
-          <label className="field">
+          <div className="field">
             <span>Qui cherchez-vous à compléter ?</span>
-            <select value={personId} onChange={(e) => setPersonId(e.target.value)}>
-              <option value="">Personne en particulier</option>
-              {persons.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {fullName(p)}
-                  {lifeSpan(p) ? ` (${lifeSpan(p)})` : ''}
-                </option>
-              ))}
-            </select>
-          </label>
+            <span className="picked-person">
+              <strong>{subject ? personLabel(subject) : 'Aucune personne choisie'}</strong>
+              <button type="button" className="tonal" onClick={() => setPicking(true)}>
+                {subject ? 'Changer' : 'Choisir…'}
+              </button>
+              {subject && (
+                <button type="button" className="icon-button" aria-label="Ne viser personne en particulier" title="Ne viser personne en particulier" onClick={() => setPersonId('')}>
+                  <Icon name="close" />
+                </button>
+              )}
+            </span>
+          </div>
           {personId && (
             <label className="field">
               <span>Ce que vous cherchez</span>
@@ -805,6 +809,17 @@ function HypothesisDialog({ hypothesis, onClose, onSaved }: { hypothesis?: Hypot
           </button>
         </div>
       </form>
+      {picking && (
+        <PersonPicker
+          title="Qui cherchez-vous à compléter ?"
+          currentId={personId || undefined}
+          onClose={() => setPicking(false)}
+          onPick={(id) => {
+            setPersonId(id)
+            setPicking(false)
+          }}
+        />
+      )}
     </Modal>
   )
 }

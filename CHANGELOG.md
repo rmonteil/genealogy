@@ -2,6 +2,23 @@
 
 ## 0.9.0
 
+Revenir en arrière
+- **Arbre** et **Lignées** : quand on choisit une personne, un bouton **Revenir à…** apparaît au-dessus du dessin, avec les
+  dernières personnes vues. Un appui suffit pour retourner à l'une d'elles ou à la personne principale.
+- Dans toute l'application, la flèche en haut à gauche ramène à l'écran d'où l'on vient. Le bouton retour du téléphone,
+  Alt + ← et le bouton « précédent » de la souris font pareil. On retrouve la page là où on l'avait laissée.
+
+Plus rapide
+- **Documents** : la page défile et se filtre bien plus vite, car les photos y sont affichées en vignettes. Les originaux
+  ne changent pas.
+- **Vérifier**, **Sources** et la liste Sosa s'ouvrent plus vite, et l'arbre reste déplié quand on revient d'une fiche.
+
+Plus simple à utiliser
+- **Voir en grand** : une photo ou un acte s'ouvre sur toute la fenêtre, pour l'agrandir et le parcourir.
+- Pour choisir une personne (document, piste de recherche, proche déjà dans l'arbre), on tape son nom au lieu de
+  parcourir une liste de toute la famille.
+- Si un écran ne peut pas s'afficher, un message l'explique et permet de réessayer, au lieu d'une fenêtre vide.
+
 Imprimer l'arbre sur plusieurs feuilles A4
 - **Découvrir › Imprimer l'arbre**, ou menu ⋮ d'une fiche : **Imprimer sa branche…**
 - On choisit tout l'arbre, toute une branche (avec oncles, cousins et conjoints), les ancêtres, les descendants, ou les deux,

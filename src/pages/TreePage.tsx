@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import AddRelativeDialog from '../components/AddRelativeDialog'
 import Avatar from '../components/Avatar'
@@ -11,24 +11,34 @@ import ProbableLegend from '../components/ProbableLegend'
 import { useProbable } from '../components/sources'
 import TimeAxis, { TimeLines } from '../components/TimeAxis'
 import TopAppBar from '../components/TopAppBar'
+import VisitedTrail from '../components/VisitedTrail'
 import { useChangePreview } from '../components/ChangePreview'
 import { birthYears } from '../lib/birthYears'
 import { newId } from '../lib/changes'
 import { fullName, lifeSpan, yearOf } from '../lib/family'
 import { CARD_H, CARD_W, ROW, computeLayout, type LayoutNode, type PlaceholderKind } from '../lib/layout'
 import type { CardDetail } from '../components/PersonCard'
+import { useTrail } from '../lib/navigation'
 import { useTree } from '../lib/TreeContext'
 import { listTrees } from '../lib/api'
 import { cardZoom, getTreeArrangement, setTreeArrangement, type TreeArrangement } from '../lib/preferences'
+import { perTree } from '../lib/perTree'
 import { computeTimeLayout, tickStep, ticks, YEAR_H } from '../lib/timeLayout'
 import { intersects, offsetX, useZoomPan, visibleRect } from '../lib/useZoomPan'
 import { PROBABLE_HELP } from '../lib/proof'
+import type { Person } from '../lib/types'
 
 /** assez petit pour voir d'un coup un arbre de plusieurs milliers de personnes */
 const TREE_MIN_ZOOM = 0.03
 /** générations affichées d'emblée au-dessus et au-dessous de la personne centrale */
 const ANCESTORS = 4
 const DESCENDANTS = 3
+
+/** années de naissance, estimées ou non : gardées tant que l'arbre ne change pas */
+const yearsOf = perTree(birthYears)
+
+/** branches dépliées, gardées le temps d'ouvrir une fiche */
+let unfolded: { treeId: string; expanded: ReadonlySet<string>; all: boolean } = { treeId: '', expanded: new Set(), all: false }
 
 const ARRANGEMENTS: Array<{ value: TreeArrangement; label: string }> = [
   { value: 'generations', label: 'Générations' },
@@ -52,7 +62,7 @@ export default function TreePage() {
   const { data, index, canEdit, documentsOf } = useTree()
   const { change } = useChangePreview()
   const probable = useProbable()
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const navigate = useNavigate()
   const [recenter, setRecenter] = useState(0)
   // plusieurs arbres : le nom de l'arbre ouvert et un retour vers « Mes arbres » en tête du panneau
@@ -72,12 +82,16 @@ export default function TreePage() {
 
   // quelques générations autour de la personne, puis chaque branche se déplie d'un appui (ou tout l'arbre d'un coup) ;
   // seules les cartes proches de la zone visible sont dessinées, même pour des milliers de personnes
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
-  const [unfoldAll, setUnfoldAll] = useState(false)
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => (unfolded.treeId === data.tree.id ? unfolded.expanded : new Set()))
+  const [unfoldAll, setUnfoldAll] = useState(() => unfolded.treeId === data.tree.id && unfolded.all)
+  // en revenant d'une fiche, l'arbre est déplié comme on l'a laissé
+  useEffect(() => {
+    unfolded = { treeId: data.tree.id, expanded, all: unfoldAll }
+  }, [data.tree.id, expanded, unfoldAll])
   // hauteur des cartes : une rangée par génération, ou l'année de naissance (échelle de temps à gauche)
   const [arrangement, setArrangement] = useState<TreeArrangement>(getTreeArrangement)
   const byDates = arrangement === 'dates'
-  const years = useMemo(() => (byDates ? birthYears(index) : null), [byDates, index])
+  const years = byDates ? yearsOf(index) : null
   const layout = useMemo(() => {
     if (!focusId) return null
     const opts = {
@@ -91,19 +105,25 @@ export default function TreePage() {
   const keepInPlace = useRef<{ personId: string; sx: number; sy: number } | null>(null)
 
   const { zoom, zoomRef, zoomAt, resetZoom, panHandlers, view } = useZoomPan(scroller, layout?.width, { minZoom: TREE_MIN_ZOOM, baseZoom: cardZoom() })
-  const area = layout && view.width ? visibleRect(view, zoom, layout.width) : null
-  const shownNodes = layout ? (area ? layout.nodes.filter((n) => intersects(area, n.x - CARD_W / 2, n.y, CARD_W, CARD_H)) : []) : []
+  const area = useMemo(() => (layout && view.width ? visibleRect(view, zoom, layout.width) : null), [layout, view, zoom])
+  const shownNodes = useMemo(
+    () => (layout && area ? layout.nodes.filter((n) => intersects(area, n.x - CARD_W / 2, n.y, CARD_W, CARD_H)) : []),
+    [layout, area],
+  )
   // personnes encore repliées (un ancêtre commun à deux branches repliées compte deux fois : ordre de grandeur)
-  const folded = layout ? layout.nodes.reduce((s, n) => s + (n.moreUp ?? 0) + (n.moreDown ?? 0), 0) : 0
+  const folded = useMemo(() => (layout ? layout.nodes.reduce((s, n) => s + (n.moreUp ?? 0) + (n.moreDown ?? 0), 0) : 0), [layout])
   // de loin, des cartes simplifiées : moins d'éléments à dessiner, et un nom lisible plus longtemps
   // (sans les cases « Ajouter… » ni leurs traits)
   const detail: CardDetail = zoom >= 0.5 ? 'full' : zoom >= 0.2 ? 'name' : 'dot'
-  const shownEdges =
-    layout && area
-      ? layout.edges.filter(
-          (e) => (detail === 'full' || e.persons.length === 2) && intersects(area, e.box[0], e.box[1], e.box[2], e.box[3]),
-        )
-      : []
+  const shownEdges = useMemo(
+    () =>
+      layout && area
+        ? layout.edges.filter(
+            (e) => (detail === 'full' || e.persons.length === 2) && intersects(area, e.box[0], e.box[1], e.box[2], e.box[3]),
+          )
+        : [],
+    [layout, area, detail],
+  )
 
   const scale = layout?.scale
   const marks = useMemo(() => {
@@ -158,7 +178,8 @@ export default function TreePage() {
     })
   }, [layout, recenter, zoomRef])
 
-  const setFocus = (id: string) => setParams({ p: id })
+  const trail = useTrail(index, focusId)
+  const setFocus = (id: string) => trail.visit(id, `?p=${id}`)
   /** Déplie la branche au-dessus (ancêtres) ou au-dessous (descendants) d'une carte, sans bouger la vue. */
   const unfold = (n: LayoutNode) => {
     const el = scroller.current
@@ -172,7 +193,14 @@ export default function TreePage() {
     }
     setExpanded((s) => new Set(s).add(n.personId!))
   }
-  const openPerson = (id: string) => navigate(`/arbre/${data.tree.id}/personne/${id}`)
+  // appuis sur les cartes : fonctions stables, pour ne redessiner que les cartes qui changent
+  const actions = { pick: (n: LayoutNode) => (n.isFocus ? navigate(`/arbre/${data.tree.id}/personne/${n.personId}`) : setFocus(n.personId!)), unfold }
+  const latest = useRef(actions)
+  useLayoutEffect(() => {
+    latest.current = actions
+  })
+  const onPick = useCallback((n: LayoutNode) => latest.current.pick(n), [])
+  const onUnfold = useCallback((n: LayoutNode) => latest.current.unfold(n), [])
 
   if (!focus || !layout) {
     return <FirstPerson />
@@ -326,6 +354,7 @@ export default function TreePage() {
         </aside>
 
         <div className={`tree-stage${scale ? ' has-axis' : ''}`}>
+          <VisitedTrail focusId={focus.id} trail={trail} onHome={setFocus} />
           {scale && <TimeAxis marks={marks} scroller={scroller} />}
           <div
             className="tree-canvas"
@@ -358,40 +387,21 @@ export default function TreePage() {
                     />
                   ))}
                 </svg>
-                {shownNodes.map((n) => {
-                  const style = { left: n.x - CARD_W / 2, top: n.y, width: CARD_W, height: CARD_H }
-                  if (n.placeholder && detail !== 'full') return null
-                  if (n.placeholder) {
-                    const ph = n.placeholder
-                    return (
-                      <button key={n.key} className="placeholder-card" style={style} onClick={() => setAdding(ph)}>
-                        <Icon name={placeholderIcon[ph.kind]} size={28} />
-                        {placeholderText[ph.kind]}
-                      </button>
-                    )
-                  }
-                  const p = index.byId.get(n.personId!)!
-                  return (
-                    <Fragment key={n.key}>
-                      <PersonCard
-                        person={p}
-                        focus={n.isFocus}
-                        probable={probable.has(p.id)}
-                        detail={detail}
-                        dating={n.dating}
-                        style={style}
-                        onClick={() => (n.isFocus ? openPerson(p.id) : setFocus(p.id))}
-                      />
-                      {n.dating && detail === 'full' && <DatingTag dating={n.dating} person={p} x={n.x - CARD_W / 2} y={n.y} />}
-                      {n.moreUp && (
-                        <UnfoldButton up count={n.moreUp} node={n} far={detail !== 'full'} name={fullName(p)} onClick={() => unfold(n)} />
-                      )}
-                      {n.moreDown && (
-                        <UnfoldButton count={n.moreDown} node={n} far={detail !== 'full'} name={fullName(p)} onClick={() => unfold(n)} />
-                      )}
-                    </Fragment>
-                  )
-                })}
+                {shownNodes.map((n) =>
+                  n.placeholder ? (
+                    detail === 'full' && <AddCard key={n.key} node={n} onAdd={setAdding} />
+                  ) : (
+                    <NodeCard
+                      key={n.key}
+                      node={n}
+                      person={index.byId.get(n.personId!)!}
+                      probable={probable.has(n.personId!)}
+                      detail={detail}
+                      onPick={onPick}
+                      onUnfold={onUnfold}
+                    />
+                  ),
+                )}
               </div>
             </div>
           </div>
@@ -409,6 +419,46 @@ export default function TreePage() {
     </main>
   )
 }
+
+const cardStyle = (n: LayoutNode) => ({ left: n.x - CARD_W / 2, top: n.y, width: CARD_W, height: CARD_H })
+
+/** Une personne de l'arbre avec ses boutons « déplier » : redessinée seulement si elle change, pas à chaque déplacement. */
+const NodeCard = memo(function NodeCard({
+  node: n,
+  person: p,
+  probable,
+  detail,
+  onPick,
+  onUnfold,
+}: {
+  node: LayoutNode
+  person: Person
+  probable: boolean
+  detail: CardDetail
+  onPick: (n: LayoutNode) => void
+  onUnfold: (n: LayoutNode) => void
+}) {
+  const far = detail !== 'full'
+  return (
+    <>
+      <PersonCard person={p} focus={n.isFocus} probable={probable} detail={detail} dating={n.dating} style={cardStyle(n)} onClick={() => onPick(n)} />
+      {n.dating && !far && <DatingTag dating={n.dating} person={p} x={n.x - CARD_W / 2} y={n.y} />}
+      {n.moreUp && <UnfoldButton up count={n.moreUp} node={n} far={far} name={fullName(p)} onClick={() => onUnfold(n)} />}
+      {n.moreDown && <UnfoldButton count={n.moreDown} node={n} far={far} name={fullName(p)} onClick={() => onUnfold(n)} />}
+    </>
+  )
+})
+
+/** Case « Ajouter le père », « Ajouter un enfant »… */
+const AddCard = memo(function AddCard({ node, onAdd }: { node: LayoutNode; onAdd: (what: { kind: PlaceholderKind; relativeId: string }) => void }) {
+  const ph = node.placeholder!
+  return (
+    <button className="placeholder-card" style={cardStyle(node)} onClick={() => onAdd(ph)}>
+      <Icon name={placeholderIcon[ph.kind]} size={28} />
+      {placeholderText[ph.kind]}
+    </button>
+  )
+})
 
 /**
  * Bouton « déplier » au-dessus (ancêtres) ou au-dessous (descendants) d'une carte repliée :

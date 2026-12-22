@@ -67,7 +67,7 @@ export default function MergePage() {
   if (!keep || !other || keep.id === other.id) {
     return (
       <>
-        <TopAppBar title="Fusionner deux fiches" onBack={() => navigate(`${treeUrl}/verifier?vue=doublons`)} />
+        <TopAppBar title="Fusionner deux fiches" backTo={`${treeUrl}/verifier?vue=doublons`} />
         <main className="page">
           <p className="supporting-text">Une des deux fiches n’existe plus.</p>
         </main>
@@ -131,7 +131,7 @@ export default function MergePage() {
 
   return (
     <>
-      <TopAppBar title="Fusionner deux fiches" onBack={() => navigate(-1)} />
+      <TopAppBar title="Fusionner deux fiches" backTo={`${treeUrl}/verifier?vue=doublons`} />
       <main className="page narrow merge-page">
         <p className="supporting-text">
           Si ces deux fiches décrivent bien la même personne, on n’en garde qu’une. Pour chaque information qui diffère,

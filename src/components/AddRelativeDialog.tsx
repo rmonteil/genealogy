@@ -2,12 +2,16 @@ import { useMemo, useState } from 'react'
 import { newId, type Op } from '../lib/changes'
 import { fullName, isDescendant, lifeSpan, orderedParents, partners } from '../lib/family'
 import type { PlaceholderKind } from '../lib/layout'
+import { searchPersons } from '../lib/personSearch'
 import { useTree } from '../lib/TreeContext'
 import type { PersonInput } from '../lib/types'
 import { useChangePreview } from './ChangePreview'
 import Icon from './Icon'
 import Modal from './Modal'
 import PersonForm, { emptyPerson } from './PersonForm'
+
+/** personnes affichées dans « Déjà dans l'arbre » ; au-delà, on invite à taper un nom */
+const LIMIT = 60
 
 interface Props {
   kind: PlaceholderKind
@@ -40,16 +44,22 @@ export default function AddRelativeDialog({ kind, relativeId, onClose, onDone }:
   const relPartners = partners(index, relativeId)
   const [otherParent, setOtherParent] = useState<string>(relPartners.length === 1 ? relPartners[0] : '')
 
+  // calculé seulement pour « Déjà dans l'arbre » ; les conjoints sont recalculés ici pour ne pas tout refaire à chaque lettre tapée
   const candidates = useMemo(() => {
+    if (mode !== 'existing') return []
+    const mates = partners(index, relativeId)
+    const byName = new Intl.Collator('fr').compare
     return data.persons
       .filter((p) => p.id !== relativeId)
       .filter((p) => {
         if (kind === 'father' || kind === 'mother') return !isDescendant(index, relativeId, p.id)
         if (kind === 'child') return !isDescendant(index, p.id, relativeId) && !(index.parentsOf.get(relativeId) ?? []).includes(p.id)
-        return !relPartners.includes(p.id)
+        return !mates.includes(p.id)
       })
-      .sort((a, b) => fullName(a).localeCompare(fullName(b), 'fr'))
-  }, [data.persons, index, kind, relativeId, relPartners])
+      .sort((a, b) => byName(fullName(a), fullName(b)))
+  }, [data.persons, index, kind, relativeId, mode])
+  const [q, setQ] = useState('')
+  const found = useMemo(() => (q.trim() ? searchPersons(candidates, q) : candidates), [candidates, q])
 
   const initial: PersonInput =
     kind === 'father'
@@ -113,7 +123,7 @@ export default function AddRelativeDialog({ kind, relativeId, onClose, onDone }:
         </label>
       )}
 
-      {candidates.length > 0 && (
+      {data.persons.length > 1 && (
         <div className="segmented" role="radiogroup" aria-label="Qui ajouter">
           <button role="radio" aria-checked={mode === 'new'} className={mode === 'new' ? 'on' : ''} onClick={() => setMode('new')}>
             {mode === 'new' && <Icon name="check" size={18} />}
@@ -130,9 +140,22 @@ export default function AddRelativeDialog({ kind, relativeId, onClose, onDone }:
         <PersonForm key={otherParent} initial={initial} submitLabel="Ajouter" onSubmit={createNew} onCancel={onClose} />
       ) : (
         <div className="stack">
+          <label className="search-bar">
+            <Icon name="search" />
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Nom, prénom ou lieu"
+              aria-label="Rechercher une personne"
+              autoComplete="off"
+              autoFocus
+            />
+          </label>
+          {found.length === 0 && <p className="supporting-text" role="status">Aucune personne trouvée.</p>}
           <ul className="list pick-list" role="radiogroup" aria-label="Choisir la personne">
-            {candidates.map((p) => (
-              <li key={p.id}>
+            {found.slice(0, LIMIT).map((p) => (
+              <li key={p.id} role="presentation">
                 <button role="radio" aria-checked={existingId === p.id} className={existingId === p.id ? 'list-item on' : 'list-item'} onClick={() => setExistingId(p.id)}>
                   <span className="text">
                     <span className="headline">{fullName(p)}</span>
@@ -143,6 +166,11 @@ export default function AddRelativeDialog({ kind, relativeId, onClose, onDone }:
               </li>
             ))}
           </ul>
+          {found.length > LIMIT && (
+            <p className="supporting-text">
+              {found.length} personnes possibles, les {LIMIT} premières sont affichées. Tapez un nom pour trouver la bonne.
+            </p>
+          )}
           {error && <p className="error-text">{error}</p>}
           <div className="form-actions">
             <button className="text" onClick={onClose}>Annuler</button>

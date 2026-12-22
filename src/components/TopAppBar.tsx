@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { useGoBack } from '../lib/navigation'
 import Icon from './Icon'
 
 /**
@@ -7,16 +8,18 @@ import Icon from './Icon'
  */
 export default function TopAppBar({
   title,
-  onBack,
+  backTo,
   actions,
   children,
 }: {
   title?: string
-  onBack?: () => void
+  /** montre la flèche « Retour » : elle ramène à l'écran d'où l'on vient, ou ici si l'on n'en a pas quitté d'autre */
+  backTo?: string
   actions?: ReactNode
   /** contenu libre à la place du titre (barre de recherche) ; le titre reste alors pour les lecteurs d'écran */
   children?: ReactNode
 }) {
+  const goBack = useGoBack(backTo ?? '/')
   const [scrolled, setScrolled] = useState(false)
   useEffect(() => {
     const update = () => setScrolled(scrollY > 4)
@@ -28,8 +31,8 @@ export default function TopAppBar({
     // recherche + boutons : sur téléphone, la recherche passe sur une seconde ligne et le titre réapparaît
     <header className={['app-bar', scrolled && 'scrolled', children && actions && 'split'].filter(Boolean).join(' ')}>
       <div className="app-bar-row">
-        {onBack && (
-          <button className="icon-button nav-icon" onClick={onBack} aria-label="Retour" title="Retour">
+        {backTo !== undefined && (
+          <button className="icon-button nav-icon" onClick={goBack} aria-label="Retour" title="Retour">
             <Icon name="back" />
           </button>
         )}

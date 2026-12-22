@@ -157,6 +157,15 @@ export function documentUrl(storagePath: string): string {
   return isDesktop ? convertFileSrc(storagePath, 'doc') : ''
 }
 
+/** Taille des vignettes (plus grand côté, en pixels), voir src-tauri/src/thumbs.rs. */
+export type ThumbSize = 320 | 640
+
+/** Petite version d'une photo ou d'un acte, pour les listes et les portraits (site familial : l'image entière). */
+export function thumbnailUrl(storagePath: string, size: ThumbSize): string {
+  const url = documentUrl(storagePath)
+  return url && !isSite ? `${url}?mini=${size}` : url
+}
+
 /** Site familial : ouvre une adresse dans un nouvel onglet du navigateur. */
 function openInBrowser(url: string): Promise<void> {
   window.open(url, '_blank', 'noopener')

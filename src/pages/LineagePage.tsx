@@ -8,12 +8,14 @@ import PersonSearch from '../components/PersonSearch'
 import ProbableLegend from '../components/ProbableLegend'
 import { useProbable } from '../components/sources'
 import TopAppBar from '../components/TopAppBar'
+import VisitedTrail from '../components/VisitedTrail'
 import { BOX_H, BOX_W, computeChart, computeFan, fanRadii, FAN_SPAN, polar, sectorPath, type ChartLayout, type FanSlot } from '../lib/chartLayout'
 import { fullName, lifeSpan, partners, yearOf, type FamilyIndex } from '../lib/family'
 import { completeness, generationName, implexes, sosaList, sosaRelation, type SosaEntry } from '../lib/sosa'
 import { cardZoom, getTextSize, TEXT_SIZES } from '../lib/preferences'
 import { PROBABLE_HELP } from '../lib/proof'
 import { fitText, SAFETY, wrap, type Block } from '../lib/textFit'
+import { useTrail } from '../lib/navigation'
 import { useTree } from '../lib/TreeContext'
 import type { Person } from '../lib/types'
 import { intersects, useZoomPan, visibleRect, type ViewRect } from '../lib/useZoomPan'
@@ -36,7 +38,7 @@ const num = (key: string, fallback: number) => Number(localStorage.getItem(key) 
 export default function LineagePage() {
   const { data, index } = useTree()
   const probable = useProbable()
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const navigate = useNavigate()
   const view = (VIEWS.find((v) => v.id === params.get('v'))?.id ?? 'eventail') as View
   const [fanGens, setFanGens] = useState(() => num('gen.fan', 4))
@@ -45,8 +47,6 @@ export default function LineagePage() {
   const [descGens, setDescGens] = useState(() => num('gen.desc', 10))
 
   const [picking, setPicking] = useState(false)
-  const rootId = data.tree.root_person_id
-  const root = rootId ? index.byId.get(rootId) : undefined
 
   const requested = params.get('p')
   const focusId =
@@ -55,9 +55,13 @@ export default function LineagePage() {
     data.persons[0]?.id
   const focus = focusId ? index.byId.get(focusId) : undefined
 
+  const trail = useTrail(index, focusId)
   const go = (next: { v?: View; p?: string }) => {
     const p = next.p ?? focusId
-    setParams({ v: next.v ?? view, ...(p ? { p } : {}) })
+    const search = `?${new URLSearchParams({ v: next.v ?? view, ...(p ? { p } : {}) })}`
+    if (p && p !== focusId) trail.visit(p, search)
+    // changer de vue n'est pas une étape : « Revenir à… » ramène toujours à la personne d'avant
+    else navigate({ search }, { replace: true, state: trail.state })
   }
   const openPerson = (id: string) => navigate(`/arbre/${data.tree.id}/personne/${id}`)
   const pick = (id: string) => (id === focusId ? openPerson(id) : go({ p: id }))
@@ -95,6 +99,7 @@ export default function LineagePage() {
         probable={probable}
         onPick={pick}
         onSearch={(id) => go({ p: id })}
+        top={<VisitedTrail focusId={focus.id} trail={trail} onHome={(id) => go({ p: id })} />}
       >
         <aside className="side-pane">
           <div className="focus-summary">
@@ -107,12 +112,6 @@ export default function LineagePage() {
             <Icon name="swap" />
             Changer de personne
           </button>
-          {root && root.id !== focus.id && (
-            <button className="text" onClick={() => go({ p: root.id })}>
-              <Icon name="home" />
-              Revenir à {fullName(root)}
-            </button>
-          )}
           <div className="lineage-views" role="tablist" aria-label="Choix de la vue">
             {VIEWS.map((v) => (
               <button
@@ -203,6 +202,7 @@ function Drawing({
   probable,
   onPick,
   onSearch,
+  top,
   children,
 }: {
   view: View
@@ -214,6 +214,8 @@ function Drawing({
   probable: Set<string>
   onPick: (id: string) => void
   onSearch: (id: string) => void
+  /** au-dessus du dessin : retour aux personnes vues avant */
+  top: ReactNode
   children: ReactNode
 }) {
   const { index } = useTree()
@@ -297,6 +299,8 @@ function Drawing({
       </TopAppBar>
       <div className="tree-page">
         {children}
+        <div className="tree-stage">
+        {top}
         {size ? (
           <div className="tree-canvas" ref={scroller} {...panHandlers}>
             <div style={{ width: size.width * zoom, height: size.height * zoom, minWidth: '100%', minHeight: '100%', position: 'relative' }}>
@@ -312,6 +316,7 @@ function Drawing({
         ) : (
           <SosaView rootId={focusId} probable={probable} />
         )}
+        </div>
       </div>
     </>
   )

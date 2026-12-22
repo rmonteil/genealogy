@@ -1,5 +1,5 @@
 import { useDeferredValue, useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import MosaicPreview from '../components/print/MosaicPreview'
 import PersonSearch from '../components/PersonSearch'
@@ -58,7 +58,6 @@ function Segmented<T extends string>({ label, options, value, onChange }: {
 export default function PrintPage() {
   const { data, index } = useTree()
   const { snackbar } = useUi()
-  const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const requested = params.get('p')
   const focusId =
@@ -144,7 +143,7 @@ export default function PrintPage() {
   if (!focus || !layout) {
     return (
       <>
-        <TopAppBar title="Imprimer l’arbre" onBack={() => navigate(-1)} />
+        <TopAppBar title="Imprimer l’arbre" backTo={`/arbre/${data.tree.id}/decouvrir`} />
         <main className="page narrow">
           <p className="supporting-text">Ajoutez une personne à l’arbre pour pouvoir l’imprimer.</p>
         </main>
@@ -154,7 +153,7 @@ export default function PrintPage() {
 
   return (
     <>
-      <TopAppBar title="Imprimer l’arbre" onBack={() => navigate(-1)} />
+      <TopAppBar title="Imprimer l’arbre" backTo={`/arbre/${data.tree.id}/decouvrir`} />
       <main className="page print-page">
         <aside className="print-options">
           <div className="field">

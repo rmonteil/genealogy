@@ -45,7 +45,7 @@ export default function KinshipPage() {
 
   return (
     <>
-      <TopAppBar title="Lien de parenté" onBack={() => navigate(`${treeUrl}/decouvrir`)} />
+      <TopAppBar title="Lien de parenté" backTo={`${treeUrl}/decouvrir`} />
       <main className="page narrow kinship-page">
         <p className="supporting-text padded">Choisissez deux personnes de l’arbre : l’application trouve leur lien et leur ancêtre commun.</p>
         <div className="kin-slots">

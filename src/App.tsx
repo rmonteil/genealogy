@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, HashRouter, Link, Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom'
+import ErrorScreen from './components/ErrorScreen'
 import Icon from './components/Icon'
 import Modal from './components/Modal'
 import type { IconName } from './components/icons'
@@ -7,6 +8,7 @@ import { UiProvider } from './components/ui'
 import { installRipple } from './lib/ripple'
 import { isDesktop, isSite } from './lib/api'
 import { siteBundle } from './lib/site'
+import { useBrowserNavigation } from './lib/navigation'
 import { TreeProvider } from './lib/TreeContext'
 import { UpdateProvider } from './lib/updates'
 import UpdateBanner from './components/UpdateBanner'
@@ -101,6 +103,7 @@ function SiteApp() {
 }
 
 function AppRoutes() {
+  useBrowserNavigation()
   return (
     <Routes>
       <Route index element={<TreesPage />} />
@@ -199,7 +202,9 @@ function TreeRoute() {
           <MoreDestinations base={base} active={active} />
         </nav>
         <div className="content" id="contenu" tabIndex={-1}>
-          <Outlet />
+          <ErrorScreen home={base}>
+            <Outlet />
+          </ErrorScreen>
         </div>
       </div>
       <SyncBanner />

@@ -38,7 +38,7 @@ export default function TimelinePage() {
   if (!person) {
     return (
       <>
-        <TopAppBar title="Frise introuvable" onBack={() => navigate(treeUrl)} />
+        <TopAppBar title="Frise introuvable" backTo={treeUrl} />
         <main className="page"><p className="supporting-text padded">Cette personne n’existe pas ou a été supprimée.</p></main>
       </>
     )
@@ -62,7 +62,7 @@ export default function TimelinePage() {
 
   return (
     <>
-      <TopAppBar title={`La vie de ${fullName(person)}`} onBack={() => navigate(`${treeUrl}/personne/${person.id}`)} />
+      <TopAppBar title="Frise de sa vie" backTo={`${treeUrl}/personne/${person.id}`} />
       <main className="page narrow timeline-page">
         <header className="timeline-head">
           <Avatar person={person} size={72} />

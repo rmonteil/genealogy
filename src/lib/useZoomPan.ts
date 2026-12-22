@@ -43,6 +43,9 @@ export function intersects(r: ViewRect, x: number, y: number, w: number, h: numb
   return x + w >= r.left && x <= r.right && y + h >= r.top && y <= r.bottom
 }
 
+/** part de la fenêtre dont il faut se déplacer pour recalculer ce qui est visible (moins que la marge de `visibleRect`) */
+const VIEW_STEP = 0.2
+
 /** distance (px) au-delà de laquelle un appui devient un déplacement (et non un clic) */
 const DRAG_THRESHOLD = 6
 
@@ -64,7 +67,7 @@ interface Options {
  *   Brancher `panHandlers` sur la zone (qui doit avoir `touch-action: none`).
  *
  * `contentWidth` : largeur du dessin à l'échelle 1 (undefined tant que la zone n'est pas affichée).
- * `view` : position et taille de la zone, mises à jour au défilement (pour n'afficher que ce qui est visible).
+ * `view` : position et taille de la zone, à un cinquième de fenêtre près (pour n'afficher que ce qui est visible).
  */
 export function useZoomPan(scroller: RefObject<HTMLElement | null>, contentWidth: number | undefined, options: Options = {}) {
   const minZoom = options.minZoom ?? MIN_ZOOM
@@ -155,10 +158,12 @@ export function useZoomPan(scroller: RefObject<HTMLElement | null>, contentWidth
     const el = scroller.current
     if (!el) return
     let frame = 0
+    // un petit déplacement ne change rien : `visibleRect` dessine déjà une demi-fenêtre de plus de chaque côté
+    const near = (a: number, b: number, size: number) => Math.abs(a - b) <= size * VIEW_STEP
     const read = () => {
       frame = 0
       setView((v) =>
-        v.scrollLeft === el.scrollLeft && v.scrollTop === el.scrollTop && v.width === el.clientWidth && v.height === el.clientHeight
+        v.width === el.clientWidth && v.height === el.clientHeight && near(v.scrollLeft, el.scrollLeft, v.width) && near(v.scrollTop, el.scrollTop, v.height)
           ? v
           : { scrollLeft: el.scrollLeft, scrollTop: el.scrollTop, width: el.clientWidth, height: el.clientHeight },
       )

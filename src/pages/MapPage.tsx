@@ -12,11 +12,16 @@ import { forgetPlace, listPlaces, saveFoundPlace, searchPlace, setPlace, tileUrl
 import { fullName, yearOf } from '../lib/family'
 import { GEOCODE_METHOD, isStale, locate, parsePlace, parseWithTree, suggest, usualCountries, type Search } from '../lib/geocode'
 import { ancestorsOf, EVENT_LABEL, placeGroups, placeKey, yearsOf, type EventKind, type PlaceGroup } from '../lib/places'
+import { perTree } from '../lib/perTree'
 import { isSite } from '../lib/site'
 import { useTree } from '../lib/TreeContext'
+import type { TreeData } from '../lib/types'
 
 const KINDS: EventKind[] = ['naissance', 'mariage', 'deces']
 const KIND_FILTER_LABEL: Record<EventKind, string> = { naissance: 'Naissances', mariage: 'Mariages', deces: 'Décès' }
+
+/** tous les lieux de l'arbre : gardés tant que l'arbre ne change pas */
+const groupsOf = perTree((data: TreeData) => placeGroups(data))
 
 /** Les hameaux d'une même commune posent les mêmes questions : on ne les envoie qu'une fois. */
 const asked = new Map<string, ReturnType<Search>>()
@@ -58,7 +63,7 @@ export default function MapPage() {
   const root = data.tree.root_person_id ? index.byId.get(data.tree.root_person_id) : undefined
 
   // tous les lieux de l'arbre (pour les chercher une fois pour toutes)
-  const allGroups = useMemo(() => placeGroups(data), [data])
+  const allGroups = groupsOf(data)
   // lieux affichés selon les filtres
   const groups = useMemo(() => {
     const only = scope === 'ancetres' && root ? ancestorsOf(index, root.id) : undefined
@@ -67,7 +72,8 @@ export default function MapPage() {
       .filter((g) => g.events.length > 0)
   }, [data, index, root, scope, kinds])
 
-  const located = groups.filter((g) => places.get(g.key)?.lat != null)
+  // mémorisé : les ronds de la carte ne sont refaits que si ces lieux changent, pas à chaque affichage du panneau
+  const located = useMemo(() => groups.filter((g) => places.get(g.key)?.lat != null), [groups, places])
   const missing = groups.filter((g) => places.get(g.key)?.status === 'introuvable')
   const waiting = groups.filter((g) => !places.has(g.key))
 
@@ -136,6 +142,8 @@ export default function MapPage() {
     // fond simplifié du monde, toujours disponible sans Internet. Il a son propre plan, sous celui
     // des tuiles : sinon ses pays opaques recouvrent la carte détaillée et la terre reste un aplat gris.
     m.createPane('fond-simple').style.zIndex = '150'
+    // dessiné sur un canevas : des milliers de points de côtes en SVG ralentissaient chaque déplacement
+    const simple = L.canvas({ pane: 'fond-simple' })
     let gone = false
     void import('world-atlas/countries-50m.json').then((mod) => {
       // l'écran a pu être quitté avant la fin du chargement
@@ -145,6 +153,8 @@ export default function MapPage() {
       L.geoJSON(feature(t, t.objects.countries) as GeoJSON.FeatureCollection, {
         interactive: false,
         pane: 'fond-simple',
+        // accepté par Leaflet pour chaque pays, mais absent de ses types
+        ...({ renderer: simple } as object),
         style: { color: cssVar('--md-outline'), weight: 0.8, fillColor: cssVar('--md-surface-container-highest'), fillOpacity: 1 },
       }).addTo(m)
     })

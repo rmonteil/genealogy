@@ -69,7 +69,7 @@ export default function StatsPage() {
 
   return (
     <>
-      <TopAppBar title="Statistiques" onBack={() => navigate(`${treeUrl}/decouvrir`)} />
+      <TopAppBar title="Statistiques" backTo={`${treeUrl}/decouvrir`} />
       <main className="page stats-page">
         <section className="stats-scope card" aria-label="Personnes comptées">
           <div className="segmented" role="radiogroup" aria-label="Personnes comptées">

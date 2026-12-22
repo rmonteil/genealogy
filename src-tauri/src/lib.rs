@@ -1,7 +1,8 @@
 //! Arbre de famille : application de bureau locale.
 //! Les données restent sur l'ordinateur, dans le dossier de données de l'application :
 //! - `genealogie.sqlite3` : la base ;
-//! - `documents/` : photos et documents.
+//! - `documents/` : photos et documents ;
+//! - `vignettes/` : petites copies des images, refaites au besoin.
 
 mod apk;
 mod archive;
@@ -25,6 +26,7 @@ mod site;
 mod pdf;
 mod storage;
 mod sync;
+mod thumbs;
 mod update;
 mod workspace;
 
@@ -33,7 +35,7 @@ use percent_encoding::percent_decode_str;
 use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::{Map, Value};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 use tauri::{ipc::Request, Manager, State};
 use tauri_plugin_opener::OpenerExt;
@@ -42,6 +44,8 @@ pub struct AppState {
     conn: Mutex<Connection>,
     data_dir: PathBuf,
     docs_dir: PathBuf,
+    /// vignettes des images (cache, voir thumbs.rs)
+    thumbs_dir: PathBuf,
     tiles_dir: PathBuf,
     /// une seule synchronisation Google Drive à la fois
     drive_lock: tokio::sync::Mutex<()>,
@@ -104,6 +108,7 @@ fn delete_tree(state: S, id: String) -> Res<()> {
     if let Some(dir) = storage::resolve(&state.docs_dir, &id) {
         let _ = std::fs::remove_dir_all(dir);
     }
+    thumbs::forget_tree(&state.thumbs_dir, &id);
     Ok(())
 }
 
@@ -858,22 +863,27 @@ async fn sync_join_drive(state: S<'_>, folder_id: String, tree_id: String, devic
     Ok(tree)
 }
 
-// ---------- Fichiers servis à l'interface : doc://localhost/<chemin de stockage> ----------
-fn serve_document(app: &tauri::AppHandle, uri_path: &str) -> tauri::http::Response<Vec<u8>> {
+// ---------- Fichiers servis à l'interface : doc://localhost/<chemin de stockage>[?mini=<taille>] ----------
+fn serve_document(docs_dir: &Path, thumbs_dir: &Path, uri: &tauri::http::Uri) -> tauri::http::Response<Vec<u8>> {
     let not_found = || tauri::http::Response::builder().status(404).body(Vec::new()).unwrap();
-    let state = app.state::<AppState>();
-    let Ok(rel) = percent_decode_str(uri_path.trim_start_matches('/')).decode_utf8() else {
+    let Ok(rel) = percent_decode_str(uri.path().trim_start_matches('/')).decode_utf8() else {
         return not_found();
     };
-    let Some(path) = storage::resolve(&state.docs_dir, &rel) else {
+    let Some(path) = storage::resolve(docs_dir, &rel) else {
         return not_found();
     };
-    match std::fs::read(&path) {
-        Ok(bytes) => tauri::http::Response::builder()
-            .header("Content-Type", storage::mime_from_ext(&rel))
+    let found = |mime: &str, bytes: Vec<u8>| {
+        tauri::http::Response::builder()
+            .header("Content-Type", mime)
             .header("Cache-Control", "private, max-age=31536000, immutable")
             .body(bytes)
-            .unwrap(),
+            .unwrap()
+    };
+    if let Some((bytes, mime)) = thumbs::size_from_query(uri.query()).and_then(|size| thumbs::thumbnail(thumbs_dir, &rel, &path, size)) {
+        return found(mime, bytes);
+    }
+    match std::fs::read(&path) {
+        Ok(bytes) => found(storage::mime_from_ext(&rel), bytes),
         Err(_) => not_found(),
     }
 }
@@ -893,7 +903,12 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_fs::init())
-        .register_uri_scheme_protocol("doc", |ctx, request| serve_document(ctx.app_handle(), request.uri().path()))
+        // lecture (et vignettes) hors du fil de l'interface : une grande image ne fige plus la fenêtre
+        .register_asynchronous_uri_scheme_protocol("doc", |ctx, request, responder| {
+            let state = ctx.app_handle().state::<AppState>();
+            let (docs_dir, thumbs_dir) = (state.docs_dir.clone(), state.thumbs_dir.clone());
+            tauri::async_runtime::spawn_blocking(move || responder.respond(serve_document(&docs_dir, &thumbs_dir, request.uri())));
+        })
         // tuiles de la carte : tuile://localhost/<z>/<x>/<y>.png, gardées en cache sur l'ordinateur
         .register_asynchronous_uri_scheme_protocol("tuile", |ctx, request, responder| {
             let tiles_dir = ctx.app_handle().state::<AppState>().tiles_dir.clone();
@@ -918,6 +933,7 @@ pub fn run() {
                 conn: Mutex::new(conn),
                 // fond OSM France (noms en français) ; l'ancien dossier « tuiles » (fond international) n'est plus lu
                 tiles_dir: data_dir.join("tuiles-fr"),
+                thumbs_dir: data_dir.join("vignettes"),
                 data_dir,
                 docs_dir,
                 drive_lock: tokio::sync::Mutex::new(()),

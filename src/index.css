@@ -1460,6 +1460,11 @@ dialog[open] {
   .shell .content > main.page.person-page {
     max-width: 72rem;
   }
+
+  /* l'aperçu avant impression prend la place qui reste */
+  .shell .content > main.page.print-page {
+    max-width: 96rem;
+  }
 }
 
 /* ---------- Espace de travail (trouvailles et hypothèses) ---------- */

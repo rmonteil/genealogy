@@ -752,9 +752,10 @@ mod tests {
 
     type Store = std::sync::Arc<std::sync::Mutex<(HashMap<String, FakeFile>, u32)>>;
 
+    // une vraie empreinte : avec une simple somme d'octets, deux dates différentes se confondaient parfois
     fn fake_json(f: &FakeFile, id: &str) -> Value {
         json!({ "id": id, "name": f.name, "mimeType": f.mime, "parents": f.parents,
-                "appProperties": f.props, "md5Checksum": format!("{}-{}", f.content.len(), f.content.iter().map(|b| *b as u32).sum::<u32>()) })
+                "appProperties": f.props, "md5Checksum": b64url(&Sha256::digest(&f.content)) })
     }
 
     fn fake_handle(store: &Store, method: &str, target: &str, body: &[u8], port: u16) -> (u16, Vec<(String, String)>, Vec<u8>) {

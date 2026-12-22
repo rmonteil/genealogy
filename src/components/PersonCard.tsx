@@ -4,6 +4,7 @@ import { CARD_H, CARD_W, type Dating } from '../lib/layout'
 import { getTextSize, TEXT_SIZES } from '../lib/preferences'
 import { PROBABLE_HELP } from '../lib/proof'
 import { fitText, type Frame } from '../lib/textFit'
+import { datingText } from '../lib/timeLayout'
 import type { Person } from '../lib/types'
 import Avatar from './Avatar'
 import Icon from './Icon'
@@ -27,14 +28,6 @@ const datingHelp: Record<Dating['kind'], string> = {
   approx: 'Date de naissance approximative : la place de la carte l’est aussi.',
   estimated: 'Date de naissance inconnue : place estimée d’après les dates de sa famille.',
   shifted: 'Les dates de cette personne et de ses proches ne vont pas ensemble : la carte a été décalée.',
-}
-
-function datingText({ kind, year }: Dating, person: Person): string {
-  if (kind === 'approx') return `vers ${year}`
-  if (kind === 'shifted') return 'Dates à vérifier'
-  // personne peut-être vivante : on n'écrit pas d'âge deviné
-  if (!person.is_deceased && year > new Date().getFullYear() - 100) return 'Sans date'
-  return `${year} ?`
 }
 
 // Cadres disponibles pour le nom, en accord avec .person-card (src/index.css) : marges de 12 × 10 px, bord de 2 px

@@ -19,6 +19,18 @@ Plus simple à utiliser
   parcourir une liste de toute la famille.
 - Si un écran ne peut pas s'afficher, un message l'explique et permet de réessayer, au lieu d'une fenêtre vide.
 
+Imprimer l'arbre sur plusieurs feuilles A4
+- **Découvrir › Imprimer l'arbre**, ou menu ⋮ d'une fiche : **Imprimer sa branche…**
+- On choisit tout l'arbre, toute une branche (avec oncles, cousins et conjoints), les ancêtres, les descendants, ou les deux,
+  rangés par générations ou par dates.
+- L'arbre est réparti sur des feuilles A4 ordinaires à coller ensemble. **Plus petit** et **Plus grand** changent le nombre
+  de feuilles ; les feuilles vides ne sont pas imprimées.
+- L'**aperçu** montre l'arbre assemblé avec le bord des feuilles, puis chaque feuille telle qu'elle sortira de l'imprimante.
+- Chaque feuille dit où couper et où coller ; une feuille « Plan d'assemblage » montre la place de chacune.
+- Un très grand arbre peut être coupé en groupes numérotés qui se renvoient l'un à l'autre : environ trois fois moins de feuilles.
+- L'impression sur une seule feuille, du A4 à l'affiche A0, est toujours là.
+- Sur téléphone, **Imprimer ou partager…** ouvre le menu habituel avec le PDF.
+
 Des liens de parenté qui ne se perdent plus
 - Arbre : quand une personne est l'ancêtre de deux branches (mariage entre cousins, par exemple), le lien avec tous ses
   enfants est maintenant dessiné. Le second trait est bleu, et la légende l'explique.

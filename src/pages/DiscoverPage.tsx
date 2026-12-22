@@ -119,7 +119,7 @@ export default function DiscoverPage() {
               <span className="list-icon"><Icon name="print" /></span>
               <span className="text">
                 <span className="headline">Imprimer l’arbre</span>
-                <span className="supporting">En PDF, du A4 à la grande affiche</span>
+                <span className="supporting">Tout l’arbre ou une branche, sur des feuilles A4 à assembler ou en affiche</span>
               </span>
             </button>
           </li>}

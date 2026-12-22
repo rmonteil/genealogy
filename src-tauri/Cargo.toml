@@ -32,6 +32,8 @@ sha2 = "0.11"
 base64 = "0.22"
 regex = "1"
 svg2pdf = { version = "0.13", default-features = false, features = ["text", "image"] }
+# plusieurs feuilles dans un même PDF (même version que svg2pdf)
+pdf-writer = "0.12"
 tauri-plugin-fs = "2"
 # vignettes des photos et des actes
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp", "tiff"] }

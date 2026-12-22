@@ -5,7 +5,7 @@ import DateHeatmap from '../components/DateHeatmap'
 import Icon from '../components/Icon'
 import PersonPicker from '../components/PersonPicker'
 import TopAppBar from '../components/TopAppBar'
-import { branchMembers, restrictTree, SCOPES, type BranchScope } from '../lib/branch'
+import { bloodline, restrictTree, SCOPES, type BranchScope } from '../lib/branch'
 import { fullName, lifeSpan } from '../lib/family'
 import { computeStats, type Count } from '../lib/stats'
 import { useTree } from '../lib/TreeContext'
@@ -34,6 +34,13 @@ function Bars({ rows, unit = '' }: { rows: Count[]; unit?: string }) {
   )
 }
 
+/** Qui est compté : seulement la famille par le sang (`bloodline`), au contraire d'une branche envoyée. */
+const BLOOD_HELP: Record<BranchScope, string> = {
+  ancetres: 'ses parents, ses grands-parents, et ainsi de suite.',
+  famille: 'ses ancêtres et tous leurs descendants (oncles, tantes, cousins, enfants…). Les conjoints ne sont pas comptés.',
+  descendants: 'ses enfants, ses petits-enfants, et ainsi de suite. Les conjoints ne sont pas comptés.',
+}
+
 const genNames = ['parents', 'grands-parents', 'arrière-grands-parents']
 
 /**
@@ -50,7 +57,7 @@ export default function StatsPage() {
   const branchId = branchPerson?.id
   const scope = (Object.keys(SCOPES) as BranchScope[]).find((s) => s === params.get('s')) ?? 'famille'
   const data = useMemo(
-    () => (branchId ? restrictTree(tree, branchMembers(index, branchId, scope)) : tree),
+    () => (branchId ? restrictTree(tree, bloodline(index, branchId, scope)) : tree),
     [tree, index, branchId, scope],
   )
   const treeRoot = tree.tree.root_person_id && index.byId.has(tree.tree.root_person_id) ? tree.tree.root_person_id : null
@@ -109,7 +116,7 @@ export default function StatsPage() {
                 ))}
               </div>
               <p className="supporting-text" aria-live="polite">
-                {plural(s.persons, 'personne')}{'\u00a0'}: {fullName(branchPerson)}, {SCOPES[scope].help}
+                {plural(s.persons, 'personne')}{'\u00a0'}: {fullName(branchPerson)}, {BLOOD_HELP[scope]}
               </p>
             </>
           )}

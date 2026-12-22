@@ -1,5 +1,11 @@
 # Nouveautés
 
+## À venir
+
+Correction
+- **Statistiques** d'une branche : les conjoints ne sont plus comptés, seulement la famille par le sang. Leurs mariages
+  avec quelqu'un de la branche restent comptés.
+
 ## 0.9.1
 
 Des noms écrits comme dans les documents

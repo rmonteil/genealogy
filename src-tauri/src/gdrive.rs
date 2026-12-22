@@ -930,6 +930,8 @@ mod tests {
         assert_eq!(drive.push(&mb).await.unwrap(), 1); // appareil.json de B
 
         // A modifie : envoi dans la copie locale puis sur Drive ; B reçoit (aperçu d'abord)
+        // (la date d'appareil.json est à la seconde près : sans cette attente, il serait réécrit à l'identique)
+        tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
         history::record(&mut a, "Fiche", "local", |c| {
             db::update_person(c, &p.id, json!({ "first_names": "Jean-Pierre" }).as_object().unwrap())
         })

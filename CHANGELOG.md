@@ -1,6 +1,6 @@
 # Nouveautés
 
-## À venir
+## 0.10.0
 
 Des raccourcis au clic droit
 - Partout où une personne est affichée (arbre, lignées, recherche, documents, carte, statistiques, fiches…), un **clic droit**
@@ -20,6 +20,10 @@ Personnes remarquables
 Métiers regroupés
 - **Statistiques** : « cultivateur », « cultivatrice » et « cultivateur propriétaire » comptent pour un seul métier. Un appui
   sur le métier montre comment il est écrit sur les fiches, qui ne changent pas.
+
+Sur téléphone et en très gros texte
+- **Statistiques** : prénoms, métiers et lieux sont écrits en entier, au-dessus de leur barre.
+- Les menus ⋮ ne dépassent plus de l'écran.
 
 Correction
 - **Statistiques** d'une branche : les conjoints ne sont plus comptés, seulement la famille par le sang. Leurs mariages

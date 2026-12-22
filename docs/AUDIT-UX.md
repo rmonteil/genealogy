@@ -270,3 +270,19 @@ dates, affiche), axe-core sans alerte, aucun débordement, aucun texte de moins 
 | P2 | Numéros des feuilles posés sur les cartes dans l'aperçu | Plus petits, dans le coin de la feuille |
 | P1 | Traits d’union passant derrière les cartes d’oncles et de cousins | Le trait du couple passe sous la rangée |
 | P2 | Croix de repère superposées dans les coins | Écartées des coins |
+
+# Contrôle avant la 0.10.0
+
+22 décembre 2026. Arbre réel (1 360 personnes), 24 écrans dans cinq réglages (clair, sombre, 800 × 600 en texte « Énorme »,
+téléphone de 360 px, téléphone sombre et « Énorme »), avec axe-core : aucune alerte, aucune page qui déborde, aucun texte
+de moins de 14 px. Clic droit, clavier et glisser vérifiés aussi dans WebKitGTK.
+
+| | Constat | Correction |
+|---|---|---|
+| P1 | Menu ⋮ de la fiche coupé à gauche sur téléphone en texte « Énorme » | Largeur limitée à l'écran, libellés sur deux lignes si besoin |
+| P1 | Statistiques sur téléphone : libellés coupés (« Cultivateu-r », lieux avec « … ») | Libellé entier au-dessus de sa barre |
+| P1 | Personnes remarquables sur téléphone : les raisons remplissaient l'écran avant la première personne | Une seule ligne qui défile |
+| P2 | Double-clic sur « Plus d'actions » : le deuxième clic tombait sur « Supprimer » | Le deuxième clic est ignoré |
+| P2 | Deux-points seul en début de ligne dans les chiffres | Espace insécable |
+
+Laissés tels quels : les cases du calendrier des dates, et les titres d'écran coupés sur téléphone en texte « Énorme ».

@@ -163,7 +163,7 @@ export default function StatsPage() {
           {s.oldestBirth && (
             <button className="stat-tile" {...personTarget(s.oldestBirth.person.id)} onClick={() => navigate(`${treeUrl}/personne/${s.oldestBirth!.person.id}`)}>
               <span className="stat-number">{s.oldestBirth.year}</span>
-              <span className="stat-label">naissance la plus ancienne : {fullName(s.oldestBirth.person)}</span>
+              <span className="stat-label">naissance la plus ancienne{'\u00a0'}: {fullName(s.oldestBirth.person)}</span>
             </button>
           )}
           <div className="stat-tile">

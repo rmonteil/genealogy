@@ -176,3 +176,19 @@ Contrôles : axe-core, débordements, textes de moins de 14 px, boutons de moins
 
 Laissé tel quel : les cases de la grille « Les dates qui reviennent » (19 à 25 px, voulu, le détail s'affiche en texte)
 et les liens de la mention OpenStreetMap.
+
+# Audit avant la 0.7.0
+
+22 décembre 2026. 23 vues, arbre réel (1 288 personnes), interface dans Chromium et cœur Rust simulé, mêmes cinq réglages et
+mêmes contrôles que pour la 0.5.0.
+
+| | Constat | Correction |
+|---|---|---|
+| P0 | Arbre par dates ouvert directement : les années de l'axe restaient en haut de l'arbre (une personne née en 1987 en face de 1847) | L'axe suit le défilement dès le premier affichage (`TimeAxis`) |
+| P1 | Histoire de vie, téléphone : une adresse internet dans les notes élargissait la page (505 px pour 360) | Coupure des mots trop longs |
+| P1 | Frise : adresse longue dans la description d'un acte, titres coupés | Colonne bornée, coupure des mots trop longs |
+| P2 | Frise : transcription entière d'un acte (plus d'un écran) | Quatre lignes ; la carte ouvre l'acte |
+| P2 | Fiche, téléphone et texte « Énorme » : « Arrière-grand-mère de… » coupé des deux côtés | Le texte passe à la ligne |
+
+Laissé tel quel : les cases de la grille des dates (voulu) et, dans l'éventail, les noms abrégés à l'écran mais lus en
+entier par les lecteurs d'écran (axe-core signale l'écart).

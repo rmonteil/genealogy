@@ -124,6 +124,8 @@ button.timeline-card:hover {
 .timeline-text {
   display: grid;
   gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .timeline-title {
@@ -138,6 +140,15 @@ button.timeline-card:hover {
 .timeline-detail {
   font: var(--md-body-medium);
   color: var(--md-on-surface-variant);
+}
+
+/* une transcription d'acte fait des dizaines de lignes : le début suffit, on touche la carte pour ouvrir l'acte */
+.kind-document .timeline-detail {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
 }
 
 .kind-histoire .timeline-card {

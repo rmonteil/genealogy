@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 
 export interface TimeMark {
   year: number
@@ -9,7 +9,8 @@ export interface TimeMark {
 /** Colonne des années à gauche de l'arbre : elle suit le défilement vertical et reste visible sur les côtés. */
 export default function TimeAxis({ marks, scroller }: { marks: TimeMark[]; scroller: RefObject<HTMLElement | null> }) {
   const inner = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
+  // useEffect, pas useLayoutEffect : au premier affichage, la zone qui défile vient après l'axe et n'existe pas encore
+  useEffect(() => {
     const el = scroller.current
     if (!el) return
     const follow = () => {

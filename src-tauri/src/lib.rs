@@ -5,6 +5,7 @@
 
 mod apk;
 mod archive;
+mod branch;
 mod dates;
 mod db;
 mod files;
@@ -15,6 +16,7 @@ mod reading;
 mod history;
 mod places;
 mod merge;
+mod share;
 mod sources;
 mod sources_import;
 mod site;
@@ -563,6 +565,14 @@ async fn export_gedcom(app: tauri::AppHandle, state: S<'_>, tree_id: String, des
     files::write_to(&app, &dest, |d| archive::export_gedcom(&*state.db()?, &tree_id, d))
 }
 
+/// Visionneuse du site familial, construite avec l'interface (npm run build) et embarquée avec elle.
+fn site_viewer(app: &tauri::AppHandle) -> String {
+    app.asset_resolver()
+        .get("site-familial.txt".into())
+        .map(|a| String::from_utf8_lossy(&a.bytes).into_owned())
+        .unwrap_or_default()
+}
+
 #[tauri::command(rename_all = "snake_case")]
 async fn export_site(
     app: tauri::AppHandle,
@@ -571,13 +581,52 @@ async fn export_site(
     dest: String,
     options: site::SiteOptions,
 ) -> Res<site::SiteSummary> {
-    // la visionneuse est construite avec l'interface (npm run build) et embarquée avec elle
-    let viewer = app
-        .asset_resolver()
-        .get("site-familial.txt".into())
-        .map(|a| String::from_utf8_lossy(&a.bytes).into_owned())
-        .unwrap_or_default();
+    let viewer = site_viewer(&app);
     files::write_to(&app, &dest, |d| site::export_site(&*state.db()?, &state.docs_dir, &tree_id, d, options, &viewer))
+}
+
+// ---------- Envoyer une branche (voir src-tauri/src/branch.rs) ----------
+#[tauri::command(rename_all = "snake_case")]
+async fn preview_branch(state: S<'_>, tree_id: String, options: branch::BranchOptions) -> Res<branch::BranchSummary> {
+    branch::preview(&*state.db()?, &tree_id, &options)
+}
+
+/// Enregistre la branche à l'endroit choisi.
+#[tauri::command(rename_all = "snake_case")]
+async fn export_branch(
+    app: tauri::AppHandle,
+    state: S<'_>,
+    tree_id: String,
+    dest: String,
+    options: branch::BranchOptions,
+) -> Res<branch::BranchSummary> {
+    let viewer = site_viewer(&app);
+    files::write_to(&app, &dest, |d| branch::export(&*state.db()?, &state.docs_dir, &tree_id, d, &options, &viewer))
+}
+
+/// Sur téléphone : prépare la branche puis ouvre le menu « Partager » (e-mail, messages, Drive…).
+#[tauri::command(rename_all = "snake_case")]
+async fn share_branch(
+    app: tauri::AppHandle,
+    state: S<'_>,
+    tree_id: String,
+    file_name: String,
+    options: branch::BranchOptions,
+) -> Res<branch::BranchSummary> {
+    let viewer = site_viewer(&app);
+    let path = share::prepare_path(&app.path().app_cache_dir().map_err(err)?, &file_name)?;
+    let summary = branch::export(&*state.db()?, &state.docs_dir, &tree_id, &path, &options, &viewer)?;
+    share::share_file(&app, &path, &summary.name)?;
+    Ok(summary)
+}
+
+/// Montre un fichier qui vient d'être enregistré, dans le gestionnaire de fichiers de l'ordinateur.
+#[tauri::command(rename_all = "snake_case")]
+fn show_in_folder(app: tauri::AppHandle, path: PathBuf) -> Res<()> {
+    if !path.is_file() {
+        return Err("Ce fichier a été déplacé ou supprimé.".into());
+    }
+    app.opener().reveal_item_in_dir(path).map_err(err)
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -832,6 +881,8 @@ pub fn run() {
     let builder = builder
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init());
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(share::init());
     builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -907,6 +958,10 @@ pub fn run() {
             export_archive,
             export_gedcom,
             export_site,
+            preview_branch,
+            export_branch,
+            share_branch,
+            show_in_folder,
             sync_status,
             sync_default_device_name,
             sync_share,

@@ -25,6 +25,7 @@ import PrintPage from './pages/PrintPage'
 import SettingsPage from './pages/SettingsPage'
 import StatsPage from './pages/StatsPage'
 import StoryPage from './pages/StoryPage'
+import BranchPage from './pages/BranchPage'
 import BackupPage from './pages/BackupPage'
 import TimelinePage from './pages/TimelinePage'
 import CheckPage from './pages/CheckPage'
@@ -124,6 +125,7 @@ function AppRoutes() {
         <Route path="sources" element={<SourcesPage />} />
         <Route path="historique" element={<HistoryPage />} />
         <Route path="sauvegarde" element={<BackupPage />} />
+        <Route path="envoyer" element={<BranchPage />} />
         <Route path="reglages" element={<SettingsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
@@ -145,7 +147,7 @@ const APP_DESTINATIONS: Destination[] = [
   { to: 'carte', label: 'Carte', icon: 'map', iconOn: 'map-fill' },
   { to: 'recherches', label: 'Recherches', icon: 'lightbulb', iconOn: 'lightbulb-fill' },
   { to: 'verifier', label: 'Vérifier', icon: 'fact-check', iconOn: 'fact-check-fill', also: ['fusionner'] },
-  { to: 'reglages', label: 'Réglages', icon: 'settings', iconOn: 'settings-fill', also: ['sauvegarde', 'historique'] },
+  { to: 'reglages', label: 'Réglages', icon: 'settings', iconOn: 'settings-fill', also: ['sauvegarde', 'envoyer', 'historique'] },
 ]
 /** Site familial : seulement ce qui se consulte. */
 const SITE_DESTINATIONS: Destination[] = [

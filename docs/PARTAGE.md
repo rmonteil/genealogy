@@ -59,6 +59,24 @@ personne décédée. Une source qui n'est plus citée nulle part n'est pas expor
 Aperçu depuis une sauvegarde (après `npm run build`) :
 `SITE_DEPUIS=sauvegarde.zip SITE_VERS=/tmp/site.zip cargo test apercu -- --ignored`.
 
+## Envoyer une branche
+
+Fiche d'une personne › ⋮ › **Envoyer sa branche…**, ou **Sauvegarde et partage › Envoyer une branche** (écran
+`src/pages/BranchPage.tsx`, module `src-tauri/src/branch.rs`). L'arbre de départ n'est jamais modifié.
+
+- **Qui** (`scope`) : `ancetres` (la personne et ses ascendants), `famille` (ses ancêtres et tous leurs descendants, avec les
+  conjoints, mais pas les ancêtres de ces conjoints), `descendants` (avec les conjoints).
+- **Format** : sauvegarde `.zip` (à importer, ou « Mettre à jour cet arbre »), site familial, GEDCOM.
+- **Avec elle** : les liens et unions entre personnes de la branche, leurs documents, lectures, citations et sources. Pas
+  l'espace de travail (trouvailles, hypothèses). La personne choisie devient la personne centrale.
+- **Vivants** : mêmes règles et mêmes choix que le site familial (`site::protect`), pour tous les formats, nom seul par
+  défaut. La protection s'applique à l'arbre entier avant de couper la branche : un document qui concerne aussi une
+  personne vivante hors de la branche ne part pas. `anonyme` n'est proposé que pour le site.
+- **Android** : « Partager… » écrit le fichier dans le cache puis ouvre le menu du système (`src-tauri/src/share.rs`,
+  `PartagePlugin.kt`). Sur ordinateur : « Enregistrer » puis « Montrer le fichier ».
+
+Essai sur une vraie sauvegarde : `SAUVEGARDE=arbre.zip PERSONNE=Prénom cargo test branche_reelle -- --ignored --nocapture`.
+
 ## Synchronisation entre ordinateurs
 
 Deux façons, au même fonctionnement : **Google Drive** (connexion au compte Google, voir plus bas) ou un **dossier partagé**.

@@ -114,9 +114,23 @@ export default function BackupPage() {
         <UpdateFromBackup />
 
         <h2 className="section-title">Partager avec la famille</h2>
+        <ul className="list">
+          <li>
+            <Link className="list-item ripple" to={`/arbre/${data.tree.id}/envoyer`}>
+              <span className="list-icon"><Icon name="share" /></span>
+              <span className="text">
+                <span className="headline">Envoyer une branche</span>
+                <span className="supporting">
+                  Seulement une partie de l’arbre, à partir d’une personne : ses ancêtres, toute sa branche ou ses descendants.
+                </span>
+              </span>
+              <Icon name="chevron-right" />
+            </Link>
+          </li>
+        </ul>
         <div className="settings-block stretch">
           <p>
-            Crée un site à consulter dans un navigateur, sans installer l’application ni Internet, sur ordinateur, tablette ou
+            <strong>Site familial de tout l’arbre.</strong> Crée un site à consulter dans un navigateur, sans installer l’application ni Internet, sur ordinateur, tablette ou
             téléphone : l’arbre, les fiches avec leurs sources, les photos et documents avec leurs lectures, la frise et
             l’histoire de chaque vie, les lignées, la carte, les statistiques… en lecture seule. Envoyez le fichier .zip
             (clé USB, e-mail, Dropbox…) ; il suffit de le décompresser puis d’ouvrir <strong>index.html</strong>.

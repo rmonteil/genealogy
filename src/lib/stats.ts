@@ -1,10 +1,13 @@
 import { parseDate } from './dates'
 import type { FamilyIndex } from './family'
+import { countTrades } from './occupations'
 import type { Person, TreeData } from './types'
 
 export interface Count {
   label: string
   count: number
+  /** ce qui est écrit sur les fiches, quand plusieurs formes sont regroupées */
+  forms?: Count[]
 }
 
 export interface GenerationRow {
@@ -129,7 +132,7 @@ export function computeStats(data: TreeData, index: FamilyIndex, rootId: string 
     oldestBirth: oldest,
     firstNamesM: topCounts(ps.filter((p) => p.sex === 'M').map(firstName)),
     firstNamesF: topCounts(ps.filter((p) => p.sex === 'F').map(firstName)),
-    occupations: topCounts(ps.map((p) => p.occupation)),
+    occupations: countTrades(ps.map((p) => p.occupation)),
     birthPlaces: topCounts(ps.map((p) => town(p.birth_place))),
     longevity: [...byPeriod.entries()]
       .sort((a, b) => a[1].first - b[1].first)

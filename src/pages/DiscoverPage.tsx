@@ -107,11 +107,11 @@ export default function DiscoverPage() {
             </button>
           </li>
           <li>
-            <button className="list-item" onClick={() => navigate(`/arbre/${data.tree.id}/connues`)}>
-              <span className="list-icon"><Icon name="star" /></span>
+            <button className="list-item" onClick={() => navigate(`/arbre/${data.tree.id}/remarquables`)}>
+              <span className="list-icon"><Icon name="award" /></span>
               <span className="text">
-                <span className="headline">Personnes connues</span>
-                <span className="supporting">Les membres de la famille qui ont une page Wikipédia</span>
+                <span className="headline">Personnes remarquables</span>
+                <span className="supporting">Soldats, maires, artistes… et pourquoi</span>
               </span>
             </button>
           </li>

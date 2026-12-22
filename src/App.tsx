@@ -18,11 +18,11 @@ import SyncBanner from './components/SyncBanner'
 import { SyncProvider } from './lib/sync'
 import DiscoverPage from './pages/DiscoverPage'
 import DocumentsPage from './pages/DocumentsPage'
-import FamousPage from './pages/FamousPage'
 import HistoryPage from './pages/HistoryPage'
 import LineagePage from './pages/LineagePage'
 import KinshipPage from './pages/KinshipPage'
 import PersonPage from './pages/PersonPage'
+import RemarkablePage from './pages/RemarkablePage'
 import ReportsPage from './pages/ReportsPage'
 import PrintPage from './pages/PrintPage'
 import SettingsPage from './pages/SettingsPage'
@@ -92,7 +92,7 @@ function SiteApp() {
             <Route path="statistiques" element={<StatsPage />} />
             <Route path="documents" element={<DocumentsPage />} />
             <Route path="carte" element={<Suspense fallback={<div className="page loading">Chargement de la carte…</div>}><MapPage /></Suspense>} />
-            <Route path="connues" element={<FamousPage />} />
+            <Route path="remarquables" element={<RemarkablePage />} />
             <Route path="sources" element={<SourcesPage />} />
             <Route path="reglages" element={<SettingsPage />} />
           </Route>
@@ -123,7 +123,7 @@ function AppRoutes() {
         <Route path="documents" element={<DocumentsPage />} />
         <Route path="carte" element={<Suspense fallback={<div className="page loading">Chargement de la carte…</div>}><MapPage /></Suspense>} />
         <Route path="recherches" element={<WorkspacePage />} />
-        <Route path="connues" element={<FamousPage />} />
+        <Route path="remarquables" element={<RemarkablePage />} />
         <Route path="verifier" element={<CheckPage />} />
         <Route path="fusionner" element={<MergePage />} />
         <Route path="sources" element={<SourcesPage />} />
@@ -146,7 +146,7 @@ type Destination = { to: string; label: string; icon: IconName; iconOn: IconName
 const APP_DESTINATIONS: Destination[] = [
   { phone: true, to: '', label: 'Arbre', icon: 'tree', iconOn: 'tree-fill', also: ['personne'] },
   { to: 'lignees', label: 'Lignées', icon: 'fan', iconOn: 'fan' },
-  { phone: true, to: 'decouvrir', label: 'Découvrir', icon: 'explore', iconOn: 'explore-fill', also: ['parente', 'rapports', 'connues', 'statistiques', 'impression'] },
+  { phone: true, to: 'decouvrir', label: 'Découvrir', icon: 'explore', iconOn: 'explore-fill', also: ['parente', 'rapports', 'remarquables', 'statistiques', 'impression'] },
   { phone: true, to: 'documents', label: 'Documents', icon: 'folder', iconOn: 'folder-fill', also: ['sources'] },
   { to: 'carte', label: 'Carte', icon: 'map', iconOn: 'map-fill' },
   { to: 'recherches', label: 'Recherches', icon: 'lightbulb', iconOn: 'lightbulb-fill' },
@@ -157,7 +157,7 @@ const APP_DESTINATIONS: Destination[] = [
 const SITE_DESTINATIONS: Destination[] = [
   { phone: true, to: '', label: 'Arbre', icon: 'tree', iconOn: 'tree-fill', also: ['personne'] },
   { to: 'lignees', label: 'Lignées', icon: 'fan', iconOn: 'fan' },
-  { phone: true, to: 'decouvrir', label: 'Découvrir', icon: 'explore', iconOn: 'explore-fill', also: ['parente', 'rapports', 'connues', 'statistiques'] },
+  { phone: true, to: 'decouvrir', label: 'Découvrir', icon: 'explore', iconOn: 'explore-fill', also: ['parente', 'rapports', 'remarquables', 'statistiques'] },
   { phone: true, to: 'documents', label: 'Documents', icon: 'folder', iconOn: 'folder-fill', also: ['sources'] },
   { to: 'carte', label: 'Carte', icon: 'map', iconOn: 'map-fill' },
   { to: 'reglages', label: 'Affichage', icon: 'settings', iconOn: 'settings-fill' },

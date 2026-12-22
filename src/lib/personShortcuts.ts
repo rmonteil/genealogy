@@ -37,6 +37,7 @@ export interface ShortcutContext {
   edit: () => void
   addDocuments: () => void
   addRelative: (kind: PlaceholderKind) => void
+  highlight: () => void
   searchDeath: () => void
   remove: () => void
 }
@@ -84,6 +85,7 @@ export function personShortcuts(c: ShortcutContext): { main: MenuItem[]; more: M
     { label: 'Statistiques de sa branche', icon: 'chart', onSelect: () => c.go(`${treeUrl}/statistiques?p=${p.id}`) },
     c.canEdit && { label: 'Imprimer sa branche…', icon: 'print', onSelect: () => c.go(`${treeUrl}/impression?p=${p.id}`) },
     c.canEdit && { label: 'Envoyer sa branche…', icon: 'share', onSelect: () => c.go(`${treeUrl}/envoyer?p=${p.id}`) },
+    c.canEdit && { label: 'Mettre en avant…', icon: 'award', onSelect: c.highlight },
     c.canEdit && worthSearching(p) && { label: 'Chercher son décès (INSEE)', icon: 'search', onSelect: c.searchDeath },
     c.canEdit && { label: 'Supprimer de l’arbre', icon: 'delete', danger: true, onSelect: c.remove },
   ]

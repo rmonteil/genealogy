@@ -169,6 +169,7 @@ pub fn import_gedcom(conn: &mut Connection, text: &str, name: &str) -> Res<Tree>
     for l in g.parent_links {
         db::add_parent_link(&tx, &tree.id, &ids[&l.parent_id], &ids[&l.child_id])?;
     }
+    crate::highlights::import_into(&tx, &tree.id, &g.highlights, &ids)?;
     let sids: HashMap<String, String> = g.sources.iter().map(|s| (s.id.clone(), new_id())).collect();
     for u in g.unions {
         db::insert_union(
@@ -297,6 +298,7 @@ fn import_zip(conn: &mut Connection, docs_dir: &Path, path: &Path) -> Res<Tree> 
         if let Some(root) = data.tree.root_person_id.as_ref().and_then(|r| pid.get(r)) {
             db::set_root_person(&tx, &tree.id, Some(root))?;
         }
+        crate::highlights::import_into(&tx, &tree.id, &data.highlights, &pid)?;
         workspace::import_into(&tx, &tree.id, &ws, &pid, &did)?;
         sources::import_into(&tx, &tree.id, &src, &pid, &did)?;
         crate::reading::import_into(&tx, &tree.id, &readings, &did)?;

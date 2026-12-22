@@ -93,7 +93,7 @@ Tous les champs sont facultatifs sauf `id` ; un champ absent vaut sa valeur vide
 | `is_deceased` | `true` si la personne est décédée (même sans date connue) |
 | `notes` | « Son histoire » : texte libre |
 | `photo_document_id` | identifiant d’un document de `documents` utilisé comme photo de profil, ou `null` |
-| `wikipedia_url` | **page Wikipédia d’une personne connue**, ou `""`. Doit être une adresse de `wikipedia.org` (n’importe quelle langue, `https://` ajouté s’il manque, espaces changés en `_`) ; une adresse d’un autre site est ignorée à l’import. Les personnes qui en ont une apparaissent dans l’écran *Célébrités* et ont une étoile dans l’arbre. |
+| `wikipedia_url` | **page Wikipédia d’une personne connue**, ou `""`. Doit être une adresse de `wikipedia.org` (n’importe quelle langue, `https://` ajouté s’il manque, espaces changés en `_`) ; une adresse d’un autre site est ignorée à l’import. Les personnes qui en ont une apparaissent dans l’écran *Personnes remarquables* et ont une étoile dans l’arbre. |
 
 ### Autres listes
 
@@ -103,6 +103,11 @@ Tous les champs sont facultatifs sauf `id` ; un champ absent vaut sa valeur vide
   `documents/<storage_path>` (sinon le document est ignoré). `storage_path` est libre (`<arbre>/<id>.<extension>`
   conseillé) ; l’extension sert à reconnaître le type du fichier.
 - `documentPersons` : rattache un document à une ou plusieurs personnes.
+- `highlights` (facultatif, absent des anciennes sauvegardes) : choix faits à la main parmi les personnes remarquables, un par
+  personne et par raison : `{ "tree_id": "t1", "person_id": "p1", "reason": "charge", "hidden": false, "text": "Maire de 1890 à 1904" }`.
+  `reason` vaut `combat`, `charge`, `metier`, `connu`, `longevite` ou `destin` (une autre valeur est gardée telle quelle) ;
+  `hidden` à `true` = ne pas montrer, même si l’application repère cette personne ; `text` vide = la phrase trouvée sur la fiche.
+  Les personnes repérées automatiquement n’y sont pas. Mise à jour d’un arbre : un choix déjà fait dans l’arbre est gardé.
 
 ### Espace de travail (`workspace`, facultatif)
 
@@ -176,6 +181,7 @@ Correspondances propres à l’application, en plus des balises habituelles (`NA
 | Donnée | Export | Import |
 |---|---|---|
 | Page Wikipédia | `1 WWW https://fr.wikipedia.org/wiki/…` sous l’individu | `WWW`, `_WWW`, `_URL` ou `URL` sous l’individu, ou `OBJE` dont le `FILE` est une page de `wikipedia.org` ; le premier lien Wikipédia trouvé est gardé |
+| Personne remarquable (choisie à la main) | `1 FACT` phrase + `2 TYPE Remarquable: charge` sous l’individu ; rien pour une personne retirée | idem |
 | Nom de naissance / d’usage | premier `NAME` = naissance, second `NAME` avec `2 TYPE married` | idem |
 | PACS, union libre | `1 EVEN` + `2 TYPE PACS` / `Union` dans la famille | idem |
 | Sources | `0 @S1@ SOUR` : `1 TITL`, `1 REPO @R1@` + `2 CALN` (cote), `1 WWW`, `1 _TYPE` (type de source), `1 NOTE` ; dépôts `0 @R1@ REPO` + `1 NAME` | idem ; `ABBR` si pas de `TITL` ; une source écrite en clair (`1 SOUR texte`) devient une source |

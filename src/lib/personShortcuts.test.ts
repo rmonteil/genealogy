@@ -20,6 +20,7 @@ const context = (o: Partial<ShortcutContext> = {}): ShortcutContext => ({
   edit: vi.fn(),
   addDocuments: vi.fn(),
   addRelative: vi.fn(),
+  highlight: vi.fn(),
   searchDeath: vi.fn(),
   remove: vi.fn(),
   ...o,

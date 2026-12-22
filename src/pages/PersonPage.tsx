@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import { DocumentGrid } from '../components/documents'
+import { REASON_ICONS, useRemarkables } from '../components/highlights'
 import Icon from '../components/Icon'
 import Menu, { type MenuItem } from '../components/Menu'
 import Modal from '../components/Modal'
@@ -18,6 +19,7 @@ import { childrenSorted, fullName, lifeSpan, orderedParents, partners, siblings,
 import type { PlaceholderKind } from '../lib/layout'
 import { worthSearching } from '../lib/insee'
 import { searchLinks } from '../lib/searchLinks'
+import { reasonLabel, type ReasonKey } from '../lib/highlights'
 import { kinship } from '../lib/kinship'
 import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
@@ -32,6 +34,7 @@ const SHOWN_ON_PAGE = new Set(['Modifier', 'Ajouter un proche'])
 export default function PersonPage() {
   const { personId } = useParams()
   const probable = useProbable()
+  const remarkable = useRemarkables()
   const { data, index, canEdit, documentsOf } = useTree()
   const { snackbar } = useUi()
   const { change } = useChangePreview()
@@ -70,6 +73,7 @@ export default function PersonPage() {
   const rootId = data.tree.root_person_id
   const root = rootId && rootId !== person.id ? index.byId.get(rootId) : undefined
   const kin = root ? kinship(index, person.id, root.id) : null
+  const reasons = remarkable.shown.filter((f) => f.person.id === person.id)
   const kinUrl = (b?: string) => `${treeUrl}/parente?a=${person.id}${b ? `&b=${b}` : ''}`
 
   async function unlink(other: Person, op: Op) {
@@ -150,12 +154,25 @@ export default function PersonPage() {
                 <Icon name="visibility-off" size={18} /> Personne vivante : pour protéger sa vie privée, ce site ne montre que son nom.
               </p>
             )}
+            {((root && kin?.label) || reasons.length > 0) && <div className="chip-row">
             {root && kin?.label && (
               <button className="chip person-kin" {...personTarget(root.id)} onClick={() => navigate(kinUrl(root.id))} title="Voir le lien de parenté">
                 <Icon name="kinship" size={18} />
                 {kin.label.charAt(0).toUpperCase() + kin.label.slice(1)} de {fullName(root)}
               </button>
             )}
+            {reasons.map((f) => (
+              <button
+                key={f.reason}
+                className="chip person-kin"
+                title="Voir les personnes remarquables"
+                onClick={() => navigate(`${treeUrl}/remarquables?raison=${f.reason}`)}
+              >
+                <Icon name={REASON_ICONS[f.reason as ReasonKey] ?? 'star'} size={18} />
+                {reasonLabel(f.reason)}
+              </button>
+            ))}
+            </div>}
             {facts.length > 0 && (
               <dl className="facts">
                 {facts.map(([k, v]) => (

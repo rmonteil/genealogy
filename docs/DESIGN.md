@@ -13,7 +13,7 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
 - **Navigation** : rail à gauche à partir de 600 px, barre en bas sur téléphone, **8 entrées au plus** :
   Arbre, Lignées, Découvrir, Documents, Carte, Recherches, Vérifier, Réglages. Pas de nouvel onglet : un nouvel outil
   va dans l'écran qui lui correspond (souvent une carte dans Découvrir) et allume l'onglet parent (`also` dans `src/App.tsx`).
-  Sauvegarde et Historique sont dans Réglages › Cet arbre, Personnes connues dans Découvrir.
+  Sauvegarde et Historique sont dans Réglages › Cet arbre, Personnes remarquables dans Découvrir.
 - **Titres** : le titre de l'écran reprend le mot de l'onglet. Un écran dont la barre d'app est une recherche passe
   quand même `title` à `<TopAppBar>` (titre caché pour les lecteurs d'écran).
   Chaque écran commence par une `<TopAppBar>` ; un écran enfant (fiche) a une flèche de retour, jamais de lien « ← Retour ».
@@ -38,6 +38,10 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
   `{...personTarget(id)}` (`src/lib/personShortcuts.ts`) ; `PersonMenuProvider` écoute pour toute l'application. Une nouvelle
   action s'ajoute dans `personShortcuts`, qui sert aussi au menu ⋮ de la fiche : 6 entrées au plus dans `main`, le reste dans
   `more`. Ne pas marquer les listes où l'on choisit quelqu'un (`<PersonPicker>`, formulaires) : partir ferait perdre la saisie.
+- **Personnes remarquables** (`src/lib/highlights.ts`) : l'application repère ce qui est écrit clairement (métier, dates, lignes
+  « Première Guerre mondiale : … » des notes) sans rien enregistrer ; un indice mince n'est qu'une proposition, un nom ne prouve
+  rien. Le choix fait à la main l'emporte. Chaque carte dit pourquoi en une phrase, et « Selon la famille » ou « À vérifier »
+  quand la fiche le dit. Nouvelle raison : `REASONS`, et son icône dans `src/components/highlights.tsx`.
 - **Choisir une personne** : `<PersonPicker>` (recherche et accès rapide aux proches), jamais un `<select>` de tout l'arbre.
 - **Images** : `thumbnailUrl` dans les listes et les cartes, l'original seulement dans la visionneuse.
 - **Choix exclusif** : `.segmented` ; filtres : `.chip` ; listes : `.list` > `.list-item`.

@@ -62,6 +62,8 @@ pub struct Summary {
     pub sources: usize,
     pub citations: usize,
     pub readings: usize,
+    /// personnes remarquables choisies à la main
+    pub highlights: usize,
     /// informations qui diffèrent (gardées ou remplacées selon `replace`)
     pub differences: Vec<Difference>,
     /// vrai si les informations différentes ont été remplacées par celles de la sauvegarde
@@ -84,6 +86,7 @@ fn read_incoming(path: &Path) -> Res<Incoming> {
                 unions: g.unions,
                 documents: vec![],
                 document_persons: vec![],
+                highlights: g.highlights,
             },
             sources: Sources { sources: g.sources, citations: g.citations },
             readings: vec![],
@@ -788,6 +791,9 @@ fn apply(
         let (Some(d), Some(p)) = (did.get(&dp.document_id), pid.get(&dp.person_id)) else { continue };
         db::link_document(conn, tree_id, d, p)?;
     }
+
+    // choix faits à la main parmi les personnes remarquables (ceux de l'arbre l'emportent)
+    s.highlights = crate::highlights::import_into(conn, tree_id, &inc.data.highlights, &pid)?;
 
     // 6. sources : même titre, même cote et même adresse (une adresse vide dans l'arbre est complétée)
     let skey = |x: &Source| format!("{}|{}", fold(&x.title), fold(&x.cote));

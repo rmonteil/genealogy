@@ -4,6 +4,7 @@
 
 use crate::dates;
 use crate::db::{Document, ParentLink, Person, TreeData, Union};
+use crate::highlights::Highlight;
 use crate::sources::{Citation, Source, Sources};
 use std::collections::{BTreeMap, HashMap};
 
@@ -282,6 +283,10 @@ pub fn export(data: &TreeData, sources: &Sources, with_files: bool) -> String {
         if !p.wikipedia_url.trim().is_empty() {
             out.push(format!("1 WWW {}", clean(&p.wikipedia_url)));
         }
+        for h in data.highlights.iter().filter(|h| h.person_id == p.id && !h.hidden) {
+            push_text(&mut out, 1, "FACT", h.text.trim());
+            out.push(format!("2 TYPE {REMARKABLE}{}", clean(&h.reason)));
+        }
         for (x, f) in &fam_list {
             if f.spouses.iter().any(|s| s == &p.id) && (f.spouses.len() == 2 || !f.children.is_empty()) {
                 out.push(format!("1 FAMS {x}"));
@@ -496,7 +501,12 @@ pub struct Imported {
     pub sources: Vec<Source>,
     /// citations (source_id et person_id = références GEDCOM)
     pub citations: Vec<Citation>,
+    /// personnes remarquables (person_id = référence GEDCOM)
+    pub highlights: Vec<Highlight>,
 }
+
+/// `2 TYPE` d'un `FACT` qui dit pourquoi une personne est remarquable, suivi de la raison.
+const REMARKABLE: &str = "Remarquable: ";
 
 const SOURCE_KINDS: &[&str] = &["etat-civil", "paroisse", "recensement", "militaire", "notaire", "base", "livre", "temoignage", "autre"];
 
@@ -562,8 +572,14 @@ pub fn import(text: &str) -> Result<Imported, String> {
         .collect();
 
     let mut persons = Vec::new();
+    let mut highlights = Vec::new();
     for n in roots.iter().filter(|n| n.tag == "INDI") {
         let Some(id) = n.xref.clone() else { continue };
+        for f in n.all("FACT") {
+            if let Some(reason) = f.val("TYPE").strip_prefix(REMARKABLE) {
+                highlights.push(Highlight { person_id: id.clone(), reason: reason.trim().into(), text: f.text(), ..Default::default() });
+            }
+        }
         let mut p = Person {
             id,
             sex: "U".into(),
@@ -736,6 +752,7 @@ pub fn import(text: &str) -> Result<Imported, String> {
         unions,
         sources,
         citations,
+        highlights,
     })
 }
 
@@ -798,6 +815,7 @@ mod tests {
             }],
             documents: vec![],
             document_persons: vec![],
+            highlights: vec![],
         }
     }
 

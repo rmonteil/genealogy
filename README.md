@@ -15,8 +15,9 @@ texte réglable et de grands boutons. Règles d’interface : [`docs/DESIGN.md`]
   sinon la première photo où la personne est seule.
 - **Cases « + Ajouter le père / la mère / un enfant / un conjoint »** directement dans l’arbre ; on peut créer une nouvelle personne ou relier quelqu’un déjà présent.
 - **Fiche personne** : photo, dates et lieux (dates libres : « vers 1850 », « 12/03/1921 »), métier, son histoire, famille proche, documents.
-- **Personnes connues** : sur la fiche, un lien vers la page Wikipédia de la personne (ouvert dans le navigateur) ; une étoile
-  la signale dans l’arbre, et l’écran **Célébrités** les liste toutes d’un coup, de la plus ancienne à la plus récente.
+- **Personnes remarquables** : soldats et combattants, maires et notables, métiers hors du commun, personnes célèbres, vies très
+  longues… et pourquoi, en une phrase. L’application les repère d’après les fiches ; on ajoute ou retire qui l’on veut.
+- **Page Wikipédia** : un lien sur la fiche (ouvert dans le navigateur) ; une étoile signale la personne dans l’arbre.
 - **Documents** : photos, actes, lettres, PDF… (glisser-déposer, 200 Mo max par fichier), rattachés à une ou plusieurs personnes,
   visionneuse intégrée, « Ouvrir avec l’ordinateur », « Enregistrer une copie », « utiliser comme photo de profil ».
 - **Recherches** (espace de travail) : on y dépose les trouvailles pas encore classées (note, lien, document) avant de

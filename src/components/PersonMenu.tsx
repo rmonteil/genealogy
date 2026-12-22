@@ -9,6 +9,7 @@ import { useTree } from '../lib/TreeContext'
 import AddRelativeDialog from './AddRelativeDialog'
 import { useChangePreview } from './ChangePreview'
 import { UploadDialog } from './documents'
+import HighlightDialog from './highlights'
 import InseeSearchDialog from './InseeSearchDialog'
 import { MenuList, type MenuItem } from './Menu'
 import Modal, { closeOnBack } from './Modal'
@@ -18,7 +19,7 @@ import PersonForm, { toInput } from './PersonForm'
 const LONG_PRESS = 500
 const PRESS_MOVE = 10
 
-type Task = { personId: string } & ({ kind: 'edit' | 'upload' | 'insee' } | { kind: 'relative'; relative: PlaceholderKind })
+type Task = { personId: string } & ({ kind: 'edit' | 'upload' | 'highlight' | 'insee' } | { kind: 'relative'; relative: PlaceholderKind })
 
 interface Opened {
   personId: string
@@ -35,6 +36,7 @@ interface Actions {
   edit: (personId: string) => void
   addDocuments: (personId: string) => void
   addRelative: (personId: string, kind: PlaceholderKind) => void
+  highlight: (personId: string) => void
   searchDeath: (personId: string) => void
 }
 
@@ -89,6 +91,7 @@ export function usePersonShortcuts(personId: string | undefined): { main: MenuIt
     edit: () => actions.edit(person.id),
     addDocuments: () => actions.addDocuments(person.id),
     addRelative: (kind) => actions.addRelative(person.id, kind),
+    highlight: () => actions.highlight(person.id),
     searchDeath: () => actions.searchDeath(person.id),
     remove: async () => {
       const { title, options } = removalTexts(person)
@@ -114,6 +117,7 @@ export default function PersonMenuProvider({ children }: { children: ReactNode }
       edit: (personId) => setTask({ kind: 'edit', personId }),
       addDocuments: (personId) => setTask({ kind: 'upload', personId }),
       addRelative: (personId, relative) => setTask({ kind: 'relative', personId, relative }),
+      highlight: (personId) => setTask({ kind: 'highlight', personId }),
       searchDeath: (personId) => setTask({ kind: 'insee', personId }),
     }),
     [],
@@ -333,6 +337,7 @@ function TaskDialog({ task, onClose }: { task: Task; onClose: () => void }) {
   const person = index.byId.get(task.personId)
   if (!person) return null
   if (task.kind === 'upload') return <UploadDialog personIds={[person.id]} onClose={onClose} />
+  if (task.kind === 'highlight') return <HighlightDialog person={person} onClose={onClose} />
   if (task.kind === 'relative') return <AddRelativeDialog kind={task.relative} relativeId={person.id} onClose={onClose} onDone={onClose} />
   if (task.kind === 'insee') {
     return (

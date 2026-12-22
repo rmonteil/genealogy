@@ -7,6 +7,7 @@
 //! Pas de transaction ici : l'appelant (aperçu ou historique) fournit l'atomicité.
 
 use crate::db::{err, update_person, Res};
+use crate::workspace::is_descendant;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{Map, Value};
 
@@ -24,15 +25,10 @@ pub fn merge_persons(conn: &Connection, keep: &str, drop: &str, values: &Map<Str
     if tree_of(drop)? != tree {
         return Err("Les deux fiches ne sont pas dans le même arbre.".into());
     }
-    let linked: i64 = conn
-        .query_row(
-            "select count(*) from parent_links where (parent_id = ?1 and child_id = ?2) or (parent_id = ?2 and child_id = ?1)",
-            params![keep, drop],
-            |r| r.get(0),
-        )
-        .map_err(err)?;
-    if linked > 0 {
-        return Err("Ces deux fiches sont parent et enfant : on ne peut pas les fusionner.".into());
+    // un père et son fils, un grand-père et son petit-fils portent souvent le même nom : les
+    // confondre ferait de quelqu'un son propre ancêtre
+    if is_descendant(conn, keep, drop)? || is_descendant(conn, drop, keep)? {
+        return Err("L’une de ces deux personnes descend de l’autre : on ne peut pas fusionner leurs fiches.".into());
     }
 
     if !values.is_empty() {
@@ -59,17 +55,17 @@ pub fn merge_persons(conn: &Connection, keep: &str, drop: &str, values: &Map<Str
     exec("delete from parent_links where parent_id = ?2 or child_id = ?2")?;
 
     // unions : une union entre les deux fiches disparaît ; une union avec un conjoint que la fiche
-    // gardée a déjà est fondue dans l'existante (date et lieu complétés)
+    // gardée a déjà est fondue dans l'existante (date, lieu et mariage complétés)
     exec("delete from unions where (person1_id = ?1 and person2_id = ?2) or (person1_id = ?2 and person2_id = ?1)")?;
     let mut stmt = conn
-        .prepare("select id, case when person1_id = ?1 then person2_id else person1_id end, date, place from unions where person1_id = ?1 or person2_id = ?1")
+        .prepare("select id, case when person1_id = ?1 then person2_id else person1_id end, date, place, kind, ended from unions where person1_id = ?1 or person2_id = ?1")
         .map_err(err)?;
     let drop_unions = stmt
-        .query_map([drop], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?)))
+        .query_map([drop], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, String>(4)?, r.get::<_, bool>(5)?)))
         .map_err(err)?
         .collect::<rusqlite::Result<Vec<_>>>()
         .map_err(err)?;
-    for (id, other, date, place) in drop_unions {
+    for (id, other, date, place, kind, ended) in drop_unions {
         let existing: Option<String> = conn
             .query_row(
                 "select id from unions where (person1_id = ?1 and person2_id = ?2) or (person1_id = ?2 and person2_id = ?1)",
@@ -82,8 +78,10 @@ pub fn merge_persons(conn: &Connection, keep: &str, drop: &str, values: &Map<Str
             Some(eid) => {
                 conn.execute(
                     "update unions set date = case when date = '' then ?2 else date end,
-                                       place = case when place = '' then ?3 else place end where id = ?1",
-                    params![eid, date, place],
+                                       place = case when place = '' then ?3 else place end,
+                                       kind = case when ?4 = 'mariage' then ?4 else kind end,
+                                       ended = max(ended, ?5) where id = ?1",
+                    params![eid, date, place, kind, ended],
                 )
                 .map_err(err)?;
                 conn.execute("delete from unions where id = ?1", [&id]).map_err(err)?;

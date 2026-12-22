@@ -3200,6 +3200,15 @@ main.page:has(~ button.fab) {
   border-width: 2px 2px 2px 4px;
 }
 
+/* parent déjà dessiné ailleurs : trait d'une autre couleur, car il traverse l'arbre */
+.line-parent.is-second {
+  stroke: var(--md-primary);
+}
+
+.legend-swatch.second {
+  border-top-color: var(--md-primary);
+}
+
 .line-parent.is-probable {
   stroke-dasharray: 8 6;
 }

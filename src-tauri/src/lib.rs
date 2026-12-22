@@ -17,6 +17,8 @@ mod reading;
 mod history;
 mod places;
 mod merge;
+#[cfg(test)]
+mod links_tests;
 mod share;
 mod sources;
 mod sources_import;

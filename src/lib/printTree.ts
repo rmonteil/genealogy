@@ -93,7 +93,7 @@ export function treeToSvg(layout: TreeLayout, index: FamilyIndex, opts: PrintOpt
   for (const e of layout.edges) {
     const pts = e.points.map(([x, y]) => `${x},${y}`).join(' ')
     out.push(
-      `<polyline points="${pts}" fill="none" stroke="${COLORS.line}" stroke-width="2" ${e.kind === 'union' ? 'stroke-dasharray="6 4"' : ''}/>`,
+      `<polyline points="${pts}" fill="none" stroke="${e.second ? COLORS.primary : COLORS.line}" stroke-width="2" ${e.kind === 'union' ? 'stroke-dasharray="6 4"' : ''}/>`,
     )
   }
   for (const n of layout.nodes) {

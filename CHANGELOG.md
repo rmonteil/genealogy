@@ -1,5 +1,18 @@
 # Nouveautés
 
+## À venir
+
+Des liens de parenté qui ne se perdent plus
+- Arbre : quand une personne est l'ancêtre de deux branches (mariage entre cousins, par exemple), le lien avec tous ses
+  enfants est maintenant dessiné. Le second trait est bleu, et la légende l'explique.
+- **Mettre à jour cet arbre** : les frères et sœurs de même prénom ne sont plus confondus, une branche dont les personnes
+  vivantes n'ont que leur nom ne crée plus de doublons, et un lien qui ferait de quelqu'un son propre ancêtre est laissé
+  de côté et signalé.
+- **Fusionner** : deux personnes dont l'une descend de l'autre (grand-père et petit-fils du même nom) ne peuvent plus être
+  fusionnées.
+- **GEDCOM** : tous les parents enregistrés d'une personne et les remariages d'un même couple sont écrits, et les liens
+  notés seulement sur les fiches des personnes sont lus.
+
 ## 0.8.0
 
 Envoyer une branche de l'arbre

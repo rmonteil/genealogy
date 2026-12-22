@@ -118,13 +118,16 @@ export default function PersonForm({ initial, submitLabel, onSubmit, onCancel }:
           <div className="grid-2">
             <label className="field">
               <span>Nom de naissance (si différent)</span>
-              <input value={v.birth_name} onChange={(e) => set('birth_name', e.target.value)} />
+              <input value={v.birth_name} onChange={(e) => set('birth_name', e.target.value)} aria-describedby="birth-name-help" />
             </label>
             <label className="field">
               <span>Métier</span>
               <input value={v.occupation} onChange={(e) => set('occupation', e.target.value)} />
             </label>
           </div>
+          <small id="birth-name-help" className="supporting-text">
+            Le nom de naissance est celui que montre l’arbre. Le nom d’épouse reste écrit sur la fiche.
+          </small>
           <label className="field">
             <span>Son histoire, des souvenirs…</span>
             <textarea rows={5} value={v.notes} onChange={(e) => set('notes', e.target.value)} />

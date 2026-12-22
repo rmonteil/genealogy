@@ -15,7 +15,7 @@ import { useChangePreview } from '../components/ChangePreview'
 import { openLink, openWikipedia } from '../lib/api'
 import { isPrivate } from '../lib/site'
 import type { Op } from '../lib/changes'
-import { childrenSorted, fullName, lifeSpan, orderedParents, partners, siblings, unionBetween } from '../lib/family'
+import { childrenSorted, fullName, lifeSpan, orderedParents, partners, siblings, unionBetween, usageName } from '../lib/family'
 import type { PlaceholderKind } from '../lib/layout'
 import { worthSearching } from '../lib/insee'
 import { searchLinks } from '../lib/searchLinks'
@@ -89,7 +89,7 @@ export default function PersonPage() {
   if (birth) facts.push(['Naissance', birth])
   if (death) facts.push(['Décès', death])
   else if (person.is_deceased) facts.push(['Décès', 'Date inconnue'])
-  if (person.birth_name) facts.push(['Nom de naissance', person.birth_name])
+  if (usageName(person)) facts.push([person.sex === 'F' ? 'Nom d’épouse' : 'Nom d’usage', usageName(person)])
   if (person.occupation) facts.push(['Métier', person.occupation])
 
   // actions rares d'une ligne de parenté (modifier l'union, retirer le lien) : dans un menu ⋮ par ligne

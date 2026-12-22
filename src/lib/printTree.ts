@@ -1,4 +1,4 @@
-import { fullName, lifeSpan, type FamilyIndex } from './family'
+import { familyName, fullName, lifeSpan, type FamilyIndex } from './family'
 import { CARD_H, CARD_W, type TreeLayout } from './layout'
 import { fitText, SAFETY, wrap, type Measure } from './textFit'
 import { datingText, ticks, tickStep, YEAR_H } from './timeLayout'
@@ -121,7 +121,7 @@ export function drawItems(layout: TreeLayout, index: FamilyIndex): DrawnItem[] {
         ? `<rect x="${x + 1}" y="${y + 1}" width="${CARD_W - 2}" height="${CARD_H - 2}" rx="14" fill="#ffffff" stroke="${c.text}" stroke-width="2" stroke-dasharray="8 6"/>`
         : `<rect x="${x}" y="${y}" width="${CARD_W}" height="${CARD_H}" rx="14" fill="${c.fill}" stroke="${n.isFocus ? COLORS.primary : c.fill}" stroke-width="${n.isFocus ? 4 : 1}"/>`,
     )
-    const first = p.first_names || (p.last_name ? '' : fullName(p))
+    const first = p.first_names || (familyName(p) ? '' : fullName(p))
     const lines: Array<[string, number, string, string]> = [] // texte, taille, graisse, couleur
     const span = lifeSpan(p)
     if (span) lines.push([fit(span, textW, 17), 17, '400', COLORS.inkVariant])
@@ -134,7 +134,7 @@ export function drawItems(layout: TreeLayout, index: FamilyIndex): DrawnItem[] {
     }
     // le nom prend la place que laissent les autres lignes
     const room = CARD_H - 12 - lines.reduce((s, l) => s + l[1] * 1.25, 0)
-    const names = nameLines(first, p.last_name?.toUpperCase() ?? '', textW, room)
+    const names = nameLines(first, familyName(p).toUpperCase(), textW, room)
     lines.unshift(...names.map((l): [string, number, string, string] => [l.text, l.size, l.bold ? '700' : '400', c.text]))
     const total = lines.reduce((s, l) => s + l[1] * 1.25, 0)
     let ty = y + (CARD_H - total) / 2

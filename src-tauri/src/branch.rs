@@ -128,7 +128,7 @@ fn branch_name(p: &Person, scope: Scope, anonymous: bool) -> String {
         Scope::Descendants => "Descendants",
     };
     let first = p.first_names.split_whitespace().next().unwrap_or("").trim_end_matches(',');
-    let who = format!("{first} {}", p.last_name.trim()).trim().to_string();
+    let who = format!("{first} {}", p.family_name()).trim().to_string();
     if anonymous || who.is_empty() {
         return format!("{kind} (partie de l’arbre)");
     }

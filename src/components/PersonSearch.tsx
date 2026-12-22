@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { fullName, lifeSpan } from '../lib/family'
+import { fullName, lifeSpan, usageText } from '../lib/family'
 import { searchPersons } from '../lib/personSearch'
 import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
@@ -44,7 +44,7 @@ export default function PersonSearch({ onPick, placeholder = 'Rechercher une per
               >
                 <span className="text">
                   <span className="headline">{fullName(p)}</span>
-                  <span className="supporting">{lifeSpan(p)}</span>
+                  <span className="supporting">{[usageText(p), lifeSpan(p)].filter(Boolean).join(' · ')}</span>
                 </span>
               </button>
             </li>

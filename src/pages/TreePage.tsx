@@ -532,7 +532,7 @@ function FirstPerson() {
                 onCancel={() => navigate('/')}
                 onSubmit={async (v) => {
                   const id = newId()
-                  const who = [v.first_names, v.last_name].filter(Boolean).join(' ').trim() || 'Sans nom'
+                  const who = fullName(v)
                   await change(`Ajout de ${who}`, [
                     { op: 'create_person', person: { ...v, id } },
                     { op: 'set_root_person', person_id: id },

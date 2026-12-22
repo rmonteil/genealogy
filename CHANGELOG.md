@@ -1,5 +1,13 @@
 # Nouveautés
 
+## 0.10.2
+
+Les femmes mariées sous leur nom de naissance
+- Quand une fiche a un **nom de naissance**, c'est lui que l'on voit partout : arbre, lignées, listes, recherche, impression,
+  histoire de vie et site familial. Rien à ressaisir, les fiches déjà remplies s'affichent bien toutes seules.
+- Le **nom d'épouse** reste écrit sur la fiche, et la recherche trouve la personne par l'un ou l'autre nom.
+- En ajoutant le père d'une femme mariée, l'application propose son nom de naissance et non celui de son mari.
+
 ## 0.10.1
 
 Plus rien en double après une mise à jour

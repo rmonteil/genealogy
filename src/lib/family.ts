@@ -36,9 +36,31 @@ export function yearOf(date: string): number | null {
   return m ? Number(m[1]) : null
 }
 
-export function fullName(p: Person | undefined | null): string {
+type Named = Pick<Person, 'first_names' | 'last_name'> & { birth_name?: string }
+
+/**
+ * Nom montré partout (arbre, listes, impression) : le nom de naissance, comme en généalogie.
+ * Une femme mariée garde ainsi le nom de ses parents ; son nom d'épouse est donné par usageName.
+ */
+export function familyName(p: Named): string {
+  return p.birth_name?.trim() || p.last_name.trim()
+}
+
+/** Nom d'épouse (ou d'usage), seulement s'il diffère du nom de naissance. */
+export function usageName(p: Named): string {
+  const last = p.last_name.trim()
+  return last.toUpperCase() === familyName(p).toUpperCase() ? '' : last
+}
+
+/** « épouse DUPONT », « nom d'usage DUPONT », ou rien. */
+export function usageText(p: Person): string {
+  const name = usageName(p)
+  return name && `${p.sex === 'F' ? 'épouse' : 'nom d’usage'} ${name}`
+}
+
+export function fullName(p: Named | undefined | null): string {
   if (!p) return ''
-  const name = [p.first_names, p.last_name].filter(Boolean).join(' ').trim()
+  const name = [p.first_names, familyName(p)].filter(Boolean).join(' ').trim()
   return name || 'Sans nom'
 }
 

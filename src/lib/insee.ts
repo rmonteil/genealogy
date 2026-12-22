@@ -2,6 +2,7 @@
  * Fichier des décès de l'INSEE (via matchID) : recherche depuis une fiche, puis proposition
  * des changements à apporter. Rien n'est écrit sans l'aperçu validé par la personne.
  */
+import { familyName } from './family'
 import { parseDate } from './dates'
 import type { Person, PersonInput } from './types'
 
@@ -44,7 +45,7 @@ export const INSEE_FIRST_YEAR = 1970
 /** Requête pré-remplie avec ce que la fiche sait déjà. */
 export function queryFor(p: Person): InseeQuery {
   return {
-    last_name: (p.birth_name || p.last_name).trim(),
+    last_name: familyName(p),
     first_names: p.first_names.trim(),
     sex: p.sex === 'M' || p.sex === 'F' ? p.sex : '',
     birth_year: parseDate(p.birth_date).year,

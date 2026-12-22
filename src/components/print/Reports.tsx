@@ -165,7 +165,7 @@ export function PersonSheets({ personIds, notes, documents }: { personIds: strin
                     <tr key={pid}>
                       <th>{u?.kind === 'mariage' ? 'Mariage' : u?.kind === 'pacs' ? 'Pacs' : 'Union'}</th>
                       <td>
-                        {displayName(other)}
+                        {fullName(other)}
                         {when && `, ${when}`}
                         {u?.ended && ' (séparés)'}
                       </td>

@@ -31,7 +31,7 @@ import {
   uploadDocument,
   validateHypothesis,
 } from '../lib/api'
-import { fullName, lifeSpan } from '../lib/family'
+import { familyName, fullName, lifeSpan } from '../lib/family'
 import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import type { Candidate, Find, FindKind, Hypothesis, HypothesisStatus, Person, Relation, Sex, Workspace } from '../lib/types'
@@ -833,7 +833,7 @@ function CandidateDialog({ hypothesis, candidate, onClose, onSaved }: { hypothes
   const [personId, setPersonId] = useState(candidate?.person_id ?? '')
   const [v, setV] = useState({
     first_names: candidate?.first_names ?? '',
-    last_name: candidate?.last_name ?? (hypothesis.relation === 'pere' ? subject?.last_name ?? '' : ''),
+    last_name: candidate?.last_name ?? (hypothesis.relation === 'pere' && subject ? familyName(subject) : ''),
     sex: candidate?.sex ?? defaultSex,
     birth_date: candidate?.birth_date ?? '',
     birth_place: candidate?.birth_place ?? '',

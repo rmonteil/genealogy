@@ -38,7 +38,7 @@ describe('textes', () => {
   it('raconte une vie', () => {
     const s = personStory(index, index.byId.get('André')!)
     expect(s.birth).toBe('Né le 2 juin 1901 à Briey, fils de Louis LEROY. Électricien.')
-    expect(s.unions).toEqual(['Marié le 21 février 1925 à Bettainvillers avec Marcelle LEROY (née DEVAUX).'])
+    expect(s.unions).toEqual(['Marié le 21 février 1925 à Bettainvillers avec Marcelle DEVAUX.'])
     expect(s.death).toBe('Décédé le 20 février 1985 à Mancieulles.')
     expect(s.children).toEqual(['Ginette LEROY (1933)'])
   })

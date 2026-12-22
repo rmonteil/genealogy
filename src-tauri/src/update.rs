@@ -720,7 +720,7 @@ fn was<'a>(f: &'a Former, name: &str) -> Option<&'a str> {
 }
 
 fn display_name(p: &Person) -> String {
-    let n = format!("{} {}", p.first_names.trim(), p.last_name.trim()).trim().to_string();
+    let n = format!("{} {}", p.first_names.trim(), p.family_name()).trim().to_string();
     if n.is_empty() {
         "(sans nom)".into()
     } else {
@@ -947,7 +947,7 @@ fn apply(
     // fiches de l'arbre que la sauvegarde ne connaît pas
     let known: HashSet<&String> = matched.values().collect();
     let name_of = |id: &str| -> String {
-        conn.query_row("select trim(first_names || ' ' || last_name) from persons where id = ?1", [id], |r| r.get::<_, String>(0))
+        conn.query_row("select trim(first_names || ' ' || coalesce(nullif(trim(birth_name), ''), last_name)) from persons where id = ?1", [id], |r| r.get::<_, String>(0))
             .unwrap_or_default()
     };
     let sex_of = |id: &str| -> String { conn.query_row("select sex from persons where id = ?1", [id], |r| r.get(0)).unwrap_or_default() };

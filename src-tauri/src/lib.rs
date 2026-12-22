@@ -70,7 +70,7 @@ fn rec<T>(state: &AppState, label: &str, f: impl FnOnce(&Connection) -> Res<T>) 
 /// « Jean Monteil », pour les libellés de l'historique.
 fn person_name(conn: &Connection, id: &str) -> String {
     conn.query_row(
-        "select trim(first_names || ' ' || last_name) from persons where id = ?1",
+        "select trim(first_names || ' ' || coalesce(nullif(trim(birth_name), ''), last_name)) from persons where id = ?1",
         [id],
         |r| r.get::<_, String>(0),
     )
@@ -186,7 +186,7 @@ fn set_reading_status(state: S, id: String, status: String) -> Res<()> {
 // ---------- Personnes et liens ----------
 #[tauri::command(rename_all = "snake_case")]
 fn create_person(state: S, tree_id: String, input: Person) -> Res<Person> {
-    let label = format!("Ajout de {} {}", input.first_names.trim(), input.last_name.trim());
+    let label = format!("Ajout de {} {}", input.first_names.trim(), input.family_name());
     rec(&state, label.trim(), |c| db::create_person(c, &tree_id, input))
 }
 

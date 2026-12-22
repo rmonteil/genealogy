@@ -7,7 +7,7 @@ import { EclairList, FamilyBook, PersonSheets } from '../components/print/Report
 import PrintPortal from '../components/print/PrintPortal'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
-import { fullName, lifeSpan } from '../lib/family'
+import { familyName, fullName, lifeSpan } from '../lib/family'
 import { descendantList, sosaList } from '../lib/sosa'
 import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
@@ -50,7 +50,7 @@ export default function ReportsPage() {
     if (who === 'personne') return [rootId]
     if (who === 'ancetres') return [...new Set(sosaList(index, rootId).map((e) => e.personId))]
     if (who === 'descendants') return descendantList(index, rootId).map((e) => e.personId)
-    return [...data.persons].sort((a, b) => a.last_name.localeCompare(b.last_name, 'fr') || a.first_names.localeCompare(b.first_names, 'fr')).map((p) => p.id)
+    return [...data.persons].sort((a, b) => familyName(a).localeCompare(familyName(b), 'fr') || a.first_names.localeCompare(b.first_names, 'fr')).map((p) => p.id)
   }, [who, rootId, index, data.persons])
   const eclairIds = useMemo(
     () => (!rootId ? [] : eclairScope === 'tous' ? data.persons.map((p) => p.id) : [...new Set(sosaList(index, rootId).map((e) => e.personId))]),

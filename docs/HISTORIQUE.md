@@ -69,6 +69,9 @@ Ajouter son nom à `history::TRACKED`. Conditions : une clé primaire, une colon
 avant `history::init` (appelé en dernier dans `db::init`). L'annulation est générique :
 elle supprime, réinsère ou remet les colonnes telles qu'elles étaient.
 
+Une nouvelle colonne sur une table suivie a un prix : les entrées déjà enregistrées sur ces lignes ne correspondent plus à
+l'état actuel et ne peuvent plus être annulées seules. Préférer une table à part (comme `highlights`).
+
 Ajouter aussi, si possible, une phrase lisible dans `describeRows` (`src/lib/changes.ts`) ;
 sinon l'aperçu affiche « Ajout (nom_de_table) » avec les champs bruts.
 
@@ -97,6 +100,8 @@ dans l'ordre (enum `history::Op`, balise `op`) :
 | `delete_document` | `id` |
 | `set_root_person` | `person_id` (ou null) |
 | `rename_tree` | `name` |
+| `set_highlight` | `person_id`, `reason`, `hidden?`, `text?` (personnes remarquables) |
+| `remove_highlight` | `person_id`, `reason` |
 
 Commandes : `preview_ops(tree_id, ops) → RowChange[]` et
 `apply_ops(tree_id, label, ops) → { change, results }` (`results` : l'identifiant créé

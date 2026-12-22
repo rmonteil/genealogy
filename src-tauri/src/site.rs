@@ -215,6 +215,8 @@ pub(crate) fn protect(data: &TreeData, all_sources: &Sources, all_readings: &[Re
                 .cloned()
                 .collect(),
             documents,
+            // une phrase sur une personne vivante ne sort pas de l'ordinateur
+            highlights: data.highlights.iter().filter(|h| !private.contains(h.person_id.as_str())).cloned().collect(),
         },
         sources: Sources {
             sources: kept_sources,
@@ -419,6 +421,7 @@ mod tests {
                     created_at: String::new(),
                 },
             ],
+            highlights: vec![],
             document_persons: vec![
                 DocumentPerson {
                     tree_id: "t".into(),

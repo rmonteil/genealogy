@@ -3,6 +3,7 @@
 // écriture ; ici on appelle ses commandes et on traduit ces lignes en phrases lisibles.
 import { invoke } from '@tauri-apps/api/core'
 import { fullName } from './family'
+import { reasonLabel } from './highlights'
 import type { PersonInput, TreeData, UnionKind } from './types'
 
 /** Une ligne de la base modifiée : `before` absent pour un ajout, `after` absent pour une suppression. */
@@ -57,6 +58,8 @@ export type Op =
   | { op: 'delete_document'; id: string }
   | { op: 'set_root_person'; person_id: string | null }
   | { op: 'rename_tree'; name: string }
+  | { op: 'set_highlight'; person_id: string; reason: string; hidden?: boolean; text?: string }
+  | { op: 'remove_highlight'; person_id: string; reason: string }
 
 export interface Applied {
   change: ChangeSummary | null
@@ -283,6 +286,19 @@ function describeRow(r: RowChange, n: ReturnType<typeof namer>): Omit<ChangeLine
         fields: [],
       }
     }
+    case 'highlights': {
+      const who = n.person(v.person_id)
+      const where = `« ${reasonLabel(String(v.reason))} »`
+      if (del) return { kind: 'edit', title: `${who}, ${where} : l’application décide de nouveau seule`, fields: [] }
+      if (v.hidden) return { kind: 'remove', title: `${who} ne sera plus dans ${where}`, fields: [] }
+      const before = r.before && !r.before.hidden ? String(r.before.text ?? '') : ''
+      const text = String(v.text ?? '')
+      return {
+        kind: before ? 'edit' : 'add',
+        title: before ? `${who}, dans ${where}` : `${who} sera dans ${where}`,
+        fields: text && text !== before ? [{ label: 'Pourquoi', before, after: text }] : [],
+      }
+    }
     default:
       return { kind, title: `${add ? 'Ajout' : del ? 'Suppression' : 'Modification'} (${r.tbl})`, fields: del ? [] : fieldsOf(r, n) }
   }
@@ -307,6 +323,7 @@ const GROUP_TEXT: Record<string, Partial<Record<ChangeLine['kind'], [string, str
   document_persons: { add: ['document rattaché à une personne', 'documents rattachés à des personnes'], remove: ['document détaché d’une personne', 'documents détachés de personnes'] },
   sources: { add: ['nouvelle source', 'nouvelles sources'], edit: ['source modifiée', 'sources modifiées'], remove: ['source supprimée', 'sources supprimées'] },
   citations: { add: ['source citée sur une fiche', 'sources citées sur les fiches'], edit: ['citation modifiée', 'citations modifiées'], remove: ['citation retirée', 'citations retirées'] },
+  highlights: { add: ['personne remarquable', 'personnes remarquables'], edit: ['personne remarquable modifiée', 'personnes remarquables modifiées'], remove: ['personne remarquable retirée', 'personnes remarquables retirées'] },
   document_readings: { add: ['lecture d’acte', 'lectures d’actes'], edit: ['lecture d’acte modifiée', 'lectures d’actes modifiées'], remove: ['lecture d’acte retirée', 'lectures d’actes retirées'] },
 }
 const OTHER_TEXT: Record<ChangeLine['kind'], [string, string]> = {

@@ -12,6 +12,7 @@
 //! Voir docs/HISTORIQUE.md.
 
 use crate::db::{self, err, new_id, now, Person, Res, Union};
+use crate::highlights;
 use rusqlite::{params, types::Value as SqlValue, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -33,6 +34,7 @@ pub const TRACKED: &[&str] = &[
     "sources",
     "citations",
     "document_readings",
+    "highlights",
 ];
 
 const SCHEMA: &str = r#"
@@ -708,6 +710,16 @@ pub enum Op {
     DeleteDocument { id: String },
     SetRootPerson { person_id: Option<String> },
     RenameTree { name: String },
+    /// montrer (ou ne pas montrer) quelqu'un parmi les personnes remarquables
+    SetHighlight {
+        person_id: String,
+        reason: String,
+        #[serde(default)]
+        hidden: bool,
+        #[serde(default)]
+        text: String,
+    },
+    RemoveHighlight { person_id: String, reason: String },
 }
 
 fn default_kind() -> String {
@@ -762,6 +774,17 @@ pub fn run_op(conn: &Connection, tree_id: &str, op: &Op) -> Res<Value> {
         }
         Op::SetRootPerson { person_id } => db::set_root_person(conn, tree_id, person_id.as_deref())?,
         Op::RenameTree { name } => db::rename_tree(conn, tree_id, name)?,
+        Op::SetHighlight { person_id, reason, hidden, text } => highlights::set(
+            conn,
+            &highlights::Highlight {
+                tree_id: tree_id.into(),
+                person_id: person_id.clone(),
+                reason: reason.clone(),
+                hidden: *hidden,
+                text: text.clone(),
+            },
+        )?,
+        Op::RemoveHighlight { person_id, reason } => highlights::remove(conn, person_id, reason)?,
     }
     Ok(Value::Null)
 }

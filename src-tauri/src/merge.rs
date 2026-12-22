@@ -107,6 +107,12 @@ pub fn merge_persons(conn: &Connection, keep: &str, drop: &str, values: &Map<Str
     exec("update hypotheses set person_id = ?1 where person_id = ?2")?;
     exec("update hypothesis_candidates set person_id = ?1 where person_id = ?2")?;
     exec("update citations set person_id = ?1 where person_id = ?2")?;
+    // personnes remarquables : pour une même raison, le choix de la fiche gardée l'emporte
+    exec(
+        "insert or ignore into highlights (tree_id, person_id, reason, hidden, text)
+         select tree_id, ?1, reason, hidden, text from highlights where person_id = ?2",
+    )?;
+    exec("delete from highlights where person_id = ?2")?;
 
     exec("delete from persons where id = ?2")?;
     Ok(())

@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import AddRelativeDialog from '../components/AddRelativeDialog'
 import Avatar from '../components/Avatar'
 import { DocumentGrid, UploadDialog } from '../components/documents'
+import HighlightDialog, { REASON_ICONS, useRemarkables } from '../components/highlights'
 import Icon from '../components/Icon'
 import InseeSearchDialog from '../components/InseeSearchDialog'
 import Menu, { type MenuItem } from '../components/Menu'
@@ -20,6 +21,7 @@ import { childrenSorted, fullName, lifeSpan, orderedParents, partners, siblings,
 import type { PlaceholderKind } from '../lib/layout'
 import { worthSearching } from '../lib/insee'
 import { searchLinks } from '../lib/searchLinks'
+import { reasonLabel, type ReasonKey } from '../lib/highlights'
 import { kinship } from '../lib/kinship'
 import { useTree } from '../lib/TreeContext'
 import '../styles/frise.css'
@@ -30,6 +32,7 @@ const unionLabels: Record<UnionKind, string> = { mariage: 'Mariage', pacs: 'PACS
 export default function PersonPage() {
   const { personId } = useParams()
   const probable = useProbable()
+  const remarkable = useRemarkables()
   const { data, index, canEdit, documentsOf } = useTree()
   const { snackbar } = useUi()
   const { change } = useChangePreview()
@@ -47,6 +50,7 @@ export default function PersonPage() {
   const [editUnion, setEditUnion] = useState<Union | null>(null)
   const [storyOpen, setStoryOpen] = useState(false)
   const [insee, setInsee] = useState(false)
+  const [highlighting, setHighlighting] = useState(false)
   const person = personId ? index.byId.get(personId) : undefined
   const treeUrl = `/arbre/${data.tree.id}`
 
@@ -72,6 +76,7 @@ export default function PersonPage() {
   const rootId = data.tree.root_person_id
   const root = rootId && rootId !== person.id ? index.byId.get(rootId) : undefined
   const kin = root ? kinship(index, person.id, root.id) : null
+  const reasons = remarkable.shown.filter((f) => f.person.id === person.id)
   const kinUrl = (b?: string) => `${treeUrl}/parente?a=${person.id}${b ? `&b=${b}` : ''}`
 
   async function remove() {
@@ -149,6 +154,7 @@ export default function PersonPage() {
                 ...(canEdit ? [{ label: 'Envoyer sa branche…', icon: 'share' as const, onSelect: () => navigate(`${treeUrl}/envoyer?p=${person.id}`) }] : []),
                 ...(canEdit ? [{ label: 'Imprimer sa branche…', icon: 'print' as const, onSelect: () => navigate(`${treeUrl}/impression?p=${person.id}`) }] : []),
                 ...(canEdit ? [{ label: 'Ajouter des documents', icon: 'upload' as const, onSelect: () => setUploading(true) }] : []),
+                ...(canEdit ? [{ label: 'Mettre en avant…', icon: 'award' as const, onSelect: () => setHighlighting(true) }] : []),
                 ...(canEdit && worthSearching(person)
                   ? [{ label: 'Chercher son décès (INSEE)', icon: 'search' as const, onSelect: () => setInsee(true) }]
                   : []),
@@ -174,12 +180,25 @@ export default function PersonPage() {
                 <Icon name="visibility-off" size={18} /> Personne vivante : pour protéger sa vie privée, ce site ne montre que son nom.
               </p>
             )}
+            {((root && kin?.label) || reasons.length > 0) && <div className="chip-row">
             {root && kin?.label && (
               <button className="chip person-kin" onClick={() => navigate(kinUrl(root.id))} title="Voir le lien de parenté">
                 <Icon name="kinship" size={18} />
                 {kin.label.charAt(0).toUpperCase() + kin.label.slice(1)} de {fullName(root)}
               </button>
             )}
+            {reasons.map((f) => (
+              <button
+                key={f.reason}
+                className="chip person-kin"
+                title="Voir les personnes remarquables"
+                onClick={() => navigate(`${treeUrl}/remarquables?raison=${f.reason}`)}
+              >
+                <Icon name={REASON_ICONS[f.reason as ReasonKey] ?? 'star'} size={18} />
+                {reasonLabel(f.reason)}
+              </button>
+            ))}
+            </div>}
             {facts.length > 0 && (
               <dl className="facts">
                 {facts.map(([k, v]) => (
@@ -340,6 +359,7 @@ export default function PersonPage() {
           }}
         />
       )}
+      {highlighting && <HighlightDialog person={person} onClose={() => setHighlighting(false)} />}
       {uploading && <UploadDialog personIds={[person.id]} onClose={() => setUploading(false)} />}
       {adding && (
         <AddRelativeDialog

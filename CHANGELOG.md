@@ -9,6 +9,14 @@ Des raccourcis au clic droit
 - Sur téléphone : un **appui long** sur la personne. Au clavier : la touche Menu, ou Maj + F10.
 - Rien ne change dans l'arbre sans l'aperçu habituel, et tout peut être annulé depuis l'historique.
 
+Métiers regroupés
+- **Statistiques** : « cultivateur », « cultivatrice » et « cultivateur propriétaire » comptent pour un seul métier. Un appui
+  sur le métier montre comment il est écrit sur les fiches, qui ne changent pas.
+
+Correction
+- **Statistiques** d'une branche : les conjoints ne sont plus comptés, seulement la famille par le sang. Leurs mariages
+  avec quelqu'un de la branche restent comptés.
+
 ## 0.9.1
 
 Des noms écrits comme dans les documents

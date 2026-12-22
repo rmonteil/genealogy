@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { branchMembers, restrictTree, type BranchScope } from './branch'
+import { bloodline, restrictTree, type BranchScope } from './branch'
 import { buildIndex } from './family'
 import { person } from './test-helpers'
 import type { TreeData } from './types'
 
-// même famille inventée que les tests de src-tauri/src/branch.rs : les deux calculs doivent donner la même chose
+// même famille inventée que les tests de src-tauri/src/branch.rs, où les conjoints font partie de la branche
 const links: Array<[string, string]> = [
   ['Pietro', 'Enzo'], ['Pietro', 'Clara'], ['Enzo', 'Mère'], ['Odette', 'Mère'], ['Mère', 'Enfant'], ['Père', 'Enfant'],
   ['Aïeul', 'Père'], ['Clara', 'Cousin'],
@@ -21,17 +21,23 @@ const data = {
   ],
 } as unknown as TreeData
 
-const names = (id: string, scope: BranchScope) => [...branchMembers(buildIndex(data), id, scope)].sort()
+const names = (id: string, scope: BranchScope) => [...bloodline(buildIndex(data), id, scope)].sort()
 
 describe('branche d’une personne', () => {
-  it('ancêtres, descendants, toute la branche', () => {
+  it('ancêtres, descendants, toute la branche, sans aucun conjoint', () => {
     expect(names('Mère', 'ancetres')).toEqual(['Enzo', 'Mère', 'Odette', 'Pietro'])
-    expect(names('Enzo', 'descendants')).toEqual(['Enfant', 'Enzo', 'Mère', 'Odette', 'Père'])
-    expect(names('Enzo', 'famille')).toEqual(['Clara', 'Cousin', 'Enfant', 'Enzo', 'Luigi', 'Mère', 'Odette', 'Pietro', 'Père'].sort())
+    expect(names('Enzo', 'descendants')).toEqual(['Enfant', 'Enzo', 'Mère'])
+    expect(names('Enzo', 'famille')).toEqual(['Clara', 'Cousin', 'Enfant', 'Enzo', 'Mère', 'Pietro'])
+  })
+  it('un conjoint n’apparaît pas parmi les descendants, même avec des enfants ensemble', () => {
+    expect(names('Mère', 'descendants')).toEqual(['Enfant', 'Mère'])
+    expect(names('Clara', 'descendants')).toEqual(['Clara', 'Cousin'])
   })
   it('ne garde que ce qui concerne la branche', () => {
-    const d = restrictTree(data, branchMembers(buildIndex(data), 'Enzo', 'famille'))
-    expect([d.persons.length, d.unions.length, d.documents.map((x) => x.id)]).toEqual([9, 1, ['d1']])
+    const d = restrictTree(data, bloodline(buildIndex(data), 'Enzo', 'famille'))
+    expect([d.persons.length, d.unions.length, d.documents.map((x) => x.id)]).toEqual([6, 1, ['d1']])
+    // le mariage de Clara compte, pas son mari
+    expect(d.persons.some((p) => p.id === 'Luigi')).toBe(false)
     expect(d.parentLinks.some((l) => l.parent_id === 'Aïeul')).toBe(false)
   })
 })

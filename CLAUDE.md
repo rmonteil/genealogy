@@ -15,6 +15,8 @@ Toute recherche pour construire ou corriger un arbre suit **docs/RECHERCHE.md**.
   vérifier*) tant qu'une personne ne l'a pas relu mot à mot sur l'image.
 - Transcrire mot à mot avant de résumer, avec `[illisible]` et `[?]`, sans compléter ce
   qu'on ne lit pas.
+- Les noms s'écrivent comme dans les actes (naissance ou baptême, sinon le plus ancien acte lu) ;
+  les autres orthographes vont dans la note, ligne « Autres orthographes : … ».
 - Les contradictions se gardent et se discutent. L'absence d'un document est une déduction.
 - Vivants (sans décès connu, nés il y a moins de 100 ans) : seulement ce que la famille donne,
   rien de plus en ligne, rien qui sorte de l'ordinateur.

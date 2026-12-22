@@ -163,6 +163,50 @@ fn surnames(p: &Person) -> HashSet<String> {
     [&p.last_name, &p.birth_name].iter().map(|s| simplify(s)).filter(|s| !s.is_empty()).collect()
 }
 
+/// Nom sans particule, simplifié : « de Sanoit » → « sanoit ».
+fn bare_surname(s: &str) -> String {
+    const PARTICLES: [&str; 8] = ["de", "du", "des", "d", "le", "la", "les", "l"];
+    let f = fold(s);
+    let words: Vec<&str> = f.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    let start = words.iter().position(|w| !PARTICLES.contains(w)).unwrap_or(0);
+    simplify(&words[start..].concat())
+}
+
+/// Nombre de lettres à changer pour passer d'un mot à l'autre.
+fn letters_apart(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut diag = row[0];
+        row[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let cost = (diag + usize::from(ca != *cb)).min(row[j] + 1).min(row[j + 1] + 1);
+            diag = std::mem::replace(&mut row[j + 1], cost);
+        }
+    }
+    row[b.len()]
+}
+
+/// Un nom commun aux deux fiches, écrit pareil.
+fn same_surname(a: &Person, b: &Person) -> bool {
+    let (sa, sb) = (surnames(a), surnames(b));
+    (sa.is_empty() && sb.is_empty()) || !sa.is_disjoint(&sb)
+}
+
+/// Deux orthographes du même nom (« de Sanoit » et « Sanois ») : une lettre sur trois peut changer,
+/// ou l'un des noms contient l'autre.
+fn close_surname(a: &Person, b: &Person) -> bool {
+    let names = |p: &Person| {
+        let mut out: Vec<String> = [&p.last_name, &p.birth_name].iter().map(|s| bare_surname(s)).filter(|s| s.len() > 3).collect();
+        // particule collée au nom : « Desanoix »
+        let glued: Vec<String> = out.iter().flat_map(|s| ["des", "de"].map(|d| s.strip_prefix(d))).flatten().filter(|s| s.len() > 4).map(str::to_string).collect();
+        out.extend(glued);
+        out
+    };
+    let (na, nb) = (names(a), names(b));
+    na.iter().any(|x| nb.iter().any(|y| x.contains(y.as_str()) || y.contains(x.as_str()) || letters_apart(x, y) * 3 <= x.len().min(y.len())))
+}
+
 /// Années citées dans une date libre, et tolérance (plus large pour « vers », « avant »…).
 fn years(s: &str) -> (Vec<i32>, i32) {
     let digits: Vec<i32> = s
@@ -215,8 +259,9 @@ fn likeness(a: &Person, b: &Person) -> Option<(i32, bool)> {
     } else {
         return None;
     };
-    let (sa, sb) = (surnames(a), surnames(b));
-    if !(sa.is_empty() && sb.is_empty()) && sa.is_disjoint(&sb) {
+    // un nom écrit autrement passe après un nom écrit pareil, et demande une date commune ou des proches reconnus
+    let respelled = !same_surname(a, b);
+    if respelled && (ga.is_empty() || !close_surname(a, b)) {
         return None;
     }
     if ["F", "M"].contains(&a.sex.as_str()) && ["F", "M"].contains(&b.sex.as_str()) && a.sex != b.sex {
@@ -247,7 +292,10 @@ fn likeness(a: &Person, b: &Person) -> Option<(i32, bool)> {
     let pa = first_place(&a.birth_place);
     if pa.len() > 2 && pa == first_place(&b.birth_place) {
         score += 1;
-        evidence = true;
+        evidence |= !respelled;
+    }
+    if respelled {
+        score -= 4;
     }
     Some((score, evidence))
 }
@@ -307,7 +355,12 @@ fn match_persons(local: &TreeData, inc: &TreeData) -> (HashMap<String, String>, 
     // fiches de l'arbre classées par nom, pour ne pas tout comparer à tout
     let mut by_surname: HashMap<String, Vec<&Person>> = HashMap::new();
     let mut no_surname: Vec<&Person> = vec![];
+    // et par premier prénom : le nom a pu être corrigé d'après un acte
+    let mut by_given: HashMap<String, Vec<&Person>> = HashMap::new();
     for p in &local.persons {
+        if let Some(g) = given_names(p).into_iter().next() {
+            by_given.entry(g).or_default().push(p);
+        }
         let s = surnames(p);
         if s.is_empty() {
             no_surname.push(p);
@@ -324,7 +377,8 @@ fn match_persons(local: &TreeData, inc: &TreeData) -> (HashMap<String, String>, 
             no_surname.clone()
         } else {
             let mut seen = HashSet::new();
-            s.iter().flat_map(|n| by_surname.get(n).cloned().unwrap_or_default()).filter(|q| seen.insert(q.id.clone())).collect()
+            let given = given_names(p).into_iter().next().and_then(|g| by_given.get(&g).cloned()).unwrap_or_default();
+            s.iter().flat_map(|n| by_surname.get(n).cloned().unwrap_or_default()).chain(given).filter(|q| seen.insert(q.id.clone())).collect()
         };
         let list: Vec<(String, i32, bool)> =
             pool.iter().filter_map(|q| likeness(p, q).map(|(sc, ev)| (q.id.clone(), sc, ev))).collect();
@@ -409,8 +463,9 @@ fn match_persons(local: &TreeData, inc: &TreeData) -> (HashMap<String, String>, 
                 free.sort_by_key(|c| std::cmp::Reverse(c.1));
                 let best = *free.first()?;
                 let alone = free.get(1).map_or(true, |c| c.1 < best.1);
-                // sans prénom, il faut au moins une date, un lieu ou une note en commun
-                let enough = best.2 || !given_names(inc_persons[p.as_str()]).is_empty();
+                // sans prénom, ou avec un nom écrit autrement, il faut au moins une date, un lieu ou une note en commun
+                let person = inc_persons[p.as_str()];
+                let enough = best.2 || (!given_names(person).is_empty() && same_surname(person, local_persons[best.0.as_str()]));
                 (alone && enough).then_some((best.1, p, &best.0))
             })
             .collect();
@@ -974,6 +1029,36 @@ mod tests {
         assert_eq!(m.get(&b2.id), Some(&b.id));
         assert_eq!(m.get(&j2.id), Some(&jb.id));
         assert!(unsure.is_empty());
+    }
+
+    #[test]
+    fn nom_ecrit_autrement() {
+        let near = |a: &str, b: &str| close_surname(&person("Jean", a, ""), &person("Jean", b, ""));
+        assert!(near("de Valmoit", "Valmois"));
+        assert!(near("DE VALMOIT", "Desvalmoix"));
+        assert!(near("Durand ou Turand", "Durand"));
+        assert!(!near("Martin", "Bernard"));
+        assert!(!near("Roy", "Ray"));
+
+        let c = Connection::open_in_memory().unwrap();
+        init(&c).unwrap();
+        let t = create_tree(&c, "Ici").unwrap().id;
+        let father = create_person(&c, &t, person("Jean", "de Valmoit", "1683")).unwrap();
+        let son = create_person(&c, &t, person("Laurent", "de Valmoit", "")).unwrap();
+        let other = create_person(&c, &t, person("Denis", "de Valmoit", "")).unwrap();
+        db::add_parent_link(&c, &t, &father.id, &son.id).unwrap();
+        // la sauvegarde écrit le nom comme dans les actes
+        let o = create_tree(&c, "Ailleurs").unwrap().id;
+        let father2 = create_person(&c, &o, person("Jean", "de Valmois", "1683")).unwrap();
+        let son2 = create_person(&c, &o, person("Laurent", "Valmoix", "")).unwrap();
+        let other2 = create_person(&c, &o, person("Denis", "Valmois", "")).unwrap();
+        db::add_parent_link(&c, &o, &father2.id, &son2.id).unwrap();
+        let (m, unsure) = match_persons(&db::load_tree(&c, &t).unwrap(), &db::load_tree(&c, &o).unwrap());
+        assert_eq!(m.get(&father2.id), Some(&father.id), "même date de naissance");
+        assert_eq!(m.get(&son2.id), Some(&son.id), "même père");
+        assert_eq!(m.get(&other2.id), None, "rien d'autre que le prénom : à vérifier");
+        assert!(unsure.contains(&other2.id));
+        let _ = other;
     }
 
     #[test]

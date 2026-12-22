@@ -206,3 +206,55 @@ aucun texte de moins de 14 px.
 | P2 | Envoyer une branche : trop d'espace entre les sections | Espacement réduit |
 
 Laissé tel quel : la grille des dates et les noms abrégés de l'éventail, comme pour la 0.7.0.
+
+# Audit de performances et d'interface après la 0.8.0
+
+22 décembre 2026. Arbre réel d'environ 1 300 personnes et 130 documents.
+
+## Performances
+
+Mesures dans la vraie application (Tauri, WebKitGTK, dessin sans carte graphique : un ordinateur ordinaire va plus vite),
+0.8.0 comparée à cette version, le même jour, avec les mêmes gestes. « Bloqué » : temps pendant lequel la page ne répond pas.
+
+| Geste | Avant | Après |
+| --- | --- | --- |
+| Documents : faire défiler (bloqué) | 2,5 s | 0,8 s |
+| Documents : faire défiler (plus long arrêt) | 0,5 s | 0,1 s |
+| Documents : chercher (bloqué) | 0,9 s | 0,3 s |
+| Documents : ouvrir (bloqué) | 0,6 s | 0,3 s |
+| Vérifier › Doublons (prêt en) | 0,33 s | 0,16 s |
+| Liste Sosa (prêt en) | 0,26 s | 0,13 s |
+| Sources (prêt en) | 0,19 s | 0,08 s |
+| Arbre (prêt en) | 0,4 s | 0,4 s |
+| Carte (prêt en) | 1,0 à 1,2 s | 1,1 à 1,2 s |
+| Éventail, première ouverture (prêt en) | 0,2 s | 0,4 s |
+
+- La cause principale était dans Documents : chaque carte chargeait la photo d'origine. Le cœur Rust fabrique maintenant
+  des vignettes, gardées dans `vignettes/`, et répond sans bloquer la fenêtre.
+- Les calculs lourds (doublons, contrôles, lieux) sont gardés tant que l'arbre ne change pas (`src/lib/perTree.ts`).
+- L'éventail est plus lent la première fois, parce qu'il cherche la taille qui écrit chaque nom en entier. Les mesures sont
+  gardées : les ouvertures suivantes prennent 0,1 s.
+- Le cœur Rust n'est pas en cause : lire l'arbre prend environ 40 ms, préparer une modification moins de 10 ms.
+- Reste à savoir : de près, déplacer un grand arbre déplié garde de petits à-coups (environ 0,1 s) sans carte graphique,
+  dus au dessin des cartes.
+
+## Interface
+
+29 écrans dans 6 réglages (téléphone, tablette, ordinateur, sombre, texte « Énorme », téléphone sombre et « Énorme »), avec
+axe-core, la recherche de débordements et celle des textes sous 14 px : aucune page ne déborde, aucun texte sous 14 px.
+
+| Constat | Correction |
+| --- | --- |
+| Après un appui sur une personne dans l'arbre, aucun moyen de revenir | « Revenir à… », dernières personnes vues, vrai historique |
+| La flèche menait à un écran fixe, pas à celui d'où l'on venait | Elle ramène à l'écran d'où l'on vient, à la même hauteur |
+| Le bouton retour du téléphone quittait l'écran quand une fenêtre était ouverte | Il ferme d'abord la fenêtre |
+| L'arbre se repliait au retour d'une fiche | Il reste déplié |
+| Un acte ne pouvait pas être agrandi dans l'application | « Voir en grand » |
+| Listes déroulantes de tout l'arbre (document, piste, proche existant) | Recherche par le nom |
+| Barre de recherche peu visible et titres coupés dans les fenêtres | Corrigé |
+| Petits boutons icônes de 36 px | 40 px |
+| Doublons et résumé Sosa trop larges sur téléphone | Une seule colonne, tableau plus compact |
+| Une erreur imprévue laissait une fenêtre blanche | Message, « Réessayer », navigation conservée |
+
+Laissés tels quels : les cases du calendrier des dates (19 à 25 px, pour montrer l'année entière) et le titre
+« Histoire de sa vie », coupé seulement sur téléphone en texte « Énorme ».

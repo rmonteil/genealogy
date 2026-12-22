@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, HashRouter, Link, Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom'
+import ErrorScreen from './components/ErrorScreen'
 import Icon from './components/Icon'
 import Modal from './components/Modal'
 import type { IconName } from './components/icons'
@@ -201,7 +202,9 @@ function TreeRoute() {
           <MoreDestinations base={base} active={active} />
         </nav>
         <div className="content" id="contenu" tabIndex={-1}>
-          <Outlet />
+          <ErrorScreen home={base}>
+            <Outlet />
+          </ErrorScreen>
         </div>
       </div>
       <SyncBanner />

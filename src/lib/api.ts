@@ -439,7 +439,13 @@ export interface Place {
   lat: number | null
   lon: number | null
   label: string
+  /** vide : le lieu lui-même ; sinon, position moins sûre (src/lib/geocode.ts) */
+  precision: PlacePrecision
+  /** version de la recherche automatique ; 0 : version 0.8.0 ou plus ancienne */
+  method: number
 }
+/** « commune » : hameau introuvable, placé sur sa commune ; « a-verifier » : nom ou région un peu différents */
+export type PlacePrecision = '' | 'commune' | 'a-verifier'
 export interface PlaceSuggestion {
   lat: number
   lon: number
@@ -451,13 +457,23 @@ export function listPlaces(names: string[]): Promise<Place[]> {
   return call('list_places', { names })
 }
 
-/** Cherche un lieu sur Internet (une recherche par seconde au plus) et garde le résultat. */
-export function locatePlace(name: string): Promise<Place> {
-  return call('locate_place', { name })
+/** Un résultat de recherche, avec de quoi vérifier que c'est le bon lieu. */
+export interface PlaceHit extends PlaceSuggestion {
+  name: string
+  category: string
+  kind: string
+  /** code du pays (« it ») */
+  country: string
 }
 
-export function searchPlace(query: string): Promise<PlaceSuggestion[]> {
-  return call('search_place', { query })
+/** Cherche sur Internet (une recherche par seconde au plus) ; `countries` : « it », « fr,lu », vide pour le monde. */
+export function searchPlace(query: string, countries = ''): Promise<PlaceHit[]> {
+  return call('search_place', { query, countries })
+}
+
+/** Garde le résultat de la recherche automatique (`null` : introuvable). */
+export function saveFoundPlace(name: string, found: PlaceSuggestion | null, precision: PlacePrecision, method: number): Promise<Place> {
+  return call('save_found_place', { name, found: found && { lat: found.lat, lon: found.lon, label: found.label }, precision, method })
 }
 
 export function setPlace(name: string, s: PlaceSuggestion): Promise<Place> {

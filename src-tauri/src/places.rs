@@ -1,8 +1,9 @@
 //! Carte des lieux : géocodage des lieux (texte libre) et tuiles de carte, gardés en cache
 //! sur l'ordinateur pour que la carte reste utilisable sans Internet.
 //!
-//! - Géocodage : Nominatim d'OpenStreetMap, une requête par seconde au plus (règle d'usage),
-//!   résultats gardés dans la table `places` (trouvés, introuvables ou placés à la main).
+//! - Géocodage : Nominatim d'OpenStreetMap, une requête par seconde au plus (règle d'usage).
+//!   Ce qu'on cherche et la vérification du résultat (bon pays, bonne région) sont dans src/lib/geocode.ts ;
+//!   ici, le réseau et les résultats gardés dans la table `places` (trouvés, introuvables ou placés à la main).
 //! - Tuiles : fond « OSM France » (noms de lieux en français, tile.openstreetmap.fr/osmfr),
 //!   enregistrées dans `<données>/tuiles-fr/z/x/y.png`
 //!   et servies à l'interface par le protocole `tuile://`.
@@ -23,12 +24,23 @@ create table if not exists places (
   lat        real,
   lon        real,
   label      text not null default '',
-  updated_at text not null
+  updated_at text not null,
+  precision  text not null default '',
+  method     integer not null default 0
 );
 "#;
 
 pub fn init(conn: &Connection) -> Res<()> {
     conn.execute_batch(SCHEMA).map_err(err)?;
+    // colonnes ajoutées après la 0.8.0 aux cartes déjà créées
+    for (column, definition) in [("precision", "text not null default ''"), ("method", "integer not null default 0")] {
+        let known: i64 = conn
+            .query_row("select count(*) from pragma_table_info('places') where name = ?1", [column], |r| r.get(0))
+            .map_err(err)?;
+        if known == 0 {
+            conn.execute_batch(&format!("alter table places add column {column} {definition}")).map_err(err)?;
+        }
+    }
     rekey(conn)
 }
 
@@ -78,6 +90,13 @@ pub struct Place {
     pub lon: Option<f64>,
     /// nom complet renvoyé par la recherche (« Cardaillac, Figeac, Lot, Occitanie, France »)
     pub label: String,
+    /// vide : le lieu lui-même ; « commune » : hameau introuvable, placé sur sa commune ;
+    /// « a-verifier » : nom ou région un peu différents
+    #[serde(default)]
+    pub precision: String,
+    /// version de la recherche automatique qui a trouvé cette position (src/lib/geocode.ts) ; 0 : version 0.8.0 ou plus ancienne
+    #[serde(default)]
+    pub method: i64,
 }
 
 /// Une proposition de position pour un lieu.
@@ -86,6 +105,21 @@ pub struct Suggestion {
     pub lat: f64,
     pub lon: f64,
     pub label: String,
+}
+
+/// Un résultat de recherche, avec de quoi vérifier qu'il s'agit du bon lieu (fait par src/lib/geocode.ts).
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Hit {
+    pub lat: f64,
+    pub lon: f64,
+    pub label: String,
+    pub name: String,
+    /// famille d'objet OpenStreetMap : « boundary » et « place » pour les communes et les lieux-dits
+    pub category: String,
+    /// « village », « town », « hamlet », « county »…
+    pub kind: String,
+    /// code du pays (« it »)
+    pub country: String,
 }
 
 /// Clé de cache : le lieu sans majuscules ni espaces en trop, les tirets comptant pour des espaces
@@ -105,37 +139,6 @@ pub fn key(name: &str) -> String {
         .join(" ")
 }
 
-/// Recherches à essayer, de la plus précise à la plus large :
-/// « Moulin de Prat, Saint-Hilaire (Lot) » → « Moulin de Prat, Saint-Hilaire, Lot », puis « Saint-Hilaire, Lot » ;
-/// « Figeac (Lot), paroisse Saint-Thomas » → …, puis « Figeac, Lot », puis « Figeac ».
-pub fn queries(name: &str) -> Vec<String> {
-    let cleaned: String = name.replace(['(', ')', '[', ']'], ",").replace(['?', ';', '«', '»', '"'], " ");
-    let parts: Vec<String> = cleaned
-        .split(',')
-        .map(|p| p.split_whitespace().collect::<Vec<_>>().join(" "))
-        .filter(|p| !p.is_empty())
-        .collect();
-    let n = parts.len();
-    let mut out: Vec<String> = Vec::new();
-    let mut push = |q: String| {
-        if !out.contains(&q) {
-            out.push(q);
-        }
-    };
-    if n > 0 {
-        push(parts.join(", "));
-    }
-    // sans le hameau ou lieu-dit du début (jamais la région ou le pays seul)…
-    if n >= 3 {
-        push(parts[1..].join(", "));
-    }
-    // … puis celles de la fin (paroisse, quartier)
-    for j in (1..n).rev() {
-        push(parts[..j].join(", "));
-    }
-    out
-}
-
 fn row_to_place(r: &rusqlite::Row) -> rusqlite::Result<Place> {
     Ok(Place {
         name: r.get("name")?,
@@ -143,6 +146,8 @@ fn row_to_place(r: &rusqlite::Row) -> rusqlite::Result<Place> {
         lat: r.get("lat")?,
         lon: r.get("lon")?,
         label: r.get("label")?,
+        precision: r.get("precision")?,
+        method: r.get("method")?,
     })
 }
 
@@ -164,10 +169,26 @@ pub fn list(conn: &Connection, names: &[String]) -> Res<Vec<Place>> {
     Ok(out)
 }
 
-pub fn save(conn: &Connection, name: &str, status: &str, found: Option<&Suggestion>) -> Res<Place> {
+/// Garde la position choisie à la main pour un lieu.
+pub fn set_manual(conn: &Connection, name: &str, at: &Suggestion) -> Res<Place> {
+    save(conn, name, "manuel", Some(at), "", 0)
+}
+
+/// Garde le résultat de la recherche automatique (`None` : introuvable), sans jamais remplacer
+/// une position choisie à la main entre-temps.
+pub fn save_found(conn: &Connection, name: &str, found: Option<&Suggestion>, precision: &str, method: i64) -> Res<Place> {
+    if let Some(p) = get(conn, name)?.filter(|p| p.status == "manuel") {
+        return Ok(p);
+    }
+    save(conn, name, if found.is_some() { "trouve" } else { "introuvable" }, found, precision, method)
+}
+
+fn save(conn: &Connection, name: &str, status: &str, found: Option<&Suggestion>, precision: &str, method: i64) -> Res<Place> {
     conn.execute(
-        "insert into places (key, name, status, lat, lon, label, updated_at) values (?1, ?2, ?3, ?4, ?5, ?6, ?7)
-         on conflict (key) do update set name = ?2, status = ?3, lat = ?4, lon = ?5, label = ?6, updated_at = ?7",
+        "insert into places (key, name, status, lat, lon, label, updated_at, precision, method)
+         values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+         on conflict (key) do update set name = ?2, status = ?3, lat = ?4, lon = ?5, label = ?6, updated_at = ?7,
+           precision = ?8, method = ?9",
         params![
             key(name),
             name.trim(),
@@ -175,17 +196,13 @@ pub fn save(conn: &Connection, name: &str, status: &str, found: Option<&Suggesti
             found.map(|s| s.lat),
             found.map(|s| s.lon),
             found.map(|s| s.label.as_str()).unwrap_or(""),
-            now()
+            now(),
+            precision,
+            method
         ],
     )
     .map_err(err)?;
-    Ok(Place {
-        name: name.trim().into(),
-        status: status.into(),
-        lat: found.map(|s| s.lat),
-        lon: found.map(|s| s.lon),
-        label: found.map(|s| s.label.clone()).unwrap_or_default(),
-    })
+    get(conn, name)?.ok_or_else(|| "Ce lieu n’a pas pu être enregistré.".into())
 }
 
 /// Lieu placé à la main sur la carte, échangé par la synchronisation entre ordinateurs.
@@ -232,7 +249,7 @@ pub fn merge_manual(conn: &Connection, places: &[ManualPlace]) -> Res<usize> {
         }
         conn.execute(
             "insert into places (key, name, status, lat, lon, label, updated_at) values (?1, ?2, 'manuel', ?3, ?4, ?5, ?6)
-             on conflict (key) do update set name = ?2, status = 'manuel', lat = ?3, lon = ?4, label = ?5, updated_at = ?6",
+             on conflict (key) do update set name = ?2, status = 'manuel', lat = ?3, lon = ?4, label = ?5, updated_at = ?6, precision = ''",
             params![key(&p.name), p.name.trim(), p.lat, p.lon, p.label, p.updated_at],
         )
         .map_err(err)?;
@@ -277,53 +294,70 @@ struct NominatimHit {
     lat: String,
     lon: String,
     display_name: String,
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    category: String,
+    #[serde(default)]
+    addresstype: Option<String>,
+    #[serde(default)]
+    address: std::collections::HashMap<String, serde_json::Value>,
+}
+
+/// Codes de pays séparés par des virgules (« fr,lu »), seule forme acceptée par Nominatim.
+fn valid_countries(codes: &str) -> bool {
+    codes.is_empty() || codes.split(',').all(|c| c.len() == 2 && c.bytes().all(|b| b.is_ascii_lowercase()))
 }
 
 /// Recherche Nominatim, au plus une requête par seconde pour toute l'application.
-pub async fn search(query: &str, limit: u8) -> Res<Vec<Suggestion>> {
+/// `countries` : codes des pays où chercher (« it », « fr,lu »), vide pour le monde entier.
+pub async fn search(query: &str, countries: &str) -> Res<Vec<Hit>> {
+    if !valid_countries(countries) {
+        return Err("Pays inconnu.".into());
+    }
+    let mut params = vec![
+        ("q", query),
+        ("format", "jsonv2"),
+        ("limit", "8"),
+        ("addressdetails", "1"),
+        ("accept-language", "fr"),
+    ];
+    if !countries.is_empty() {
+        params.push(("countrycodes", countries));
+    }
     static LAST: OnceLock<AsyncMutex<Option<Instant>>> = OnceLock::new();
     let mut last = LAST.get_or_init(|| AsyncMutex::new(None)).lock().await;
     if let Some(t) = *last {
         let wait = Duration::from_millis(1100).saturating_sub(t.elapsed());
         tokio::time::sleep(wait).await;
     }
-    let res = client()
-        .get("https://nominatim.openstreetmap.org/search")
-        .query(&[
-            ("q", query),
-            ("format", "jsonv2"),
-            ("limit", &limit.to_string()),
-            ("accept-language", "fr"),
-        ])
-        .send()
-        .await;
+    let ask = || client().get("https://nominatim.openstreetmap.org/search").query(&params).send();
+    let mut res = ask().await;
+    // service momentanément débordé : une seconde chance, sans insister
+    if res.as_ref().is_ok_and(|r| r.status().as_u16() == 429 || r.status().as_u16() >= 500) {
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        res = ask().await;
+    }
     *last = Some(Instant::now());
     let res = res.map_err(|_| OFFLINE.to_string())?;
     if !res.status().is_success() {
-        return Err(format!("Le service de cartes a répondu « {} ». Réessayez plus tard.", res.status()));
+        return Err("Le service de cartes ne répond pas pour le moment. Réessayez dans quelques minutes.".into());
     }
     let hits: Vec<NominatimHit> = res.json().await.map_err(err)?;
     Ok(hits
         .into_iter()
         .filter_map(|h| {
-            Some(Suggestion {
+            Some(Hit {
                 lat: h.lat.parse().ok()?,
                 lon: h.lon.parse().ok()?,
                 label: h.display_name,
+                name: h.name.unwrap_or_default(),
+                category: h.category,
+                kind: h.addresstype.unwrap_or_default(),
+                country: h.address.get("country_code").and_then(|c| c.as_str()).unwrap_or_default().to_string(),
             })
         })
         .collect())
-}
-
-/// Trouve la position d'un lieu en essayant des recherches de plus en plus larges.
-/// `Ok(None)` : introuvable ; `Err` : pas de réseau (rien n'est retenu, on réessaiera).
-pub async fn locate(name: &str) -> Res<Option<Suggestion>> {
-    for q in queries(name) {
-        if let Some(first) = search(&q, 1).await?.into_iter().next() {
-            return Ok(Some(first));
-        }
-    }
-    Ok(None)
 }
 
 // ---------- Tuiles ----------
@@ -384,32 +418,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn requetes_du_plus_precis_au_plus_large() {
-        assert_eq!(queries("Cardaillac"), vec!["Cardaillac"]);
-        assert_eq!(queries("Ingria (Piémont)"), vec!["Ingria, Piémont", "Ingria"]);
-        assert_eq!(
-            queries("Moulin de Prat, Saint-Hilaire-Bessonies (Lot)"),
-            vec![
-                "Moulin de Prat, Saint-Hilaire-Bessonies, Lot",
-                "Saint-Hilaire-Bessonies, Lot",
-                "Moulin de Prat, Saint-Hilaire-Bessonies",
-                "Moulin de Prat"
-            ]
-        );
-        assert_eq!(
-            queries("Figeac (Lot), paroisse Saint-Thomas (« Ceint dau »)"),
-            vec![
-                "Figeac, Lot, paroisse Saint-Thomas, Ceint dau",
-                "Lot, paroisse Saint-Thomas, Ceint dau",
-                "Figeac, Lot, paroisse Saint-Thomas",
-                "Figeac, Lot",
-                "Figeac"
-            ]
-        );
-        assert_eq!(queries("  "), Vec::<String>::new());
-    }
-
-    #[test]
     fn cle_sans_majuscules_ni_espaces() {
         assert_eq!(key("  Saint-Céré   (Lot) "), "saint céré (lot)");
         assert_eq!(key("Bettainvillers (Meurthe-et-Moselle)"), key("Bettainvillers (Meurthe et Moselle)"));
@@ -419,7 +427,12 @@ mod tests {
     #[test]
     fn anciennes_cles_recalculees() {
         let conn = Connection::open_in_memory().unwrap();
-        conn.execute_batch(SCHEMA).unwrap();
+        // table créée avant ces colonnes, sans « precision » ni « method »
+        conn.execute_batch(
+            "create table places (key text primary key, name text not null, status text not null, lat real, lon real,
+             label text not null default '', updated_at text not null);",
+        )
+        .unwrap();
         // deux orthographes du même lieu, gardées sous les anciennes clés ; la position corrigée à la main l'emporte
         conn.execute_batch(
             "insert into places values ('bettainvillers (meurthe-et-moselle)', 'Bettainvillers (Meurthe-et-Moselle)', 'manuel', 49.3, 5.9, 'ici', '2026-12-01');
@@ -443,19 +456,28 @@ mod tests {
         let conn = Connection::open_in_memory().unwrap();
         init(&conn).unwrap();
         let s = Suggestion { lat: 44.68, lon: 1.99, label: "Cardaillac, Lot, France".into() };
-        save(&conn, "Cardaillac", "trouve", Some(&s)).unwrap();
-        save(&conn, "Nulle Part", "introuvable", None).unwrap();
+        save_found(&conn, "Cardaillac", Some(&s), "commune", 1).unwrap();
+        save_found(&conn, "Nulle Part", None, "", 1).unwrap();
         let got = list(&conn, &["cardaillac ".into(), "Nulle part".into(), "Figeac".into()]).unwrap();
         assert_eq!(got.len(), 2);
         assert_eq!(got[0].lat, Some(44.68));
-        assert_eq!(got[0].name, "cardaillac ");
+        assert_eq!((got[0].name.as_str(), got[0].precision.as_str(), got[0].method), ("cardaillac ", "commune", 1));
         assert_eq!(got[1].status, "introuvable");
         // une correction à la main remplace la position
         let m = Suggestion { lat: 1.0, lon: 2.0, label: "ici".into() };
-        save(&conn, "Cardaillac", "manuel", Some(&m)).unwrap();
-        assert_eq!(get(&conn, "CARDAILLAC").unwrap().unwrap().status, "manuel");
+        set_manual(&conn, "Cardaillac", &m).unwrap();
+        // … et une recherche automatique terminée après coup ne l'écrase pas
+        assert_eq!(save_found(&conn, "Cardaillac", Some(&s), "", 1).unwrap().status, "manuel");
+        let p = get(&conn, "CARDAILLAC").unwrap().unwrap();
+        assert_eq!((p.status.as_str(), p.lat, p.precision.as_str()), ("manuel", Some(1.0), ""));
         forget(&conn, "Cardaillac").unwrap();
         assert!(get(&conn, "Cardaillac").unwrap().is_none());
+    }
+
+    #[test]
+    fn codes_de_pays() {
+        assert!(valid_countries("") && valid_countries("it") && valid_countries("fr,lu"));
+        assert!(!valid_countries("it&limit=50") && !valid_countries("IT") && !valid_countries("fr,"));
     }
 
     #[test]
@@ -476,12 +498,8 @@ mod reseau {
     #[tokio::test]
     #[ignore]
     async fn reseau_geocodage_et_tuile() {
-        let c = locate("Cardaillac").await.unwrap().unwrap();
-        assert!((c.lat - 44.68).abs() < 0.2 && (c.lon - 1.99).abs() < 0.2, "{c:?}");
-        let i = locate("Ingria (Piémont)").await.unwrap().unwrap();
-        assert!((i.lat - 45.47).abs() < 0.3, "{i:?}");
-        let m = locate("Moulin de Prat, Saint-Hilaire-Bessonies (Lot)").await.unwrap().unwrap();
-        assert!((m.lat - 44.7).abs() < 0.3, "{m:?}");
+        let i = search("ingria, turin", "it").await.unwrap().remove(0);
+        assert!((i.lat - 45.47).abs() < 0.3 && i.country == "it" && i.name == "Ingria", "{i:?}");
         let dir = tempfile::tempdir().unwrap();
         let t = tile(dir.path(), "/5/16/11.png").await.unwrap();
         assert!(t.starts_with(b"\x89PNG"));

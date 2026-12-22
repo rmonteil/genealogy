@@ -13,6 +13,21 @@ Des liens de parenté qui ne se perdent plus
 - **GEDCOM** : tous les parents enregistrés d'une personne et les remariages d'un même couple sont écrits, et les liens
   notés seulement sur les fiches des personnes sont lus.
 
+Lignées et statistiques
+- **Lignées** : le bouton **Changer de personne**, sous le nom, permet de repartir de quelqu'un d'autre (par son nom, ou
+  d'un appui parmi ses proches), et de revenir d'un appui à la personne principale.
+- **Statistiques** : tout l'arbre, ou **une branche** : les ancêtres, les descendants ou toute la branche d'une personne.
+
+Carte
+- Les lieux sont cherchés dans le pays et la région écrits. Un hameau introuvable est placé sur sa commune, et c'est
+  indiqué, au lieu d'atterrir sur un homonyme à l'autre bout du monde. Les positions douteuses déjà enregistrées sont
+  cherchées de nouveau à l'ouverture de la carte.
+- **Corriger la position › Placer moi-même sur la carte** : on déplace la carte sous le repère, puis **Placer ici**.
+
+Arbre
+- Les noms sont écrits **en entier** sur toutes les cartes, de près comme de loin, et dans l'éventail, le sablier et la
+  descendance. Un nom très long est écrit un peu plus petit au lieu d'être coupé.
+
 ## 0.8.0
 
 Envoyer une branche de l'arbre

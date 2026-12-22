@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { fullName, lifeSpan } from '../lib/family'
+import { searchPersons } from '../lib/personSearch'
 import { useTree } from '../lib/TreeContext'
 import Icon from './Icon'
 
@@ -7,17 +8,7 @@ import Icon from './Icon'
 export default function PersonSearch({ onPick, placeholder = 'Rechercher une personne' }: { onPick: (id: string) => void; placeholder?: string }) {
   const { data } = useTree()
   const [q, setQ] = useState('')
-  const results = useMemo(() => {
-    const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
-    const terms = norm(q).split(/\s+/).filter(Boolean)
-    if (!terms.length) return []
-    return data.persons
-      .filter((p) => {
-        const hay = norm(`${p.first_names} ${p.last_name} ${p.birth_name} ${p.birth_place}`)
-        return terms.every((t) => hay.includes(t))
-      })
-      .slice(0, 8)
-  }, [q, data.persons])
+  const results = useMemo(() => searchPersons(data.persons, q).slice(0, 8), [q, data.persons])
 
   return (
     <div className="search">

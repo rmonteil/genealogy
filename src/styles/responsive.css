@@ -80,7 +80,7 @@ button.list-item,
 
   .tree-stage,
   .tree-canvas,
-  .map-canvas {
+  .map-stage {
     height: auto;
     order: -1;
     min-height: 0;
@@ -88,6 +88,15 @@ button.list-item,
 
   .side-pane {
     padding: 12px 8px 16px;
+  }
+
+  /* pendant qu'on place un lieu à la main, la carte prend tout l'écran */
+  .tree-page:has(.map-placing) {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .tree-page:has(.map-placing) .side-pane {
+    display: none;
   }
 
   /* Rapports : pas de dessin à faire glisser, toute la page défile (réglages puis aperçu du papier) */

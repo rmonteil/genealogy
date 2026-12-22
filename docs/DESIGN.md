@@ -13,7 +13,7 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
 - **Navigation** : rail à gauche à partir de 600 px, barre en bas sur téléphone, **8 entrées au plus** :
   Arbre, Lignées, Découvrir, Documents, Carte, Recherches, Vérifier, Réglages. Pas de nouvel onglet : un nouvel outil
   va dans l'écran qui lui correspond (souvent une carte dans Découvrir) et allume l'onglet parent (`also` dans `src/App.tsx`).
-  Sauvegarde et Historique sont dans Réglages › Cet arbre, Personnes connues dans Découvrir.
+  Sauvegarde et Historique sont dans Réglages › Cet arbre, Personnes remarquables dans Découvrir.
 - **Titres** : le titre de l'écran reprend le mot de l'onglet. Un écran dont la barre d'app est une recherche passe
   quand même `title` à `<TopAppBar>` (titre caché pour les lecteurs d'écran).
   Chaque écran commence par une `<TopAppBar>` ; un écran enfant (fiche) a une flèche de retour, jamais de lien « ← Retour ».
@@ -34,6 +34,10 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
   tenir le nom entier dans son cadre ; pas de « … » ni de `line-clamp` sur un nom de personne.
 - **Carte** (`src/lib/geocode.ts`) : un lieu n'est cherché que dans le pays et la région écrits ; une position moins précise
   (commune à la place du hameau) est signalée. Si la recherche change, augmenter `GEOCODE_METHOD`.
+- **Personnes remarquables** (`src/lib/highlights.ts`) : l'application repère ce qui est écrit clairement (métier, dates, lignes
+  « Première Guerre mondiale : … » des notes) sans rien enregistrer ; un indice mince n'est qu'une proposition, un nom ne prouve
+  rien. Le choix fait à la main l'emporte. Chaque carte dit pourquoi en une phrase, et « Selon la famille » ou « À vérifier »
+  quand la fiche le dit. Nouvelle raison : `REASONS`, et son icône dans `src/components/highlights.tsx`.
 - **Choisir une personne** : `<PersonPicker>` (recherche et accès rapide aux proches), jamais un `<select>` de tout l'arbre.
 - **Images** : `thumbnailUrl` dans les listes et les cartes, l'original seulement dans la visionneuse.
 - **Choix exclusif** : `.segmented` ; filtres : `.chip` ; listes : `.list` > `.list-item`.

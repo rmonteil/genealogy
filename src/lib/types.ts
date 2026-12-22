@@ -66,6 +66,18 @@ export interface DocumentPerson {
   person_id: string
 }
 
+/** Décision prise à la main sur une personne remarquable (voir src/lib/highlights.ts). */
+export interface Highlight {
+  tree_id: string
+  person_id: string
+  /** `combat`, `charge`, `metier`… ; une raison inconnue vient d'une version plus récente */
+  reason: string
+  /** ne pas montrer cette personne pour cette raison, même si l'application la repère */
+  hidden: boolean
+  /** la phrase affichée ; vide : celle trouvée dans la fiche */
+  text: string
+}
+
 /** Tout le contenu d'un arbre, chargé en une fois (les arbres familiaux restent petits). */
 export interface TreeData {
   tree: Tree
@@ -74,6 +86,8 @@ export interface TreeData {
   unions: Union[]
   documents: DocumentRow[]
   documentPersons: DocumentPerson[]
+  /** choix faits à la main ; absents des sites familiaux déjà envoyés */
+  highlights?: Highlight[]
 }
 
 // ---------- Espace de travail ----------

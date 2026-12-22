@@ -1079,7 +1079,7 @@ dialog[open] {
   font-weight: 600;
 }
 
-/* dates, « Probable » et étoile des personnes connues, sur une seule ligne */
+/* dates, « Probable » et étoile des personnes célèbres, sur une seule ligne */
 .person-card-foot {
   display: flex;
   align-items: center;
@@ -1665,24 +1665,46 @@ dialog[open] {
   min-width: 0;
 }
 
-/* ---------- Personnes connues ---------- */
+/* ---------- Personnes remarquables ---------- */
 
 .wiki-button {
   justify-self: start;
   margin-top: 12px;
 }
 
-.famous-list {
+.wiki-button .icon:last-child,
+.remarkable-actions .tonal .icon:last-child:not(:first-child) {
+  margin-left: 4px;
+  opacity: 0.8;
+}
+
+.remarkable-page .supporting-text,
+.remarkable-add {
+  padding: 0 var(--gutter);
+}
+
+.remarkable-page .chip-row.filters {
+  padding: 16px 0 0;
+}
+
+.remarkable-page .section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.remarkable-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
   gap: 12px;
   padding: 0 var(--gutter);
   list-style: none;
   margin: 0;
 }
 
-.famous-item {
-  display: grid;
+.remarkable-item {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
   padding: 12px;
   border-radius: var(--md-shape-md);
@@ -1690,22 +1712,115 @@ dialog[open] {
   background: var(--md-surface);
 }
 
-.famous-item > .list-item {
+.remarkable-head {
+  display: flex;
+  align-items: flex-start;
+}
+
+.remarkable-head > .list-item {
+  flex: 1;
+  min-width: 0;
   border-radius: var(--md-shape-md);
   padding-left: 4px;
 }
 
-.famous-actions {
+.remarkable-why {
+  margin: 0;
+  padding: 0 4px;
+  font: var(--md-body-large);
+  overflow-wrap: anywhere;
+}
+
+.remarkable-tags {
+  margin: 0;
+  padding: 0 4px;
+}
+
+.remarkable-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  padding-left: 76px;
+  margin-top: auto;
 }
 
-.wiki-button .icon:last-child,
-.famous-actions .tonal .icon:last-child {
-  margin-left: 4px;
-  opacity: 0.8;
+.remarkable-hidden {
+  margin: 24px var(--gutter) 0;
+}
+
+.remarkable-restore {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 8px 4px 16px;
+}
+
+.remarkable-restore .text:first-child {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.remarkable-restore .headline,
+.reason-choice .headline {
+  font: var(--md-body-large);
+}
+
+.remarkable-restore .supporting,
+.reason-choice .supporting {
+  font: var(--md-body-medium);
+  color: var(--md-on-surface-variant);
+}
+
+.highlight-form {
+  display: grid;
+  gap: 16px;
+}
+
+.highlight-form p {
+  margin: 0;
+}
+
+.reason-choice {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.reason-choice legend {
+  padding: 0 0 8px;
+  font: var(--md-title-medium);
+}
+
+.reason-choice label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 12px;
+  border-radius: var(--md-shape-md);
+  cursor: pointer;
+}
+
+.reason-choice label.on {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+.reason-choice label.on .supporting {
+  color: inherit;
+}
+
+.reason-choice input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+
+.reason-choice .text {
+  display: grid;
 }
 
 /* ---------- Bandeau « nouvelle version disponible » ---------- */

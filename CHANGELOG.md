@@ -2,6 +2,14 @@
 
 ## À venir
 
+Personnes remarquables
+- **Découvrir › Personnes remarquables** remplace « Personnes connues » : soldats et combattants, maires et notables, métiers
+  hors du commun, personnes célèbres, vies très longues. Une phrase dit pourquoi chacun y est, et si c'est encore à vérifier
+  ou raconté par la famille.
+- L'application les trouve d'après ce qui est écrit sur les fiches. Quand l'indice est mince, elle demande avant d'ajouter.
+- On peut ajouter quelqu'un, changer sa phrase ou le retirer, sans toucher à sa fiche. Ces choix s'annulent depuis l'historique
+  et sont gardés dans la sauvegarde.
+
 Métiers regroupés
 - **Statistiques** : « cultivateur », « cultivatrice » et « cultivateur propriétaire » comptent pour un seul métier. Un appui
   sur le métier montre comment il est écrit sur les fiches, qui ne changent pas.

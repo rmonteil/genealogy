@@ -12,6 +12,7 @@ mod db;
 mod files;
 mod gdrive;
 mod gedcom;
+mod highlights;
 mod online;
 mod reading;
 mod history;

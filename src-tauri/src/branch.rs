@@ -142,6 +142,7 @@ fn restrict(site: &mut SiteData, ids: &HashSet<String>) {
     t.parent_links.retain(|l| ids.contains(&l.parent_id) && ids.contains(&l.child_id));
     t.unions.retain(|u| ids.contains(&u.person1_id) && ids.contains(&u.person2_id));
     t.document_persons.retain(|l| ids.contains(&l.person_id));
+    t.highlights.retain(|h| ids.contains(&h.person_id));
     site.sources.citations.retain(|c| ids.contains(&c.person_id));
     let cited: HashSet<&str> = site.sources.citations.iter().map(|c| c.source_id.as_str()).collect();
     site.sources.sources.retain(|s| cited.contains(s.id.as_str()));

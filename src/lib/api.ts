@@ -311,6 +311,7 @@ export interface UpdateSummary {
   sources: number
   citations: number
   readings: number
+  highlights: number
   differences: { person: string; field: string; here: string; backup: string }[]
   replaced: boolean
   uncertain: string[]

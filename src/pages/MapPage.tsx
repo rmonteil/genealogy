@@ -8,13 +8,28 @@ import Icon from '../components/Icon'
 import Modal from '../components/Modal'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
-import { forgetPlace, listPlaces, locatePlace, searchPlace, setPlace, tileUrlTemplate, type Place, type PlaceSuggestion } from '../lib/api'
+import { forgetPlace, listPlaces, saveFoundPlace, searchPlace, setPlace, tileUrlTemplate, type Place, type PlaceSuggestion } from '../lib/api'
 import { fullName, yearOf } from '../lib/family'
+import { GEOCODE_METHOD, isStale, locate, parsePlace, parseWithTree, suggest, usualCountries, type Search } from '../lib/geocode'
 import { ancestorsOf, EVENT_LABEL, placeGroups, placeKey, yearsOf, type EventKind, type PlaceGroup } from '../lib/places'
+import { isSite } from '../lib/site'
 import { useTree } from '../lib/TreeContext'
 
 const KINDS: EventKind[] = ['naissance', 'mariage', 'deces']
 const KIND_FILTER_LABEL: Record<EventKind, string> = { naissance: 'Naissances', mariage: 'Mariages', deces: 'Décès' }
+
+/** Les hameaux d'une même commune posent les mêmes questions : on ne les envoie qu'une fois. */
+const asked = new Map<string, ReturnType<Search>>()
+const search: Search = (query, countries) => {
+  const key = `${countries}|${query}`
+  let answer = asked.get(key)
+  if (!answer) {
+    answer = searchPlace(query, countries)
+    asked.set(key, answer)
+    answer.catch(() => asked.delete(key))
+  }
+  return answer
+}
 
 const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 
@@ -37,6 +52,8 @@ export default function MapPage() {
   const [retry, setRetry] = useState(0)
   const [selected, setSelected] = useState<string | null>(null)
   const [fixing, setFixing] = useState<PlaceGroup | null>(null)
+  /** lieu en train d'être placé à la main : le repère reste au milieu, on déplace la carte dessous */
+  const [placing, setPlacing] = useState<PlaceGroup | null>(null)
 
   const root = data.tree.root_person_id ? index.byId.get(data.tree.root_person_id) : undefined
 
@@ -54,6 +71,21 @@ export default function MapPage() {
   const missing = groups.filter((g) => places.get(g.key)?.status === 'introuvable')
   const waiting = groups.filter((g) => !places.has(g.key))
 
+  /** Recherche automatique d'un lieu, avec ce que le reste de l'arbre dit de sa région. */
+  const find = useMemo(() => {
+    const parsed = allGroups.map((g) => parsePlace(g.name))
+    const usual = usualCountries(parsed)
+    return {
+      parse: (g: PlaceGroup) => parseWithTree(g.name, parsed),
+      /** `replace` : oublie aussi une position choisie à la main (seulement une fois la réponse reçue) */
+      async run(g: PlaceGroup, replace = false): Promise<Place> {
+        const found = await locate(parseWithTree(g.name, parsed), search, usual)
+        if (replace) await forgetPlace(g.name)
+        return saveFoundPlace(g.name, found?.hit ?? null, found?.precision ?? '', GEOCODE_METHOD)
+      },
+    }
+  }, [allGroups])
+
   // positions connues, puis recherche des lieux nouveaux, un par un
   const namesKey = allGroups.map((g) => g.key).join('|')
   useEffect(() => {
@@ -63,13 +95,17 @@ export default function MapPage() {
       if (cancelled) return
       const map = new Map(known.map((p) => [placeKey(p.name), p]))
       setPlaces(new Map(map))
-      const todo = allGroups.filter((g) => !map.has(g.key))
+      if (isSite) return
+      // les lieux nouveaux d'abord, puis les positions douteuses trouvées par une ancienne version
+      const fresh = allGroups.filter((g) => !map.has(g.key))
+      const doubtful = allGroups.filter((g) => map.has(g.key) && isStale(map.get(g.key)!, find.parse(g)))
+      const todo = [...fresh, ...doubtful]
       if (!todo.length) return
       setOffline(null)
       setProgress({ done: 0, total: todo.length })
       for (const [i, g] of todo.entries()) {
         try {
-          const p = await locatePlace(g.name)
+          const p = await find.run(g)
           if (cancelled) return
           setPlaces((prev) => new Map(prev).set(g.key, p))
           setProgress({ done: i + 1, total: todo.length })
@@ -176,6 +212,28 @@ export default function MapPage() {
     if (p?.lat != null) map.current?.flyTo([p.lat, p.lon!], Math.max(map.current.getZoom(), 9), { duration: 0.6 })
   }
 
+  /** Position corrigée : on la montre. */
+  const placed = (g: PlaceGroup, p: Place) => {
+    setPlaces((prev) => new Map(prev).set(g.key, p))
+    snackbar(p.lat != null ? `« ${g.name} » est placé sur la carte.` : `« ${g.name} » reste introuvable.`)
+    if (p.lat != null) {
+      setSelected(g.key)
+      map.current?.flyTo([p.lat, p.lon!], Math.max(map.current.getZoom(), 10), { duration: 0.6 })
+    }
+  }
+
+  const placeHere = async () => {
+    const at = map.current?.getCenter().wrap()
+    if (!at || !placing) return
+    try {
+      const p = await setPlace(placing.name, { lat: at.lat, lon: at.lng, label: '' })
+      setPlacing(null)
+      placed(placing, p)
+    } catch (e) {
+      snackbar((e as Error).message)
+    }
+  }
+
   const toggleKind = (k: EventKind) =>
     setKinds((prev) => {
       const next = new Set(prev)
@@ -272,6 +330,7 @@ export default function MapPage() {
                         <span className="text">
                           <span className="headline">{g.name}</span>
                           <span className="supporting">
+                            {p?.precision === 'a-verifier' && 'Position à vérifier · '}
                             {lost ? (canEdit ? 'Introuvable : touchez pour le placer' : 'Pas placé sur la carte') : `${g.events.length} événement${g.events.length > 1 ? 's' : ''}`}
                             {!lost && yearsOf(g.events) && ` · ${yearsOf(g.events)}`}
                           </span>
@@ -290,21 +349,46 @@ export default function MapPage() {
             </>
           )}
         </aside>
-        <div className="map-canvas" ref={mapEl} />
+        <div className="map-stage">
+          <div className="map-canvas" ref={mapEl} />
+          {placing && (
+            <>
+              <span className="map-pin" aria-hidden>
+                <Icon name="place" size={56} />
+              </span>
+              <div className="map-placing" role="region" aria-label="Placer le lieu à la main">
+                <p>
+                  Déplacez la carte pour amener la pointe du repère sur <strong>{placing.name}</strong>.
+                </p>
+                <div className="map-placing-actions">
+                  <button className="text" onClick={() => setPlacing(null)}>
+                    Annuler
+                  </button>
+                  <button className="primary" onClick={placeHere}>
+                    <Icon name="check" />
+                    Placer ici
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
       {fixing && (
         <FixPlaceDialog
           group={fixing}
+          findAgain={() => find.run(fixing, true)}
           onClose={() => setFixing(null)}
-          onDone={(p) => {
-            setPlaces((prev) => new Map(prev).set(fixing.key, p))
+          onByHand={() => {
+            const p = places.get(fixing.key)
             setFixing(null)
-            snackbar(p.lat != null ? `« ${fixing.name} » est placé sur la carte.` : `« ${fixing.name} » reste introuvable.`)
-            if (p.lat != null) {
-              setSelected(fixing.key)
-              map.current?.flyTo([p.lat, p.lon!], 10, { duration: 0.6 })
-            }
+            setPlacing(fixing)
+            if (p?.lat != null) map.current?.setView([p.lat, p.lon!], Math.max(map.current.getZoom(), 10))
+          }}
+          onDone={(p) => {
+            setFixing(null)
+            placed(fixing, p)
           }}
         />
       )}
@@ -334,6 +418,15 @@ function PlaceDetails({
       </button>
       <h2 className="place-title">{group.name}</h2>
       {place?.label && <p className="supporting-text">{place.label}</p>}
+      {place?.status === 'manuel' && <p className="supporting-text">Position choisie à la main.</p>}
+      {place?.precision && (
+        <p className="place-note">
+          <Icon name="info" size={20} />
+          {place.precision === 'commune'
+            ? 'Endroit précis introuvable : placé sur la commune.'
+            : 'Le nom ou la région trouvés sont un peu différents : position à vérifier.'}
+        </p>
+      )}
       <ul className="place-events">
         {group.events.map((e, i) => {
           const people = e.personIds.map((id) => index.byId.get(id)).filter((p) => p !== undefined)
@@ -366,7 +459,19 @@ function PlaceDetails({
   )
 }
 
-function FixPlaceDialog({ group, onClose, onDone }: { group: PlaceGroup; onClose: () => void; onDone: (p: Place) => void }) {
+function FixPlaceDialog({
+  group,
+  findAgain,
+  onClose,
+  onByHand,
+  onDone,
+}: {
+  group: PlaceGroup
+  findAgain: () => Promise<Place>
+  onClose: () => void
+  onByHand: () => void
+  onDone: (p: Place) => void
+}) {
   const [query, setQuery] = useState(group.name)
   const [results, setResults] = useState<PlaceSuggestion[] | null>(null)
   const [busy, setBusy] = useState(false)
@@ -376,7 +481,7 @@ function FixPlaceDialog({ group, onClose, onDone }: { group: PlaceGroup; onClose
     setBusy(true)
     setError(null)
     try {
-      setResults(await searchPlace(query))
+      setResults(await suggest(query, search))
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -389,7 +494,7 @@ function FixPlaceDialog({ group, onClose, onDone }: { group: PlaceGroup; onClose
   }, [])
 
   return (
-    <Modal title={`Où se trouve « ${group.name} » ?`} onClose={onClose}>
+    <Modal title="Où se trouve ce lieu ?" onClose={onClose}>
       <form
         className="fix-place"
         onSubmit={(e) => {
@@ -397,6 +502,9 @@ function FixPlaceDialog({ group, onClose, onDone }: { group: PlaceGroup; onClose
           void run()
         }}
       >
+        <p className="supporting-text">
+          <strong>{group.name}</strong>
+        </p>
         <p className="supporting-text">
           Précisez le lieu si besoin (avec le département, la région ou le pays), puis choisissez le bon résultat.
         </p>
@@ -437,15 +545,21 @@ function FixPlaceDialog({ group, onClose, onDone }: { group: PlaceGroup; onClose
             ))}
           </ul>
         )}
+        <button type="button" className="tonal" onClick={onByHand}>
+          <Icon name="place" />
+          Placer moi-même sur la carte
+        </button>
         <button
           type="button"
           className="text"
+          disabled={busy}
           onClick={async () => {
-            await forgetPlace(group.name)
+            setBusy(true)
             try {
-              onDone(await locatePlace(group.name))
+              onDone(await findAgain())
             } catch (e) {
               setError((e as Error).message)
+              setBusy(false)
             }
           }}
         >

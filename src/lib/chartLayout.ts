@@ -7,8 +7,8 @@ import { childrenSorted, orderedParents, type FamilyIndex } from './family'
  * Les ancêtres partent vers la gauche (père au-dessus, mère en dessous), les descendants vers la droite.
  */
 
-export const BOX_W = 250
-export const BOX_H = 76
+export const BOX_W = 280
+export const BOX_H = 96
 const COL = BOX_W + 56
 const ROW = BOX_H + 14
 const MARGIN = 32

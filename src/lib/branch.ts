@@ -1,4 +1,6 @@
+import { partners, type FamilyIndex } from './family'
 import type { LivingMode } from './site'
+import type { TreeData } from './types'
 
 /** Qui fait partie de la branche (src-tauri/src/branch.rs). */
 export type BranchScope = 'ancetres' | 'famille' | 'descendants'
@@ -65,4 +67,38 @@ export function contents(s: Pick<BranchSummary, 'persons' | 'documents' | 'bytes
   const persons = `${s.persons} personne${s.persons > 1 ? 's' : ''}`
   if (!s.documents) return persons
   return `${persons}, ${s.documents} photo${s.documents > 1 ? 's' : ''} ou document${s.documents > 1 ? 's' : ''} (${fileSize(s.bytes)})`
+}
+
+/** Personnes de la branche de `personId` : même calcul que `members` dans src-tauri/src/branch.rs. */
+export function branchMembers(index: FamilyIndex, personId: string, scope: BranchScope): Set<string> {
+  const reach = (start: Iterable<string>, next: Map<string, string[]>) => {
+    const seen = new Set<string>()
+    const stack = [...start]
+    while (stack.length) {
+      const id = stack.pop()!
+      if (seen.has(id)) continue
+      seen.add(id)
+      stack.push(...(next.get(id) ?? []))
+    }
+    return seen
+  }
+  if (scope === 'ancetres') return reach([personId], index.parentsOf)
+  const ids = reach(scope === 'famille' ? reach([personId], index.parentsOf) : [personId], index.childrenOf)
+  // les conjoints, sans leur propre famille
+  const spouses = [...ids].flatMap((id) => partners(index, id))
+  return new Set([...ids, ...spouses])
+}
+
+/** L'arbre réduit à ces personnes et à ce qui les concerne (mariages entre elles, leurs documents). */
+export function restrictTree(data: TreeData, ids: ReadonlySet<string>): TreeData {
+  const documentPersons = data.documentPersons.filter((l) => ids.has(l.person_id))
+  const docs = new Set(documentPersons.map((l) => l.document_id))
+  return {
+    ...data,
+    persons: data.persons.filter((p) => ids.has(p.id)),
+    parentLinks: data.parentLinks.filter((l) => ids.has(l.parent_id) && ids.has(l.child_id)),
+    unions: data.unions.filter((u) => ids.has(u.person1_id) && ids.has(u.person2_id)),
+    documents: data.documents.filter((d) => docs.has(d.id)),
+    documentPersons,
+  }
 }

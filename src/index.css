@@ -3269,7 +3269,7 @@ main.page:has(~ button.fab) {
 
 .branch-page {
   display: grid;
-  gap: 24px;
+  gap: 12px;
   align-content: start;
   padding-bottom: 96px;
 }

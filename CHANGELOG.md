@@ -1,5 +1,15 @@
 # Nouveautés
 
+## 0.8.0
+
+Envoyer une branche de l'arbre
+- Sur la fiche d'une personne, menu ⋮ : **Envoyer sa branche…** (ou **Sauvegarde et partage › Envoyer une branche**).
+  On choisit ses ancêtres, toute sa branche (avec oncles, cousins et conjoints) ou ses descendants.
+- Trois formes : pour l'application, en site à consulter, ou pour un autre logiciel (GEDCOM). Les photos, actes, lectures
+  et sources de la branche partent avec.
+- Des personnes vivantes, seul le nom part, sauf si vous choisissez de tout envoyer.
+- Sur téléphone, le bouton **Partager…** ouvre le menu habituel (e-mail, messages, Drive…).
+
 ## 0.7.0
 
 La frise de vie suit le pays

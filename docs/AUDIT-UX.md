@@ -192,3 +192,17 @@ mêmes contrôles que pour la 0.5.0.
 
 Laissé tel quel : les cases de la grille des dates (voulu) et, dans l'éventail, les noms abrégés à l'écran mais lus en
 entier par les lecteurs d'écran (axe-core signale l'écart).
+
+# Audit avant la 0.8.0
+
+22 décembre 2026. 22 vues dont « Envoyer une branche » (avec et sans personne choisie), arbre réel (1 292 personnes), interface
+dans Chromium et cœur Rust simulé, mêmes cinq réglages et mêmes contrôles (axe-core sauf sur tablette). Aucun débordement,
+aucun texte de moins de 14 px.
+
+| | Constat | Correction |
+|---|---|---|
+| P2 | Recherches : écran sans titre pendant le chargement | Barre avec le titre dès l'ouverture |
+| P2 | Lien de parenté : « Ancêtre commun » sautait un niveau de titre | Titre de niveau 2 |
+| P2 | Envoyer une branche : trop d'espace entre les sections | Espacement réduit |
+
+Laissé tel quel : la grille des dates et les noms abrégés de l'éventail, comme pour la 0.7.0.

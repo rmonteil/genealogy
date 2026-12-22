@@ -304,11 +304,20 @@ async fn save_document_copy(app: tauri::AppHandle, state: S<'_>, id: String, des
 }
 
 // ---------- Impression ----------
-/// Enregistre un dessin SVG (arbre à imprimer…) en PDF vectoriel à l'endroit choisi.
+/// Enregistre des dessins SVG (arbre à imprimer…) en PDF vectoriel, une page par dessin, à l'endroit choisi.
 #[tauri::command(rename_all = "snake_case")]
-async fn save_svg_pdf(app: tauri::AppHandle, svg: String, dest: String) -> Res<()> {
-    let bytes = pdf::svg_to_pdf(&svg)?;
+async fn save_svg_pdf(app: tauri::AppHandle, svgs: Vec<String>, dest: String) -> Res<()> {
+    let bytes = pdf::svgs_to_pdf(&svgs)?;
     files::write_to(&app, &dest, |d| std::fs::write(d, bytes).map_err(err))
+}
+
+/// Sur téléphone : prépare le même PDF puis ouvre le menu « Partager » (imprimante, e-mail, Drive…).
+#[tauri::command(rename_all = "snake_case")]
+async fn share_svg_pdf(app: tauri::AppHandle, svgs: Vec<String>, file_name: String) -> Res<()> {
+    let bytes = pdf::svgs_to_pdf(&svgs)?;
+    let path = share::prepare_path(&app.path().app_cache_dir().map_err(err)?, &file_name)?;
+    std::fs::write(&path, bytes).map_err(err)?;
+    share::share_file(&app, &path, &file_name)
 }
 
 /// Ouvre un PDF qui vient d'être enregistré, avec le lecteur habituel de l'ordinateur.
@@ -947,6 +956,7 @@ pub fn run() {
             open_wikipedia,
             save_document_copy,
             save_svg_pdf,
+            share_svg_pdf,
             open_pdf,
             app_info,
             check_apk_update,

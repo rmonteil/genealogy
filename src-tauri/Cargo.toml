@@ -1,6 +1,6 @@
 [package]
 name = "genealogie"
-version = "0.8.0"
+version = "0.9.0"
 description = "Notre arbre de famille : application de généalogie locale"
 authors = ["Robin Monteil"]
 edition = "2021"
@@ -32,6 +32,8 @@ sha2 = "0.11"
 base64 = "0.22"
 regex = "1"
 svg2pdf = { version = "0.13", default-features = false, features = ["text", "image"] }
+# plusieurs feuilles dans un même PDF (même version que svg2pdf)
+pdf-writer = "0.12"
 tauri-plugin-fs = "2"
 
 [dev-dependencies]

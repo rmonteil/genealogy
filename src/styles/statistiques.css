@@ -74,6 +74,40 @@ button.stat-tile {
   color: var(--md-on-surface);
 }
 
+button.bar-row {
+  width: 100%;
+  min-height: 48px;
+  height: auto;
+  padding: 0;
+  grid-template-columns: minmax(7rem, 11rem) 1fr auto 22px;
+  border: none;
+  border-radius: var(--md-shape-sm);
+  background: transparent;
+  text-align: left;
+}
+
+button.bar-row .bar-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.bar-forms {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 8px 16px;
+  border-radius: var(--md-shape-sm);
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  font: var(--md-body-medium);
+}
+
+.bar-forms li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 0;
+}
+
 .generations .bar-row {
   grid-template-columns: minmax(7rem, 14rem) 1fr 7rem;
 }
@@ -113,6 +147,7 @@ button.stat-tile {
 
 .date-heatmap {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 

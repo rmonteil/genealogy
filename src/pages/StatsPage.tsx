@@ -5,7 +5,7 @@ import DateHeatmap from '../components/DateHeatmap'
 import Icon from '../components/Icon'
 import PersonPicker from '../components/PersonPicker'
 import TopAppBar from '../components/TopAppBar'
-import { branchMembers, restrictTree, SCOPES, type BranchScope } from '../lib/branch'
+import { bloodline, restrictTree, SCOPES, type BranchScope } from '../lib/branch'
 import { fullName, lifeSpan } from '../lib/family'
 import { computeStats, type Count } from '../lib/stats'
 import { useTree } from '../lib/TreeContext'
@@ -19,19 +19,59 @@ function Bars({ rows, unit = '' }: { rows: Count[]; unit?: string }) {
   return (
     <ul className="bars">
       {rows.map((r) => (
-        <li key={r.label} className="bar-row" title={`${r.label} : ${r.count}${unit}`}>
-          <span className="bar-label">{r.label}</span>
-          <span className="bar-track">
-            <span className="bar-fill" style={{ width: `${(r.count / max) * 100}%` }} />
-          </span>
-          <span className="bar-value">
-            {r.count}
-            {unit}
-          </span>
-        </li>
+        <BarRow key={r.label} row={r} share={r.count / max} unit={unit} />
       ))}
     </ul>
   )
+}
+
+/** Une barre ; quand elle regroupe plusieurs façons d'écrire, un appui les montre. */
+function BarRow({ row, share, unit }: { row: Count; share: number; unit: string }) {
+  const [open, setOpen] = useState(false)
+  const bar = (
+    <>
+      <span className="bar-label">{row.label}</span>
+      <span className="bar-track">
+        <span className="bar-fill" style={{ width: `${share * 100}%` }} />
+      </span>
+      <span className="bar-value">
+        {row.count}
+        {unit}
+      </span>
+    </>
+  )
+  if (!row.forms) {
+    return (
+      <li className="bar-row" title={`${row.label} : ${row.count}${unit}`}>
+        {bar}
+      </li>
+    )
+  }
+  return (
+    <li>
+      <button className="bar-row" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {bar}
+        <Icon name={open ? 'expand-less' : 'expand-more'} size={22} />
+      </button>
+      {open && (
+        <ul className="bar-forms">
+          {row.forms.map((f) => (
+            <li key={f.label}>
+              <span>{f.label}</span>
+              <span>{f.count}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  )
+}
+
+/** Qui est compté : seulement la famille par le sang (`bloodline`), au contraire d'une branche envoyée. */
+const BLOOD_HELP: Record<BranchScope, string> = {
+  ancetres: 'ses parents, ses grands-parents, et ainsi de suite.',
+  famille: 'ses ancêtres et tous leurs descendants (oncles, tantes, cousins, enfants…). Les conjoints ne sont pas comptés.',
+  descendants: 'ses enfants, ses petits-enfants, et ainsi de suite. Les conjoints ne sont pas comptés.',
 }
 
 const genNames = ['parents', 'grands-parents', 'arrière-grands-parents']
@@ -50,7 +90,7 @@ export default function StatsPage() {
   const branchId = branchPerson?.id
   const scope = (Object.keys(SCOPES) as BranchScope[]).find((s) => s === params.get('s')) ?? 'famille'
   const data = useMemo(
-    () => (branchId ? restrictTree(tree, branchMembers(index, branchId, scope)) : tree),
+    () => (branchId ? restrictTree(tree, bloodline(index, branchId, scope)) : tree),
     [tree, index, branchId, scope],
   )
   const treeRoot = tree.tree.root_person_id && index.byId.has(tree.tree.root_person_id) ? tree.tree.root_person_id : null
@@ -109,7 +149,7 @@ export default function StatsPage() {
                 ))}
               </div>
               <p className="supporting-text" aria-live="polite">
-                {plural(s.persons, 'personne')}{'\u00a0'}: {fullName(branchPerson)}, {SCOPES[scope].help}
+                {plural(s.persons, 'personne')}{'\u00a0'}: {fullName(branchPerson)}, {BLOOD_HELP[scope]}
               </p>
             </>
           )}
@@ -165,7 +205,19 @@ export default function StatsPage() {
           <DateHeatmap key={`${branchId}-${scope}`} data={data} />
           {section('Prénoms masculins les plus portés', s.firstNamesM, 'Aucun prénom masculin.')}
           {section('Prénoms féminins les plus portés', s.firstNamesF, 'Aucun prénom féminin.')}
-          {section('Métiers les plus fréquents', s.occupations, 'Aucun métier renseigné.')}
+          <section className="stats-card card">
+            <h2 className="section-title flush">Métiers les plus fréquents</h2>
+            {s.occupations.length ? (
+              <>
+                <Bars key={`${branchId}-${scope}`} rows={s.occupations} />
+                <p className="supporting-text">
+                  Touchez un métier pour voir comment il est écrit sur les fiches. Une personne qui en a exercé plusieurs compte dans chacun.
+                </p>
+              </>
+            ) : (
+              <p className="supporting-text">Aucun métier renseigné.</p>
+            )}
+          </section>
           {section('Lieux de naissance', s.birthPlaces, 'Aucun lieu de naissance renseigné.')}
           <section className="stats-card card">
             <h2 className="section-title flush">Longévité : âge moyen au décès</h2>

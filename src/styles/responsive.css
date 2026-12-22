@@ -386,6 +386,10 @@ button.list-item,
     gap: 8px;
   }
 
+  .content button.bar-row {
+    grid-template-columns: minmax(5rem, 1.8fr) minmax(2.5rem, 1fr) auto 22px;
+  }
+
   .report-preview .report-paper {
     min-height: 0;
     padding: 24px 16px;

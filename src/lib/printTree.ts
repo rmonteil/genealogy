@@ -77,7 +77,7 @@ export function drawItems(layout: TreeLayout, index: FamilyIndex): DrawnItem[] {
     const pts = e.points.map(([x, y]) => `${x},${y}`).join(' ')
     out.push({
       box: e.box,
-      svg: `<polyline points="${pts}" fill="none" stroke="${COLORS.line}" stroke-width="2" ${e.kind === 'union' ? 'stroke-dasharray="6 4"' : ''}/>`,
+      svg: `<polyline points="${pts}" fill="none" stroke="${e.second ? COLORS.primary : COLORS.line}" stroke-width="2" ${e.kind === 'union' ? 'stroke-dasharray="6 4"' : ''}/>`,
     })
   }
   for (const n of layout.nodes) {

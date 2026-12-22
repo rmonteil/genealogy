@@ -311,6 +311,14 @@ export default function TreePage() {
             )}
           </div>
           <ProbableLegend count={probable.size} />
+          {layout?.edges.some((e) => e.second) && (
+            <div className="probable-legend">
+              <p className="probable-legend-row">
+                <span className="legend-swatch second" aria-hidden />
+                <span>Lien vers une personne déjà dessinée ailleurs (souvent un mariage entre cousins)</span>
+              </p>
+            </div>
+          )}
           <p className="supporting-text hint">
             Touchez une personne pour afficher sa famille. Faites glisser pour vous déplacer. Pour zoomer : pincez avec deux
             doigts, ou Ctrl + molette.
@@ -345,7 +353,7 @@ export default function TreePage() {
                   {shownEdges.map((e) => (
                     <polyline
                       key={e.key}
-                      className={`${e.kind === 'union' ? 'line-union' : 'line-parent'}${e.persons.some((id) => probable.has(id)) ? ' is-probable' : ''}`}
+                      className={`${e.kind === 'union' ? 'line-union' : 'line-parent'}${e.second ? ' is-second' : ''}${e.persons.some((id) => probable.has(id)) ? ' is-probable' : ''}`}
                       points={e.points.map((p) => p.join(',')).join(' ')}
                     />
                   ))}

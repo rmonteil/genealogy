@@ -6,7 +6,7 @@ import type { BirthYear } from './birthYears'
 import type { FamilyIndex } from './family'
 import type { Person } from './types'
 import {
-  CARD_H, CARD_W, H_GAP, MARGIN, ROW, buildLineage, maxGenA, maxGenD, normalize,
+  CARD_H, CARD_W, H_GAP, MARGIN, ROW, buildLineage, linkDrawnTwice, maxGenA, maxGenD, normalize,
   type ANode, type DNode, type Dating, type LayoutEdge, type LayoutNode, type LayoutOptions, type TreeLayout,
 } from './layout'
 
@@ -233,6 +233,7 @@ export function computeTimeLayout(
     }
   }
   walkD(dRoot, 0)
+  linkDrawnTwice(index, nodes, edges)
 
   // ---------- Assemblage ----------
   let first = Infinity

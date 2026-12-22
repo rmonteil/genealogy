@@ -1,5 +1,15 @@
 # Nouveautés
 
+## À venir
+
+La frise de vie suit le pays
+- Dans **Frise de la vie**, les événements historiques sont ceux du pays où la personne vivait, d'après les lieux de
+  l'arbre : Italie, Luxembourg, Belgique, Allemagne, Suisse, Espagne, Portugal, Pologne. Pour les autres pays, seuls les
+  événements mondiaux sont montrés.
+- L'Alsace-Moselle allemande (1871-1918) a ses propres repères.
+- Si la date du départ n'est pas connue, les événements des deux pays sont affichés, et c'est écrit en haut de la frise.
+- L'**histoire de vie** suit la même règle.
+
 ## 0.6.0
 
 L'arbre sur une échelle de temps

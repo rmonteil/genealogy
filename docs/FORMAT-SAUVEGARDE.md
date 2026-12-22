@@ -9,9 +9,10 @@ Une sauvegarde (onglet *Sauvegarde › Sauvegarde complète*) est une archive `.
 | `documents/<chemin de stockage>` | les photos et documents |
 
 On peut fabriquer une archive à la main (ou avec un script) : seul `arbre.json` est obligatoire. À l’import, tous les
-identifiants sont régénérés ; ils servent seulement à relier les éléments entre eux dans le fichier.
+identifiants sont régénérés. Ceux des personnes sont retenus s’ils ont la forme d’un UUID : un script qui redonne le même UUID à
+la même personne permet de la reconnaître à la mise à jour suivante, quoi qu’il ait corrigé sur sa fiche.
 
-**Mettre à jour un arbre existant** (*Sauvegarde et partage › Mettre à jour cet arbre*, `src-tauri/src/update.rs`) : la même archive peut aussi entrer dans un arbre déjà ouvert. Les personnes sont reconnues par prénoms, noms, dates, notes identiques, puis par leurs proches déjà reconnus ; les sources par titre, cote et adresse ; les documents par leur contenu ; les citations par source, personne, événement et page. Ce qui manque est ajouté, les champs vides ou moins précis sont complétés, rien n’est supprimé ; le tout passe par l’aperçu et l’historique (docs/HISTORIQUE.md). Une archive sans
+**Mettre à jour un arbre existant** (*Sauvegarde et partage › Mettre à jour cet arbre*, `src-tauri/src/update.rs`) : la même archive peut aussi entrer dans un arbre déjà ouvert. Les personnes sont reconnues par leurs identifiants, puis par prénoms, noms, dates, notes identiques, puis par leurs proches déjà reconnus ; les sources par titre, cote et adresse ; les documents par leur contenu (sans la marque de provenance APP11 des JPEG), le titre départageant deux documents de même image ; les citations par source, personne, événement et page. Ce qui manque est ajouté, les champs vides ou moins précis sont complétés, rien n’est supprimé ; le tout passe par l’aperçu et l’historique (docs/HISTORIQUE.md). Une archive sans
 `arbre.json` est lue à partir du premier fichier `.ged` qu’elle contient.
 
 ## `arbre.json`
@@ -103,6 +104,11 @@ Tous les champs sont facultatifs sauf `id` ; un champ absent vaut sa valeur vide
   `documents/<storage_path>` (sinon le document est ignoré). `storage_path` est libre (`<arbre>/<id>.<extension>`
   conseillé) ; l’extension sert à reconnaître le type du fichier.
 - `documentPersons` : rattache un document à une ou plusieurs personnes.
+- `identities` (facultatif, à côté de `data`) : `{ "person_id", "uids": […], "former": [{ "first_names", "last_name", "birth_name",
+  "birth_date", "birth_place", "death_date", "death_place", "occupation" }] }`. `uids` : autres identifiants (UUID) de la même personne, venus de
+  sauvegardes précédentes ou de fiches fusionnées. `former`, écrit seulement par les scripts : ce que disait la fiche avant une
+  correction. Une ancienne fiche n’est reconnue que si prénoms et nom sont exactement ceux-là et qu’un proche est commun ; une
+  valeur restée à l’ancienne version est alors corrigée.
 - `highlights` (facultatif, absent des anciennes sauvegardes) : choix faits à la main parmi les personnes remarquables, un par
   personne et par raison : `{ "tree_id": "t1", "person_id": "p1", "reason": "charge", "hidden": false, "text": "Maire de 1890 à 1904" }`.
   `reason` vaut `combat`, `charge`, `metier`, `connu`, `longevite` ou `destin` (une autre valeur est gardée telle quelle) ;

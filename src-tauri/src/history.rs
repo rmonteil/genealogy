@@ -35,6 +35,7 @@ pub const TRACKED: &[&str] = &[
     "citations",
     "document_readings",
     "highlights",
+    "person_uids",
 ];
 
 const SCHEMA: &str = r#"

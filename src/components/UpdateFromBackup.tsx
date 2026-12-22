@@ -1,10 +1,15 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { pickUpdateFile, previewUpdateFromFile, updateFromFile, type UpdateSummary } from '../lib/api'
+import { fullName, lifeSpan } from '../lib/family'
 import { useTree } from '../lib/TreeContext'
+import type { Person } from '../lib/types'
 import { joinFr, updateIntro, updateParts } from '../lib/updateSummary'
 import { useChangePreview } from './ChangePreview'
 import Icon from './Icon'
+
+/** Dernier bilan de chaque arbre : on y revient après avoir comparé deux fiches. */
+const lastReports = new Map<string, UpdateSummary>()
 
 /**
  * « Mettre à jour depuis une sauvegarde » : fait entrer une sauvegarde .zip (par exemple les
@@ -17,11 +22,12 @@ export default function UpdateFromBackup() {
   const [replace, setReplace] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [done, setDone] = useState<UpdateSummary | null>(null)
+  const [done, setDone] = useState<UpdateSummary | null>(lastReports.get(data.tree.id) ?? null)
 
   async function run() {
     setError(null)
     setDone(null)
+    lastReports.delete(data.tree.id)
     const path = await pickUpdateFile()
     if (!path) return
     setBusy(true)
@@ -42,7 +48,10 @@ export default function UpdateFromBackup() {
       apply: () => updateFromFile(data.tree.id, path, replace),
     })
     setBusy(false)
-    if (res) setDone(res.summary)
+    if (res) {
+      lastReports.set(data.tree.id, res.summary)
+      setDone(res.summary)
+    }
   }
 
   const treeUrl = `/arbre/${data.tree.id}`
@@ -53,7 +62,7 @@ export default function UpdateFromBackup() {
         <p>
           Ajoute à cet arbre ce que contient une sauvegarde (.zip) faite ailleurs, par exemple les recherches préparées par
           Claude : nouvelles personnes, dates et lieux plus précis, documents, sources et lectures d’actes. Les personnes déjà
-          présentes sont reconnues par leur nom, leurs dates et leurs proches. Rien n’est supprimé, et vous verrez tous les
+          présentes sont reconnues, même si leur nom ou une date a été corrigé depuis. Rien n’est supprimé, et vous verrez tous les
           changements avant de les enregistrer.
         </p>
         <label className="switch-row">
@@ -80,11 +89,18 @@ export default function UpdateFromBackup() {
   )
 }
 
+/** « Jean Rossi, 1788 – 1865 » */
+const fullLabel = (p?: Person) => [fullName(p), p && lifeSpan(p)].filter(Boolean).join(', ')
+
 /** Différences montrées d'emblée ; les autres après un appui. */
 const DIFFS_SHOWN = 5
 
 function UpdateReport({ summary: s, treeUrl }: { summary: UpdateSummary; treeUrl: string }) {
+  const { index } = useTree()
+  const navigate = useNavigate()
   const parts = updateParts(s)
+  // une paire déjà fusionnée n'a plus rien à demander
+  const lookalikes = s.uncertain.filter((u) => index.byId.has(u.id) && index.byId.has(u.other_id))
   const [all, setAll] = useState(false)
   const shown = all || s.differences.length <= DIFFS_SHOWN + 1 ? s.differences : s.differences.slice(0, DIFFS_SHOWN)
   return (
@@ -115,12 +131,31 @@ function UpdateReport({ summary: s, treeUrl }: { summary: UpdateSummary; treeUrl
           )}
         </>
       )}
-      {s.uncertain.length > 0 && (
+      {lookalikes.length > 0 && (
+        <>
+          <p>
+            {lookalikes.length === 1 ? 'Cette personne ajoutée est' : 'Ces personnes ajoutées sont'} peut-être déjà dans votre arbre
+            sous un autre nom ou une autre date. Comparez, et fusionnez seulement si c’est la même personne{'\u00a0'}:
+          </p>
+          <ul className="update-lookalikes">
+            {lookalikes.map((u) => (
+              <li key={u.id}>
+                <span>
+                  <strong>{fullLabel(index.byId.get(u.id))}</strong> (ajoutée) et <strong>{fullLabel(index.byId.get(u.other_id))}</strong> (déjà là)
+                </span>
+                <button className="tonal" onClick={() => navigate(`${treeUrl}/fusionner?a=${u.other_id}&b=${u.id}`)}>
+                  <Icon name="merge" />
+                  Comparer
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {s.duplicate_documents > 0 && (
         <p>
-          {s.uncertain.length === 1 ? 'Une personne ajoutée ressemble' : `${s.uncertain.length} personnes ajoutées ressemblent`}{' '}
-          à une fiche déjà là ({joinFr(s.uncertain.slice(0, 8))}
-          {s.uncertain.length > 8 ? '…' : ''}). S’il s’agit de la même personne, fusionnez les deux fiches depuis{' '}
-          <Link to={`${treeUrl}/verifier`}>Vérifier</Link>.
+          {s.duplicate_documents === 1 ? 'Un document est' : `${s.duplicate_documents} documents sont`} en double dans votre arbre, sans doute depuis une
+          mise à jour précédente. Vous pouvez les réunir dans <Link to={`${treeUrl}/verifier?vue=doublons`}>Vérifier</Link>.
         </p>
       )}
       {s.skipped_links.length > 0 && (

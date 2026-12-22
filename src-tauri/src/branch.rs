@@ -9,6 +9,7 @@
 
 use crate::archive;
 use crate::db::{self, Person, Res, TreeData};
+use crate::identity;
 use crate::reading;
 use crate::site::{self, Living, SiteData, SiteOptions};
 use crate::sources;
@@ -197,7 +198,11 @@ pub fn export(conn: &Connection, docs_dir: &Path, tree_id: &str, dest: &Path, op
     let (site, summary) = prepare(conn, tree_id, opts, site::current_year())?;
     match opts.format {
         Format::Site => site::write_site(conn, docs_dir, site, dest, viewer).map(|_| ())?,
-        Format::Zip => archive::write_zip(docs_dir, site.tree, Workspace::default(), site.sources, site.readings, dest)?,
+        Format::Zip => {
+            let kept: HashSet<&str> = site.tree.persons.iter().map(|p| p.id.as_str()).collect();
+            let known = identity::load(conn, tree_id)?.into_iter().filter(|i| kept.contains(i.person_id.as_str())).collect();
+            archive::write_zip(docs_dir, site.tree, Workspace::default(), site.sources, site.readings, known, dest)?
+        }
         Format::Gedcom => archive::write_gedcom(&site.tree, &site.sources, dest)?,
     }
     Ok(summary)

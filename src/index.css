@@ -3082,6 +3082,20 @@ body:has(.update-banner) .snackbar {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+.duplicate-documents .check-icon {
+  color: var(--md-on-tertiary-container);
+  background: var(--md-tertiary-container);
+}
+.duplicate-documents .headline {
+  margin: 0;
+}
+.duplicate-documents ul {
+  margin: 0;
+  padding-left: calc(56px + 1.25em);
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
 .duplicate-people .list-item {
   border-radius: var(--md-shape-md);
 }
@@ -3700,6 +3714,24 @@ main.page:has(~ button.fab) {
   padding-left: 1.25em;
   display: grid;
   gap: 4px;
+}
+
+.update-lookalikes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.update-lookalikes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.update-lookalikes li > span {
+  flex: 1 1 14em;
 }
 
 /* ---------- Envoyer une branche ---------- */

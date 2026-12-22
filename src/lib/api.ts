@@ -314,7 +314,10 @@ export interface UpdateSummary {
   highlights: number
   differences: { person: string; field: string; here: string; backup: string }[]
   replaced: boolean
-  uncertain: string[]
+  /** personnes ajoutées qui sont peut-être déjà dans l'arbre sous un autre nom */
+  uncertain: { id: string; name: string; other_id: string; other_name: string }[]
+  /** copies de trop parmi les documents de l'arbre */
+  duplicate_documents: number
   skipped_links: string[]
 }
 
@@ -549,6 +552,26 @@ export function previewMergePersons(keep: string, drop: string, values: MergeVal
 
 export function mergePersons(keep: string, drop: string, values: MergeValues): Promise<void> {
   return call('merge_persons', { keep, drop, values })
+}
+
+// ---------- Documents en double ----------
+/** Un document présent plusieurs fois : même fichier, même titre. */
+export interface DuplicateDocument {
+  title: string
+  keep: string
+  extra: string[]
+}
+
+export function duplicateDocuments(treeId: string): Promise<DuplicateDocument[]> {
+  return isDesktop ? call('duplicate_documents', { tree_id: treeId }) : Promise.resolve([])
+}
+
+export function previewMergeDocuments(treeId: string): Promise<RowChange[]> {
+  return call('preview_merge_documents', { tree_id: treeId })
+}
+
+export function mergeDocuments(treeId: string): Promise<number> {
+  return call('merge_documents', { tree_id: treeId })
 }
 
 // ---------- Sources structurées ----------

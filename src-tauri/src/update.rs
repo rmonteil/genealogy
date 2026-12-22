@@ -194,17 +194,29 @@ fn same_surname(a: &Person, b: &Person) -> bool {
 }
 
 /// Deux orthographes du même nom (« de Sanoit » et « Sanois ») : une lettre sur trois peut changer,
-/// ou l'un des noms contient l'autre.
+/// ou l'un des noms contient l'autre. « Diard ou Giard » compte pour deux noms.
 fn close_surname(a: &Person, b: &Person) -> bool {
+    let either = |p: &Person| -> Vec<String> {
+        [&p.last_name, &p.birth_name].iter().flat_map(|s| fold(s).split(" ou ").map(str::to_string).collect::<Vec<_>>()).collect()
+    };
+    let near = |x: &str, y: &str| letters_apart(x, y) * 3 <= x.len().min(y.len());
+    // nom en plusieurs mots : un surnom ajouté au milieu ne change pas les autres (« Rossi Bella » et « Rossi Verde Bela »)
+    let words = |s: &str| -> Vec<String> { s.split(|c: char| !c.is_alphanumeric()).filter(|w| w.len() > 3).map(str::to_string).collect() };
+    let within = |x: &[String], y: &[String]| x.len() > 1 && x.iter().all(|w| y.iter().any(|v| near(w, v)));
+    let parts = |p: &Person| -> Vec<Vec<String>> { either(p).iter().map(|s| words(s)).collect() };
+    let (pa, pb) = (parts(a), parts(b));
+    if pa.iter().any(|x| pb.iter().any(|y| within(x, y) || within(y, x))) {
+        return true;
+    }
     let names = |p: &Person| {
-        let mut out: Vec<String> = [&p.last_name, &p.birth_name].iter().map(|s| bare_surname(s)).filter(|s| s.len() > 3).collect();
+        let mut out: Vec<String> = either(p).iter().map(|s| bare_surname(s)).filter(|s| s.len() > 3).collect();
         // particule collée au nom : « Desanoix »
         let glued: Vec<String> = out.iter().flat_map(|s| ["des", "de"].map(|d| s.strip_prefix(d))).flatten().filter(|s| s.len() > 4).map(str::to_string).collect();
         out.extend(glued);
         out
     };
     let (na, nb) = (names(a), names(b));
-    na.iter().any(|x| nb.iter().any(|y| x.contains(y.as_str()) || y.contains(x.as_str()) || letters_apart(x, y) * 3 <= x.len().min(y.len())))
+    na.iter().any(|x| nb.iter().any(|y| x.contains(y.as_str()) || y.contains(x.as_str()) || near(x, y)))
 }
 
 /// Années citées dans une date libre, et tolérance (plus large pour « vers », « avant »…).
@@ -1037,6 +1049,9 @@ mod tests {
         assert!(near("de Valmoit", "Valmois"));
         assert!(near("DE VALMOIT", "Desvalmoix"));
         assert!(near("Durand ou Turand", "Durand"));
+        assert!(near("Durand ou Turand", "Tuirand"));
+        assert!(near("Rossi Bella", "Rossi Verde Bela"));
+        assert!(!near("Rossi Bella", "Rossi Verde"));
         assert!(!near("Martin", "Bernard"));
         assert!(!near("Roy", "Ray"));
 

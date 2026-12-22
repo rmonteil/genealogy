@@ -85,6 +85,11 @@ Une citation doit permettre à quelqu'un d'autre de retrouver l'acte en quelques
   vérifier les parents, l'âge, le métier, les témoins avant de fusionner.
 - Les contradictions (deux dates, deux orthographes) se gardent dans la note avec les
   sources de chaque version, et la conclusion dit pourquoi on en retient une.
+- **Les noms s'écrivent comme dans les documents**, pour toutes les personnes. Le nom affiché est
+  celui de l'acte de naissance ou de baptême ; sans cet acte, celui du plus ancien acte lu. Si aucun
+  acte n'a été lu, on garde le nom de la source (arbre en ligne, famille), sans deviner. Un nom
+  décliné en latin est mis au nominatif, et la note le dit. Les autres façons de l'écrire vont dans
+  la note, sur une ligne `Autres orthographes : …`, que la recherche de personnes lit aussi.
 
 ## 5. Recherche raisonnablement exhaustive
 

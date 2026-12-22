@@ -1,5 +1,13 @@
 # Nouveautés
 
+## 0.9.1
+
+Des noms écrits comme dans les documents
+- **Mettre à jour depuis une sauvegarde** : quand un nom a été corrigé d'après un acte, l'application reconnaît quand même la
+  personne et propose de changer son nom, au lieu d'ajouter une deuxième fiche.
+- La recherche d'une personne trouve aussi les autres façons d'écrire son nom, quand la note a une ligne
+  « Autres orthographes : … ».
+
 ## 0.9.0
 
 Revenir en arrière

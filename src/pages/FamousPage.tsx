@@ -6,6 +6,7 @@ import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
 import { openWikipedia } from '../lib/api'
 import { fullName, lifeSpan } from '../lib/family'
+import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import type { Person } from '../lib/types'
 
@@ -57,7 +58,7 @@ export default function FamousPage() {
             </p>
             <ul className="famous-list">
               {famous.map((p) => (
-                <li key={p.id} className="famous-item">
+                <li key={p.id} className="famous-item" {...personTarget(p.id)}>
                   <button className="list-item" onClick={() => navigate(`${treeUrl}/personne/${p.id}`)} title="Ouvrir la fiche">
                     <Avatar person={p} size={64} />
                     <span className="text">

@@ -2,6 +2,7 @@ import { formatDate } from '../../lib/dates'
 import { fullName, lifeSpan, orderedParents, partners, siblings, unionBetween, type FamilyIndex } from '../../lib/family'
 import { displayName, eclairs, eventClause, g, period, personStory } from '../../lib/reports'
 import { descendantList, generationName, sosaList, sosaRelation } from '../../lib/sosa'
+import { personTarget } from '../../lib/personShortcuts'
 import { useTree } from '../../lib/TreeContext'
 import type { Person } from '../../lib/types'
 import Avatar from '../Avatar'
@@ -83,7 +84,7 @@ export function FamilyBook({ rootId, kind, generations, notes }: { rootId: strin
           {list.map((e) => {
             const p = index.byId.get(e.personId)!
             return (
-              <div key={e.key} className="report-entry">
+              <div key={e.key} className="report-entry" {...personTarget(p.id)}>
                 <h3>
                   <span className="num">{e.num}</span>
                   {displayName(p)}
@@ -123,7 +124,7 @@ export function PersonSheets({ personIds, notes, documents }: { personIds: strin
         const died = eventClause(p.death_date, p.death_place)
         return (
           <section key={id} className="report-sheet">
-            <div className="report-sheet-head">
+            <div className="report-sheet-head" {...personTarget(p.id)}>
               <Avatar person={p} size={88} />
               <div>
                 <h1>{displayName(p)}</h1>

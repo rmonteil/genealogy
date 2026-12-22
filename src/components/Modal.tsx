@@ -5,7 +5,7 @@ import Icon from './Icon'
 let opened = 0
 
 /** Ajoute une étape à l'historique tant que la fenêtre est ouverte ; `onBack` est appelé quand on la quitte par « retour ». */
-function closeOnBack(onBack: () => void): () => void {
+export function closeOnBack(onBack: () => void): () => void {
   const id = ++opened
   const isMine = () => (history.state as { modal?: number } | null)?.modal === id
   history.pushState({ ...history.state, modal: id }, '')

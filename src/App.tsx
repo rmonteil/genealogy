@@ -13,6 +13,7 @@ import { TreeProvider } from './lib/TreeContext'
 import { UpdateProvider } from './lib/updates'
 import UpdateBanner from './components/UpdateBanner'
 import { ChangePreviewProvider } from './components/ChangePreview'
+import PersonMenuProvider from './components/PersonMenu'
 import SyncBanner from './components/SyncBanner'
 import { SyncProvider } from './lib/sync'
 import DiscoverPage from './pages/DiscoverPage'
@@ -185,6 +186,7 @@ function TreeRoute() {
     <TreeProvider treeId={treeId!}>
       <ChangePreviewProvider>
       <SyncProvider>
+      <PersonMenuProvider>
       <div className="shell">
         <a className="skip-link" href="#contenu" onClick={skipToContent}>Aller au contenu</a>
         <nav className="nav" aria-label="Navigation principale">
@@ -207,6 +209,7 @@ function TreeRoute() {
           </ErrorScreen>
         </div>
       </div>
+      </PersonMenuProvider>
       <SyncBanner />
       </SyncProvider>
       </ChangePreviewProvider>

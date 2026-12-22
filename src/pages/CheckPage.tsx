@@ -7,6 +7,7 @@ import { checkTree, type Issue } from '../lib/checks'
 import { findDuplicates, type DuplicatePair } from '../lib/duplicates'
 import { fullName, lifeSpan } from '../lib/family'
 import { perTree } from '../lib/perTree'
+import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import type { TreeData } from '../lib/types'
 
@@ -79,7 +80,7 @@ export default function CheckPage() {
         </div>
         <div className="check-actions">
           {i.personIds.slice(0, 3).map((id) => (
-            <button key={id} className="tonal" onClick={() => open(id)}>
+            <button key={id} className="tonal" {...personTarget(id)} onClick={() => open(id)}>
               <Icon name="person" />
               {fullName(index.byId.get(id))}
             </button>
@@ -105,7 +106,7 @@ export default function CheckPage() {
     const b = index.byId.get(d.b)!
     const hidden = hiddenPairs.has(d.key)
     const person = (p: typeof a) => (
-      <button className="list-item" onClick={() => open(p.id)} title="Ouvrir la fiche">
+      <button className="list-item" {...personTarget(p.id)} onClick={() => open(p.id)} title="Ouvrir la fiche">
         <Avatar person={p} size={48} />
         <span className="text">
           <span className="headline">{fullName(p)}</span>

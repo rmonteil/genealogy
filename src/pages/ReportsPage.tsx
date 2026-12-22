@@ -9,6 +9,7 @@ import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
 import { fullName, lifeSpan } from '../lib/family'
 import { descendantList, sosaList } from '../lib/sosa'
+import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 
 type Report = 'livre' | 'fiches' | 'eclairs'
@@ -121,7 +122,7 @@ export default function ReportsPage() {
           <div className="view-settings">
             <div className="field-static">
               <span className="supporting-text">Personne de départ</span>
-              <strong>
+              <strong {...personTarget(root.id)}>
                 {fullName(root)}
                 {lifeSpan(root) && <span className="supporting-text"> · {lifeSpan(root)}</span>}
               </strong>

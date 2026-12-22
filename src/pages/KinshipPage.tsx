@@ -6,6 +6,7 @@ import PersonSearch from '../components/PersonSearch'
 import TopAppBar from '../components/TopAppBar'
 import { fullName, lifeSpan } from '../lib/family'
 import { kinship, withArticle } from '../lib/kinship'
+import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import type { Person } from '../lib/types'
 
@@ -31,7 +32,7 @@ export default function KinshipPage() {
     <div className="kin-slot card">
       <span className="kin-slot-label">{label}</span>
       {p && (
-        <button className="list-item" onClick={() => navigate(`${treeUrl}/personne/${p.id}`)} title="Ouvrir la fiche">
+        <button className="list-item" {...personTarget(p.id)} onClick={() => navigate(`${treeUrl}/personne/${p.id}`)} title="Ouvrir la fiche">
           <Avatar person={p} size={56} />
           <span className="text">
             <span className="headline">{fullName(p)}</span>
@@ -113,7 +114,7 @@ function KinPath({ blood }: { blood: NonNullable<ReturnType<typeof kinship>['blo
   const chip = (id: string) => {
     const p = index.byId.get(id)!
     return (
-      <button key={id} className="kin-chip" onClick={() => navigate(`/arbre/${data.tree.id}/personne/${id}`)}>
+      <button key={id} className="kin-chip" {...personTarget(id)} onClick={() => navigate(`/arbre/${data.tree.id}/personne/${id}`)}>
         <Avatar person={p} size={40} />
         <span className="text">
           <span className="name">{fullName(p)}</span>

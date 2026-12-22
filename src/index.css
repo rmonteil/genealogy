@@ -631,6 +631,8 @@ dialog[open] {
   top: calc(100% - 4px);
   z-index: 20;
   min-width: 220px;
+  max-height: calc(100dvh - 96px);
+  overflow-y: auto;
   padding: 8px 0;
   border-radius: var(--md-shape-xs);
   background: var(--md-surface-container);
@@ -656,6 +658,87 @@ dialog[open] {
 .menu-item.danger,
 .menu-item.danger .icon {
   color: var(--md-error);
+}
+
+.menu-item .icon:last-child:not(:first-child) {
+  margin-left: auto;
+}
+
+.menu-list {
+  outline: none;
+}
+
+.menu-item:focus-visible {
+  outline-offset: -3px;
+}
+
+.menu-back {
+  font-weight: 600;
+}
+
+/* Raccourcis d'une personne (clic droit, appui long) : près de la souris, dans une fenêtre sans voile */
+.context-menu {
+  position: fixed;
+  inset: auto;
+  left: var(--menu-x, 0);
+  top: var(--menu-y, 0);
+  margin: 0;
+  padding: 0;
+  min-width: 260px;
+  max-width: min(360px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: hidden auto;
+  border-radius: var(--md-shape-md);
+  background: var(--md-surface-container);
+  box-shadow: var(--md-elev-3);
+}
+
+.context-menu::backdrop {
+  background: transparent;
+}
+
+.context-menu-body {
+  padding: 8px 0;
+}
+
+.context-menu-title {
+  display: grid;
+  margin: 0;
+  padding: 8px 16px 12px;
+  font: var(--md-body-large);
+  overflow-wrap: anywhere;
+}
+
+.context-menu-title span {
+  font: var(--md-body-medium);
+  color: var(--md-on-surface-variant);
+}
+
+/* au doigt, le menu s'ouvre en bas de l'écran : le doigt ne le cache pas */
+@media (pointer: coarse) and (max-width: 899px) {
+  .context-menu {
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    width: 100%;
+    max-width: none;
+    border-radius: var(--md-shape-xl) var(--md-shape-xl) 0 0;
+    padding-bottom: var(--inset-bottom, 0);
+  }
+
+  .context-menu::backdrop {
+    background: rgb(0 0 0 / 0.32);
+  }
+}
+
+/* un appui long montre les raccourcis, il ne sélectionne pas le texte */
+@media (pointer: coarse) {
+  [data-person] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
 }
 
 /* ---------- Connexion ---------- */

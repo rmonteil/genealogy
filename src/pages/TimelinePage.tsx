@@ -9,6 +9,7 @@ import { openDocument } from '../lib/api'
 import { formatDate } from '../lib/dates'
 import { fullName, lifeSpan } from '../lib/family'
 import { historyNote, lifeTimeline, type TimelineItem, type TimelineKind } from '../lib/timeline'
+import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import '../styles/frise.css'
 
@@ -64,7 +65,7 @@ export default function TimelinePage() {
     <>
       <TopAppBar title="Frise de sa vie" backTo={`${treeUrl}/personne/${person.id}`} />
       <main className="page narrow timeline-page">
-        <header className="timeline-head">
+        <header className="timeline-head" {...personTarget(person.id)}>
           <Avatar person={person} size={72} />
           <div className="timeline-head-text">
             <h2 className="headline">{fullName(person)}</h2>
@@ -111,7 +112,7 @@ export default function TimelinePage() {
                     {ageText(it) && <small className="timeline-age">{ageText(it)}</small>}
                   </span>
                   {clickable ? (
-                    <button className="timeline-card" onClick={() => open(it)}>{body}</button>
+                    <button className="timeline-card" {...(it.otherId && personTarget(it.otherId))} onClick={() => open(it)}>{body}</button>
                   ) : (
                     <div className="timeline-card">{body}</div>
                   )}

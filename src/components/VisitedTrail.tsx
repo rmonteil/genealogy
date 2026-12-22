@@ -1,5 +1,6 @@
 import { fullName } from '../lib/family'
 import type { useTrail } from '../lib/navigation'
+import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import Icon from './Icon'
 
@@ -16,18 +17,18 @@ export default function VisitedTrail({ focusId, trail, onHome }: { focusId: stri
   return (
     <nav className="visited-trail" aria-label="Personnes vues avant">
       {last && (
-        <button className="tonal" onClick={() => trail.goBack(last.back)}>
+        <button className="tonal" {...personTarget(last.id)} onClick={() => trail.goBack(last.back)}>
           <Icon name="back" />
           <span>Revenir à {fullName(index.byId.get(last.id))}</span>
         </button>
       )}
       {older.slice(0, OLDER).map((s) => (
-        <button key={s.id} className="chip" onClick={() => trail.goBack(s.back)} title={`Revenir à ${fullName(index.byId.get(s.id))}`}>
+        <button key={s.id} className="chip" {...personTarget(s.id)} onClick={() => trail.goBack(s.back)} title={`Revenir à ${fullName(index.byId.get(s.id))}`}>
           {fullName(index.byId.get(s.id))}
         </button>
       ))}
       {root && (
-        <button className={last ? 'chip' : 'tonal'} onClick={() => onHome(root.id)} title="Personne principale de l’arbre">
+        <button className={last ? 'chip' : 'tonal'} {...personTarget(root.id)} onClick={() => onHome(root.id)} title="Personne principale de l’arbre">
           <Icon name="home" size={last ? 18 : undefined} />
           <span>{last ? fullName(root) : `Revenir à ${fullName(root)}`}</span>
         </button>

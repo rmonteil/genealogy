@@ -1,8 +1,8 @@
 import { childrenSorted, orderedParents, partners, type FamilyIndex } from './family'
 
-export const CARD_W = 210
-export const CARD_H = 132
-export const H_GAP = 28
+export const CARD_W = 240
+export const CARD_H = 136
+export const H_GAP = 24
 export const V_GAP = 76
 const SLOT = CARD_W + H_GAP
 export const ROW = CARD_H + V_GAP

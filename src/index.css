@@ -713,6 +713,9 @@ dialog[open] {
 .side-pane > .button,
 .side-pane > button {
   align-self: stretch;
+  height: auto;
+  min-height: 48px;
+  white-space: normal;
 }
 
 .focus-summary {
@@ -892,9 +895,12 @@ dialog[open] {
 
 .person-card {
   position: absolute;
-  justify-content: flex-start;
-  gap: 12px;
-  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 12px;
   border-radius: var(--md-shape-md);
   border: 1px solid var(--md-outline-variant);
   background: var(--md-surface);
@@ -921,8 +927,7 @@ dialog[open] {
 /* Vue de loin : nom seul en grand, couleur selon le sexe comme les avatars */
 .person-card.is-name,
 .person-card.is-dot {
-  padding: 12px 16px;
-  justify-content: center;
+  padding: 8px 12px;
   text-align: center;
   border-width: 3px;
   transition: none;
@@ -945,18 +950,20 @@ dialog[open] {
   border: 8px solid var(--md-primary);
 }
 
-.person-card-far {
+.person-card-far,
+.person-card-name {
   display: grid;
-  font-size: 34px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* taille du nom : calculée pour qu'il tienne en entier (src/components/PersonCard.tsx) */
+.person-card-far {
   line-height: 1.15;
-  overflow: hidden;
 }
 
 .person-card-far strong {
   font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Cartes de taille fixe : le texte ne dépasse pas la taille « Grand », c'est tout l'arbre qui est agrandi (baseZoom) */
@@ -965,32 +972,43 @@ dialog[open] {
   font-size: min(1rem, 18px);
   line-height: 1.5;
 }
+.person-card .probable-tag {
+  margin: 0;
+  font-size: min(0.875rem, 15px);
+}
 .person-card .person-card-dates {
   font-size: min(0.875rem, 15.75px);
 }
 
-.person-card-text {
-  display: grid;
-  min-width: 0;
+.person-card-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .person-card-name {
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
+  flex: 1;
+  line-height: 1.25;
 }
 
 .person-card-name strong {
-  font-weight: 500;
+  font-weight: 600;
+}
+
+/* dates, « Probable » et étoile des personnes connues, sur une seule ligne */
+.person-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  height: 24px;
+  white-space: nowrap;
 }
 
 .famous-badge {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 28px;
-  height: 28px;
+  flex: none;
+  width: 24px;
+  height: 24px;
   border-radius: var(--md-shape-full);
   background: var(--md-tertiary-container);
   color: var(--md-on-tertiary-container);
@@ -999,9 +1017,7 @@ dialog[open] {
 }
 
 .person-card-dates {
-  font: var(--md-body-medium);
   color: var(--md-on-surface-variant);
-  margin-top: 4px;
 }
 
 .placeholder-card {
@@ -1056,6 +1072,23 @@ dialog[open] {
 
 .search .search-bar .icon-button {
   margin-right: 4px;
+}
+
+/* Dialogue « choisir une personne » */
+.person-picker {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  min-height: min(28rem, 60dvh);
+}
+
+.person-picker .search-bar {
+  margin: 0;
+}
+
+.person-picker h3,
+.person-picker p {
+  margin: 0;
 }
 
 .search-results {
@@ -1566,10 +1599,6 @@ dialog[open] {
   padding-left: 76px;
 }
 
-.person-card:has(.famous-badge) .person-card-text {
-  padding-right: 18px;
-}
-
 .wiki-button .icon:last-child,
 .famous-actions .tonal .icon:last-child {
   margin-left: 4px;
@@ -1726,6 +1755,76 @@ body:has(.update-banner) .snackbar {
   background: var(--md-surface-container-low);
   z-index: 0;
   font: var(--md-body-medium);
+}
+
+.map-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* placer un lieu à la main : repère fixe dont la pointe est au centre de la carte, consigne dessous */
+.map-stage > .map-canvas,
+.map-pin {
+  grid-area: 1 / 1;
+}
+
+.map-pin {
+  z-index: 1;
+  place-self: center;
+  /* la pointe du dessin est à 1/12 du bas de l'icône : on la remonte au centre */
+  transform: translateY(-41.7%);
+  color: var(--md-error);
+  pointer-events: none;
+  line-height: 0;
+}
+
+.map-placing {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--md-shape-lg);
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+}
+
+.map-placing p {
+  margin: 0;
+}
+
+.map-placing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.fix-place > p {
+  margin: 0;
+}
+
+.fix-place > button {
+  height: auto;
+  min-height: 48px;
+  white-space: normal;
+}
+
+.place-note {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  border-radius: var(--md-shape-md);
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+  font: var(--md-body-medium);
+}
+
+.place-note .icon {
+  flex: none;
 }
 
 .map-canvas .leaflet-container,
@@ -2203,28 +2302,44 @@ body:has(.update-banner) .snackbar {
   }
 }
 
+/* taille des noms : calculée pour qu'ils tiennent en entier (src/pages/LineagePage.tsx) */
 .chart-box > span {
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.chart-box-name,
+.chart-box-spouse {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
 }
 
 .chart-box-name strong {
   font-weight: 600;
 }
 
+.chart-box-meta {
+  height: 20px;
+  font-size: min(0.8125rem, 15px);
+  line-height: 20px;
+}
+
 .chart-box-meta,
 .chart-box-spouse {
-  font: var(--md-body-small);
   color: var(--md-on-surface-variant);
 }
 
 .chart-box-tag {
-  font: var(--md-label-small);
+  font-weight: 500;
   padding: 0 6px;
   margin-right: 6px;
   border-radius: var(--md-shape-xs);
   background: var(--md-surface-container-high);
+}
+
+.chart-box .probable-tag {
+  font-size: inherit;
+  line-height: 17px;
 }
 
 .chart-more {
@@ -3167,14 +3282,6 @@ main.page:has(~ button.fab) {
 
 .person-card.is-probable {
   border-width: 2px;
-}
-
-.person-card.is-probable .person-card-name {
-  -webkit-line-clamp: 2;
-}
-
-.person-card.is-probable .probable-tag {
-  margin-top: 4px;
 }
 
 .person-card.is-probable.is-focus,

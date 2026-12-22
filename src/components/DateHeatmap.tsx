@@ -4,6 +4,7 @@ import { MOIS } from '../lib/dates'
 import { fullName } from '../lib/family'
 import { dateGrid, datedEvents, DAYS_IN_MONTH, gridLevel, type DateEvent } from '../lib/stats'
 import { useTree } from '../lib/TreeContext'
+import type { TreeData } from '../lib/types'
 import Icon from './Icon'
 
 type Filter = 'tout' | DateEvent
@@ -33,8 +34,8 @@ const DAY_LABELS = new Set([1, 5, 10, 15, 20, 25, 30])
  * Grille « à la GitHub » : un carré par jour de l'année (12 mois × 31 jours), d'autant plus foncé
  * que des naissances, mariages ou décès de l'arbre tombent ce jour-là.
  */
-export default function DateHeatmap() {
-  const { data, index } = useTree()
+export default function DateHeatmap({ data }: { data: TreeData }) {
+  const { index } = useTree()
   const navigate = useNavigate()
   const [filter, setFilter] = useState<Filter>('tout')
   const [picked, setPicked] = useState<{ month: number; day: number } | null>(null)
@@ -57,7 +58,7 @@ export default function DateHeatmap() {
       <h3 className="section-title flush">Les dates qui reviennent</h3>
       <p className="supporting-text">
         Chaque carré est un jour de l’année. Plus il est foncé, plus il y a de {filter === 'tout' ? 'naissances, mariages et décès' : NOUNS[filter][1]} ce
-        jour-là dans l’arbre, toutes années confondues. Touchez un carré pour voir qui.
+        jour-là, toutes années confondues. Touchez un carré pour voir qui.
       </p>
 
       <div className="segmented heatmap-filter" role="radiogroup" aria-label="Événements comptés">
@@ -134,7 +135,7 @@ export default function DateHeatmap() {
           {picked ? (
             <div className="heatmap-detail" aria-live="polite">
               <h4 className="title">
-                {dayName(picked.day, picked.month)} : {pickedEvents.length ? count(pickedEvents.length, filter) : 'rien dans l’arbre'}
+                {dayName(picked.day, picked.month)} : {pickedEvents.length ? count(pickedEvents.length, filter) : 'aucun événement connu'}
               </h4>
               {pickedEvents.length > 0 && (
                 <ul className="list">

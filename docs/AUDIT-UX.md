@@ -210,7 +210,7 @@ Laissé tel quel : la grille des dates et les noms abrégés de l'éventail, com
 # Contrôle d'« Imprimer l'arbre » pour la 0.9.0
 
 22 décembre 2026. Arbre réel (1 320 personnes), six réglages (clair, sombre, téléphone, texte « Énorme » en 800 × 600, par
-dates, affiche), axe-core sans alerte, aucun débordement, aucun texte de moins de 14 px, PDF de 81 pages relu.
+dates, affiche), axe-core sans alerte, aucun débordement, aucun texte de moins de 14 px, PDF de l'arbre réel (76 pages) généré et regardé en entier, en vue réduite.
 
 | | Constat | Correction |
 |---|---|---|

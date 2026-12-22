@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildIndex } from './family'
 import { computeLayout } from './layout'
-import { escapeXml, fit, treeToSvg } from './printTree'
+import { escapeXml, fit, nameLines, treeToSvg } from './printTree'
 import type { Person } from './types'
 
 const person = (id: string, first: string, sex: 'M' | 'F'): Person => ({
@@ -10,6 +10,15 @@ const person = (id: string, first: string, sex: 'M' | 'F'): Person => ({
 })
 
 describe('impression de l’arbre', () => {
+  it('écrit les noms longs en entier', () => {
+    const first = 'Marie Marguerite Antoinette Joséphine dite Louise'
+    const lines = nameLines(first, 'DE LA ROCHE-MONTBRUN', 212, 80)
+    expect(lines.filter((l) => !l.bold).map((l) => l.text).join(' ')).toBe(first)
+    expect(lines.map((l) => l.text).join('')).not.toContain('…')
+    expect(lines.reduce((h, l) => h + l.size * 1.25, 0)).toBeLessThanOrEqual(80)
+    expect(nameLines('Jean', 'DUPONT', 212, 80).map((l) => l.size)).toEqual([20, 20])
+  })
+
   it('échappe le texte et coupe les noms trop longs', () => {
     expect(escapeXml('<A & B>')).toBe('&lt;A &amp; B&gt;')
     expect(fit('Jean-Baptiste Marie Joseph', 100, 20)).toBe('Jean-Ba…')

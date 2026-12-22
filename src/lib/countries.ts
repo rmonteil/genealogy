@@ -83,7 +83,7 @@ const COUNTRIES = new Map<string, Territory>([
 ])
 
 /** Régions, provinces et départements : reconnus seulement s'ils forment tout le morceau (« (Piémont) »). */
-const REGIONS = new Map<string, Territory>([
+export const REGIONS = new Map<string, Territory>([
   ...names('am', 'moselle, bas-rhin, haut-rhin, alsace, alsace-moselle'),
   ...names('sav', 'savoie, haute-savoie, nice'),
   ...names('alg', 'alger, oran, constantine'),
@@ -114,12 +114,12 @@ const REGIONS = new Map<string, Territory>([
   ),
 ].map(([name, t]) => [name.replace(/\s+/g, ' ').replace(/-/g, ' '), t]))
 
-const PREFIX = /^(?:province|prov|region|royaume|grand duche|canton|republique|empire|departement) (?:de la |de l'|du |des |de |d'|di )/
+export const PREFIX = /^(?:province|prov|region|royaume|grand duche|canton|republique|empire|departement) (?:de la |de l'|du |des |de |d'|di )/
 /** « place d'Italie », « rue de Belgique » : le pays n'est qu'un nom de rue. */
 const PREPOSITION = /(?:^|\s)(?:de|du|des|la|l|d|en)$|(?:d'|l')$/
 
 /** Minuscules, sans accents, tirets rendus par des espaces (la liste des pays est comparée de la même façon). */
-const plain = (s: string) =>
+export const plain = (s: string) =>
   s
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -129,9 +129,9 @@ const plain = (s: string) =>
     .replace(/\s+/g, ' ')
     .trim()
 
-const COUNTRY_BY_NAME = new Map([...COUNTRIES].map(([name, t]) => [plain(name), t]))
+export const COUNTRY_BY_NAME = new Map([...COUNTRIES].map(([name, t]) => [plain(name), t]))
 
-function segmentsOf(place: string): string[] {
+export function segmentsOf(place: string): string[] {
   return place
     .split(/[,;()[\]/]|\s[-\u2010-\u2015]\s/)
     .flatMap((s) => {

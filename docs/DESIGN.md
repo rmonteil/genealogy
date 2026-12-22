@@ -27,6 +27,11 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
 - **Frise de vie** (`src/lib/countries.ts`, `src/lib/history.ts`) : les événements historiques suivent le pays où la personne
   vivait, déduit des lieux écrits dans l'arbre (rien en ligne, rien d'enregistré). Départ non daté : les deux pays sont
   montrés et l'écran le dit. Une vie en France n'affiche aucune mention de pays. Nouveau pays : une liste dans `history.ts`.
+- **Noms jamais coupés** dans l'arbre et les lignées : `fitText` (`src/lib/textFit.ts`) choisit la plus grande taille qui fait
+  tenir le nom entier dans son cadre ; pas de « … » ni de `line-clamp` sur un nom de personne.
+- **Carte** (`src/lib/geocode.ts`) : un lieu n'est cherché que dans le pays et la région écrits ; une position moins précise
+  (commune à la place du hameau) est signalée. Si la recherche change, augmenter `GEOCODE_METHOD`.
+- **Choisir une personne** : `<PersonPicker>` (recherche et accès rapide aux proches).
 - **Choix exclusif** : `.segmented` ; filtres : `.chip` ; listes : `.list` > `.list-item`.
 
 ## Écarts assumés par rapport à Robliv (public âgé)

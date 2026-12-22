@@ -236,3 +236,30 @@ button.stat-tile {
 .heatmap-detail .title {
   margin: 0 0 4px;
 }
+
+/* Tout l'arbre, ou la branche d'une personne */
+.stats-scope {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  margin: 8px var(--gutter) 8px;
+}
+
+.stats-scope p {
+  margin: 0;
+}
+
+.stats-branch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.stats-branch .text {
+  display: grid;
+}
+
+.stats-branch .headline {
+  font: var(--md-title-large);
+}

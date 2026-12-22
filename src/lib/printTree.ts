@@ -1,5 +1,6 @@
 import { fullName, lifeSpan, type FamilyIndex } from './family'
 import { CARD_H, CARD_W, type TreeLayout } from './layout'
+import { fitText, SAFETY, wrap, type Measure } from './textFit'
 import { datingText, ticks, tickStep, YEAR_H } from './timeLayout'
 
 /**
@@ -40,6 +41,31 @@ export function fit(text: string, width: number, fontSize: number): string {
   return text.length <= max ? text : `${text.slice(0, Math.max(1, max - 1)).trimEnd()}…`
 }
 
+/**
+ * Largeur d'un texte sur le papier, estimée large : le PDF utilise la police de l'ordinateur qui le crée,
+ * qui n'est pas forcément celle de l'écran.
+ */
+const onPaper: Measure = (text, size, bold) =>
+  [...text].reduce((w, ch) => w + (/\s/.test(ch) ? 0.36 : /\p{Lu}/u.test(ch) ? 0.74 : 0.6), 0) * size * (bold ? 1.08 : 1)
+
+/** Le nom entier, sur plusieurs lignes ou un peu plus petit s'il est long, dans une hauteur donnée. */
+export function nameLines(first: string, last: string, width: number, height: number): Array<{ text: string; size: number; bold: boolean }> {
+  const blocks = [{ text: first }, { text: last, bold: true }].filter((b) => b.text)
+  const size = fitText(blocks, { width, height, from: 20, to: 8, lineHeight: 1.25 }, onPaper) ?? 8
+  return blocks.flatMap((b) =>
+    (wrap(b.text, width * SAFETY, size, b.bold ?? false, onPaper) ?? [fit(b.text, width, size)]).map((text) => ({ text, size, bold: b.bold ?? false })),
+  )
+}
+
+/** Titre d'un groupe : raccourci puis plus petit avant d'être coupé. */
+function groupTitle(group: number, name: string, width: number): { text: string; size: number } {
+  const full = `Groupe ${group} : famille de ${name}`
+  if (onPaper(full, 30, true) <= width) return { text: full, size: 30 }
+  const short = `Groupe ${group} : ${name}`
+  for (let size = 30; size >= 14; size -= 1) if (onPaper(short, size, true) <= width) return { text: short, size }
+  return { text: fit(short, width, 14), size: 14 }
+}
+
 export interface PrintOptions {
   title: string
   subtitle: string
@@ -67,10 +93,10 @@ export interface DrawnItem {
 export function drawItems(layout: TreeLayout, index: FamilyIndex): DrawnItem[] {
   const out: DrawnItem[] = []
   for (const t of layout.titles ?? []) {
-    const label = fit(`Groupe ${t.group} : famille de ${fullName(index.byId.get(t.personId))}`, Math.max(t.width, CARD_W), 30)
+    const title = groupTitle(t.group, fullName(index.byId.get(t.personId)), Math.max(t.width, CARD_W))
     out.push({
       box: [t.x, t.y - 30, t.width, 38],
-      svg: `<text x="${t.x}" y="${t.y}" font-size="30" font-weight="700" fill="${COLORS.primary}">${escapeXml(label)}</text>`,
+      svg: `<text x="${t.x}" y="${t.y}" font-size="${title.size}" font-weight="700" fill="${COLORS.primary}">${escapeXml(title.text)}</text>`,
     })
   }
   for (const e of layout.edges) {
@@ -97,8 +123,6 @@ export function drawItems(layout: TreeLayout, index: FamilyIndex): DrawnItem[] {
     )
     const first = p.first_names || (p.last_name ? '' : fullName(p))
     const lines: Array<[string, number, string, string]> = [] // texte, taille, graisse, couleur
-    if (first) lines.push([fit(first, textW, 20), 20, '400', c.text])
-    if (p.last_name) lines.push([fit(p.last_name.toUpperCase(), textW, 21), 21, '700', c.text])
     const span = lifeSpan(p)
     if (span) lines.push([fit(span, textW, 17), 17, '400', COLORS.inkVariant])
     if (n.repeat) lines.push([n.from ? `voir groupe ${n.from}` : REPEAT_TEXT, 16, '700', COLORS.primary])
@@ -108,6 +132,10 @@ export function drawItems(layout: TreeLayout, index: FamilyIndex): DrawnItem[] {
       const when = datingText(n.dating, p)
       lines.push([/\d/.test(when) ? `Naissance : ${when}` : when, 15, '400', COLORS.inkVariant])
     }
+    // le nom prend la place que laissent les autres lignes
+    const room = CARD_H - 12 - lines.reduce((s, l) => s + l[1] * 1.25, 0)
+    const names = nameLines(first, p.last_name?.toUpperCase() ?? '', textW, room)
+    lines.unshift(...names.map((l): [string, number, string, string] => [l.text, l.size, l.bold ? '700' : '400', c.text]))
     const total = lines.reduce((s, l) => s + l[1] * 1.25, 0)
     let ty = y + (CARD_H - total) / 2
     for (const [text, size, weight, color] of lines) {

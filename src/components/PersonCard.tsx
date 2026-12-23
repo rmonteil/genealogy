@@ -38,7 +38,7 @@ const AVATAR = 48
 /** de loin : marges de 12 × 8 px, bord de 8 px autour de la personne centrale */
 const FAR: Frame = { width: CARD_W - 40, height: CARD_H - 32, from: 34, to: 12, lineHeight: 1.15 }
 
-interface NameFit {
+export interface NameFit {
   size: number
   /** un nom très long prend aussi la place du portrait */
   avatar: boolean
@@ -47,7 +47,7 @@ interface NameFit {
 const fits = new Map<string, NameFit>()
 
 /** Taille à laquelle le nom entier tient sur la carte. */
-function nameFit(first: string, last: string, far: boolean): NameFit {
+export function nameFit(first: string, last: string, far: boolean): NameFit {
   const base = Math.min(18, TEXT_SIZES[getTextSize()].px)
   const key = `${far ? 'far' : base}|${first}|${last}`
   let fit = fits.get(key)
@@ -68,7 +68,7 @@ function nameFit(first: string, last: string, far: boolean): NameFit {
 }
 
 /** Un retour à la ligne est permis après une barre (« DUPONT/DUPOND »), comme après un tiret. */
-const breakable = (name: string) =>
+export const breakable = (name: string) =>
   name.split(/(?<=[/\\])/).map((part, i) => (
     <Fragment key={i}>
       {i > 0 && <wbr />}

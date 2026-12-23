@@ -28,7 +28,7 @@ use zip::write::SimpleFileOptions;
 pub const VIEWER_MARK: &str = "visionneuse du site familial";
 
 /// Au-delà de cet âge sans date de décès, on considère la personne comme décédée.
-const LIVING_MAX_AGE: i64 = 100;
+pub(crate) const LIVING_MAX_AGE: i64 = 100;
 
 /// Ce que le site montre des personnes vivantes.
 #[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -75,7 +75,7 @@ pub(crate) struct SiteData {
 }
 
 /// Première année (4 chiffres) trouvée dans une date libre : « vers 1850 » → 1850.
-fn year_of(date: &str) -> Option<i64> {
+pub(crate) fn year_of(date: &str) -> Option<i64> {
     let b = date.as_bytes();
     (0..b.len().saturating_sub(3)).find_map(|i| {
         let w = &b[i..i + 4];

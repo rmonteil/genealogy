@@ -1,5 +1,21 @@
 # Nouveautés
 
+## 0.11.0
+
+Les pistes dans l'arbre
+- Une **piste** est une personne possible, pas encore prouvée : un père probable, un frère dont on n'a pas l'acte. L'écran Arbre a
+  maintenant un interrupteur **Afficher les pistes**, éteint au départ.
+- Elles se voient au premier coup d'œil : carte pâle, trait en pointillé, mention **Piste**. Touchez-en une pour lire
+  **pourquoi on y pense** et **ce qu'il manque pour le prouver**.
+- **Confirmer** la fait entrer dans l'arbre, avec l'aperçu habituel. **Écarter** demande la raison et la garde dans Recherches, pour
+  ne pas refaire deux fois la même recherche. Une piste écartée peut être reprise.
+- **Clic droit sur une personne › Voir ses pistes** : seulement les siennes.
+- **Liste des pistes** : toutes les pistes de l'arbre, avec un accès direct à chacune.
+- Les pistes restent à part : elles ne comptent ni dans les statistiques, ni dans les lignées, ni à l'impression, ni sur le site
+  familial. Elles sont gardées dans la sauvegarde, et « Mettre à jour cet arbre » les apporte aussi.
+- Confirmer une piste ne peut plus donner deux pères ou deux mères à la même personne.
+- Sur téléphone en texte « Énorme », plus rien ne dépasse de l'écran dans Découvrir, les sources d'une fiche et les Réglages.
+
 ## 0.10.2
 
 Les femmes mariées sous leur nom de naissance

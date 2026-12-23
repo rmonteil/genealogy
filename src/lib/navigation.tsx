@@ -68,12 +68,17 @@ interface TrailState {
 
 const trailOf = (location: Location) => (location.state as TrailState | null)?.trail ?? []
 
+/** État d'une étape de plus vers `id`, qui garde le chemin parcouru. */
+export function trailTo(location: Location, focusId: string | undefined, id: string): TrailState {
+  const trail = trailOf(location)
+  return { trail: focusId && focusId !== id ? [...trail, focusId] : trail }
+}
+
 /** Pour mettre `id` au centre à la place de `focusId` : l'état de la nouvelle étape, ou revenir en arrière. */
 export function trailStep(location: Location, focusId: string | undefined, id: string): TrailState | 'back' {
-  const trail = trailOf(location)
   // retour sur la personne d'avant : on revient en arrière plutôt que d'allonger le chemin
-  if (trail.at(-1) === id) return 'back'
-  return { trail: focusId ? [...trail, focusId] : trail }
+  if (trailOf(location).at(-1) === id) return 'back'
+  return trailTo(location, focusId, id)
 }
 
 /**

@@ -851,6 +851,13 @@ dialog[open] {
   padding: 8px var(--gutter) 16px;
 }
 
+/* texte « Énorme » sur téléphone : le bouton grandit au lieu de couper son texte */
+.side-pane > .button {
+  height: auto;
+  min-height: 48px;
+  padding-block: 8px;
+}
+
 .side-pane > .button,
 .side-pane > button {
   align-self: stretch;
@@ -1608,7 +1615,7 @@ dialog[open] {
   align-items: flex-start;
 }
 
-.ws-card-head h3 {
+.ws-card-head h2 {
   margin: 0;
   font: var(--md-title-large);
 }
@@ -1689,6 +1696,34 @@ dialog[open] {
   outline: 2px solid var(--md-primary);
 }
 
+.ws-candidates li.dismissed {
+  background: none;
+  border: 1px solid var(--md-outline-variant);
+}
+
+/* un texte long prend toute la largeur : les boutons passent dessous */
+.ws-candidates li:has(.prose) .ws-candidate-text {
+  flex-basis: 100%;
+}
+
+.ws-candidates li:has(.prose) .ws-candidate-actions {
+  margin-left: auto;
+  justify-content: flex-end;
+}
+
+.ws-candidate-text p {
+  margin: 0;
+}
+
+/* une adresse internet longue ne doit pas élargir la carte sur téléphone */
+.ws-card {
+  min-width: 0;
+}
+
+.ws-card .prose {
+  overflow-wrap: anywhere;
+}
+
 .ws-candidate-text {
   display: grid;
   gap: 4px;
@@ -1698,6 +1733,7 @@ dialog[open] {
 
 .ws-candidate-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   align-items: center;
 }
@@ -2255,7 +2291,7 @@ body:has(.update-banner) .snackbar {
 }
 
 .event-kind.kind-mariage {
-  color: var(--md-tertiary);
+  color: var(--md-on-tertiary-container);
 }
 
 .fix-place {
@@ -3623,6 +3659,139 @@ main.page:has(~ button.fab) {
   border-width: 2px 2px 2px 4px;
 }
 
+/* ---------- Pistes : personnes possibles, à part de l'arbre (src/components/leads.tsx) ---------- */
+
+.lead-card {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 2px dotted var(--md-on-tertiary-container);
+  border-radius: var(--md-shape-md);
+  background: color-mix(in srgb, var(--md-tertiary-container) 35%, var(--md-surface));
+  color: var(--md-on-surface);
+  text-align: left;
+  white-space: normal;
+  font: var(--md-body-large);
+  font-size: min(1rem, 18px);
+}
+
+/* elle laisse aux vraies cartes leur nom en gras */
+.lead-card strong {
+  font-weight: 500;
+}
+
+.lead-card .person-card-name {
+  flex: none;
+}
+
+.lead-card .person-card-dates {
+  font-size: min(0.875rem, 15.75px);
+}
+
+.lead-card.is-name,
+.lead-card.is-dot {
+  border-width: 6px;
+  padding: 5px 9px;
+  text-align: center;
+}
+
+@media (hover: hover) {
+  .lead-card:hover {
+    box-shadow: var(--md-elev-1);
+  }
+}
+
+.lead-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px 0 4px;
+  border-radius: var(--md-shape-xs);
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+  font: var(--md-label-large);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.lead-tag .icon {
+  margin: 0;
+}
+
+.lead-card .lead-tag {
+  margin-left: auto;
+  font-size: min(0.875rem, 15px);
+}
+
+.line-lead {
+  fill: none;
+  stroke: var(--md-on-tertiary-container);
+  stroke-width: var(--line-w, 2);
+  stroke-linecap: round;
+  stroke-dasharray: 1 7;
+}
+
+.legend-swatch.lead {
+  border-top: 3px dotted var(--md-on-tertiary-container);
+}
+
+/* piste entre deux personnes déjà dessinées : un bouton posé sur le trait */
+.lead-chip {
+  position: absolute;
+  min-height: 48px;
+  padding: 0 16px 0 12px;
+  gap: 4px;
+  border: 2px dotted var(--md-on-tertiary-container);
+  border-radius: var(--md-shape-full);
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+}
+
+.tree-leads {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--md-shape-md);
+  background: var(--md-surface-container-low);
+}
+
+.tree-leads p {
+  margin: 0;
+}
+
+.lead-sheet p,
+.lead-sheet .facts {
+  margin: 0;
+}
+
+.lead-sheet .prose {
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+.lead-sheet h3 {
+  margin: 0 0 4px;
+  font: var(--md-title-medium);
+}
+
+.lead-sheet-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font: var(--md-body-large);
+}
+
+.lead-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 /* parent déjà dessiné ailleurs : trait d'une autre couleur, car il traverse l'arbre */
 .line-parent.is-second {
   stroke: var(--md-primary);
@@ -3758,4 +3927,37 @@ main.page:has(~ button.fab) {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
+}
+
+/* téléphone en texte « Énorme » : rien ne dépasse de l'écran */
+@media (max-width: 599px) {
+  .discover-tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .discover-tools .list-item .text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .citation {
+    flex-wrap: wrap;
+  }
+
+  .citation-main {
+    flex-basis: 100%;
+  }
+
+  .citation-actions {
+    margin-left: auto;
+  }
+
+  .settings-block {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .segmented button {
+    padding: 0 5px;
+    gap: 4px;
+  }
 }

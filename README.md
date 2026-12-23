@@ -22,7 +22,8 @@ texte réglable et de grands boutons. Règles d’interface : [`docs/DESIGN.md`]
   visionneuse intégrée, « Ouvrir avec l’ordinateur », « Enregistrer une copie », « utiliser comme photo de profil ».
 - **Recherches** (espace de travail) : on y dépose les trouvailles pas encore classées (note, lien, document) avant de
   les **ranger sur la fiche** d’une personne, et on y note ses **hypothèses** (« qui est le père de Jean ? ») avec
-  plusieurs pistes et leurs indices ; « C’est la bonne » fait entrer la piste dans l’arbre avec le bon lien. Le tout
+  plusieurs pistes et leurs indices ; « C’est la bonne » fait entrer la piste dans l’arbre avec le bon lien, « Écarter » garde
+  la raison. L’arbre peut **afficher les pistes** en pointillé, toutes ou celles d’une seule personne (clic droit). Le tout
   fait partie de la sauvegarde `.zip`.
 - **Carte des lieux** (onglet *Carte*) : les naissances, mariages et décès placés sur une carte ; plus un rond est
   grand, plus il s’y est passé de choses. Filtres par type d’événement et « ancêtres de… » ; un clic sur un lieu liste

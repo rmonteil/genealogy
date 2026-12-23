@@ -312,6 +312,8 @@ export interface UpdateSummary {
   citations: number
   readings: number
   highlights: number
+  /** pistes à vérifier */
+  leads: number
   differences: { person: string; field: string; here: string; backup: string }[]
   replaced: boolean
   /** personnes ajoutées qui sont peut-être déjà dans l'arbre sous un autre nom */
@@ -411,9 +413,22 @@ export function deleteCandidate(id: string): Promise<void> {
   return call('delete_candidate', { id })
 }
 
-/** Valide l'hypothèse avec cette piste : la personne entre dans l'arbre. Renvoie son identifiant. */
-export function validateHypothesis(id: string, candidateId: string): Promise<string> {
-  return call('validate_hypothesis', { id, candidate_id: candidateId })
+/**
+ * Valide l'hypothèse avec cette piste : la personne entre dans l'arbre. Renvoie son identifiant.
+ * `otherParent` : pour un enfant, son autre parent, relié en même temps.
+ */
+export function validateHypothesis(id: string, candidateId: string, otherParent: string | null = null): Promise<string> {
+  return call('validate_hypothesis', { id, candidate_id: candidateId, other_parent: otherParent })
+}
+
+/** Écarte une piste en gardant la raison. */
+export function dismissLead(candidateId: string, reason: string): Promise<void> {
+  return call('dismiss_lead', { id: candidateId, reason })
+}
+
+/** Reprend une piste écartée. */
+export function restoreLead(candidateId: string): Promise<void> {
+  return call('restore_lead', { id: candidateId })
 }
 
 /** Ouvre un lien dans le navigateur de l'ordinateur. */

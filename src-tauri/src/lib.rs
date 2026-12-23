@@ -15,6 +15,7 @@ mod gdrive;
 mod gedcom;
 mod highlights;
 mod identity;
+mod leads;
 mod online;
 mod reading;
 mod history;
@@ -407,14 +408,33 @@ fn open_link(app: tauri::AppHandle, url: String) -> Res<()> {
 }
 
 #[tauri::command(rename_all = "snake_case")]
-fn validate_hypothesis(state: S, id: String, candidate_id: String) -> Res<String> {
-    rec(&state, "Hypothèse validée", |c| workspace::validate(c, &id, &candidate_id))
+fn validate_hypothesis(state: S, id: String, candidate_id: String, other_parent: Option<String>) -> Res<String> {
+    let label = format!("Piste confirmée : {}", leads::name(&*state.db()?, &candidate_id)?);
+    rec(&state, &label, |c| workspace::validate(c, &id, &candidate_id, other_parent.as_deref()))
 }
 
 /// Aperçu de la validation : ce qui entrera dans l'arbre, sans rien changer.
 #[tauri::command(rename_all = "snake_case")]
-fn preview_validate_hypothesis(state: S, id: String, candidate_id: String) -> Res<Vec<history::RowChange>> {
-    Ok(history::preview(&mut *state.db()?, |c| workspace::validate(c, &id, &candidate_id))?.1)
+fn preview_validate_hypothesis(state: S, id: String, candidate_id: String, other_parent: Option<String>) -> Res<Vec<history::RowChange>> {
+    Ok(history::preview(&mut *state.db()?, |c| workspace::validate(c, &id, &candidate_id, other_parent.as_deref()))?.1)
+}
+
+/// Écarte une piste en gardant la raison (aperçu puis historique).
+#[tauri::command(rename_all = "snake_case")]
+fn dismiss_lead(state: S, id: String, reason: String) -> Res<()> {
+    let label = format!("Piste écartée : {}", leads::name(&*state.db()?, &id)?);
+    rec(&state, &label, |c| leads::dismiss(c, &id, &reason))
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn preview_dismiss_lead(state: S, id: String, reason: String) -> Res<Vec<history::RowChange>> {
+    Ok(history::preview(&mut *state.db()?, |c| leads::dismiss(c, &id, &reason))?.1)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn restore_lead(state: S, id: String) -> Res<()> {
+    let label = format!("Piste reprise : {}", leads::name(&*state.db()?, &id)?);
+    rec(&state, &label, |c| leads::restore(c, &id))
 }
 
 // ---------- Fusion de deux fiches (aperçu puis historique) ----------
@@ -1040,6 +1060,9 @@ pub fn run() {
             delete_candidate,
             validate_hypothesis,
             preview_validate_hypothesis,
+            dismiss_lead,
+            preview_dismiss_lead,
+            restore_lead,
             preview_ops,
             apply_ops,
             list_history,

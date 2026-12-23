@@ -45,6 +45,15 @@ export function setTreeArrangement(a: TreeArrangement) {
   localStorage.setItem('tree.arrangement', a)
 }
 
+/** Pistes dessinées dans l'arbre : non, tant qu'on ne l'a pas demandé. */
+export function getShowLeads(): boolean {
+  return localStorage.getItem('tree.leads') === '1'
+}
+
+export function setShowLeads(on: boolean) {
+  localStorage.setItem('tree.leads', on ? '1' : '0')
+}
+
 export function applyPreferences() {
   const root = document.documentElement
   root.style.fontSize = `${TEXT_SIZES[getTextSize()].px}px`

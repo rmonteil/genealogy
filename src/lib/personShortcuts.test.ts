@@ -37,6 +37,16 @@ describe('raccourcis d’une personne', () => {
     expect(more.at(-1)).toBe('Supprimer de l’arbre')
   })
 
+  it('propose les pistes de la personne, sans dépasser six entrées', () => {
+    const showLeads = vi.fn()
+    expect(labels({ leads: 0, showLeads }).main).not.toContain('Voir sa piste')
+    const { main, more } = labels({ leads: 2, showLeads })
+    expect(main).toEqual(['Voir sa fiche', 'Voir dans l’arbre', 'Voir ses lignées', 'Voir ses pistes (2)', 'Ajouter un proche', 'Modifier'])
+    expect(more[0]).toBe('Ajouter des documents')
+    personShortcuts(context({ leads: 1, showLeads })).main.find((i) => i.label === 'Voir sa piste')!.onSelect!()
+    expect(showLeads).toHaveBeenCalled()
+  })
+
   it('ne propose pas d’aller là où l’on est déjà', () => {
     expect(labels({ pathname: '/arbre/t/personne/moi' }).main).not.toContain('Voir sa fiche')
     expect(labels({ pathname: '/arbre/t', centerId: 'moi' }).main).not.toContain('Voir dans l’arbre')

@@ -1,8 +1,9 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import AddRelativeDialog from '../components/AddRelativeDialog'
 import Avatar from '../components/Avatar'
 import Icon from '../components/Icon'
+import { LEAD_HELP, LeadCard, LeadChip, LeadDialog, LeadListDialog, LeadTag, useLeads } from '../components/leads'
 import type { IconName } from '../components/icons'
 import PersonCard, { DatingTag } from '../components/PersonCard'
 import PersonForm, { emptyPerson } from '../components/PersonForm'
@@ -17,12 +18,13 @@ import { birthYears } from '../lib/birthYears'
 import { newId } from '../lib/changes'
 import { fullName, lifeSpan, yearOf } from '../lib/family'
 import { CARD_H, CARD_W, ROW, computeLayout, type LayoutNode, type PlaceholderKind } from '../lib/layout'
+import { leadsAbout, leadSlots, type Lead } from '../lib/leads'
 import type { CardDetail } from '../components/PersonCard'
-import { useTrail } from '../lib/navigation'
+import { trailTo, useTrail } from '../lib/navigation'
 import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import { listTrees } from '../lib/api'
-import { cardZoom, getTreeArrangement, setTreeArrangement, type TreeArrangement } from '../lib/preferences'
+import { cardZoom, getShowLeads, getTreeArrangement, setShowLeads, setTreeArrangement, type TreeArrangement } from '../lib/preferences'
 import { perTree } from '../lib/perTree'
 import { computeTimeLayout, tickStep, ticks, YEAR_H } from '../lib/timeLayout'
 import { intersects, offsetX, useZoomPan, visibleRect } from '../lib/useZoomPan'
@@ -46,6 +48,10 @@ const ARRANGEMENTS: Array<{ value: TreeArrangement; label: string }> = [
   { value: 'dates', label: 'Dates' },
 ]
 
+/** toutes les pistes affichées conviennent */
+const ANY = '*'
+const leadIsAimed = (id: string | undefined, aimed: string) => aimed === ANY || aimed === id
+
 const placeholderText: Record<PlaceholderKind, string> = {
   father: 'Ajouter le père',
   mother: 'Ajouter la mère',
@@ -65,6 +71,7 @@ export default function TreePage() {
   const probable = useProbable()
   const [params] = useSearchParams()
   const navigate = useNavigate()
+  const location = useLocation()
   const [recenter, setRecenter] = useState(0)
   // plusieurs arbres : le nom de l'arbre ouvert et un retour vers « Mes arbres » en tête du panneau
   const [treeCount, setTreeCount] = useState(1)
@@ -93,15 +100,30 @@ export default function TreePage() {
   const [arrangement, setArrangement] = useState<TreeArrangement>(getTreeArrangement)
   const byDates = arrangement === 'dates'
   const years = byDates ? yearsOf(index) : null
+  // pistes : à part de l'arbre, et seulement si on le demande (pour tout l'arbre, ou pour une seule personne au clic droit)
+  const allLeads = useLeads()
+  const [showLeads, setShow] = useState(getShowLeads)
+  const onlyHers = params.get('pistes') === '1'
+  const leads = useMemo(() => {
+    if (onlyHers && focusId) return leadsAbout(allLeads, focusId)
+    return showLeads ? allLeads : []
+  }, [allLeads, showLeads, onlyHers, focusId])
+  const leadById = useMemo(() => new Map(leads.map((l) => [l.id, l])), [leads])
+  const [openedLead, setOpenedLead] = useState<Lead | null>(null)
+  const [listing, setListing] = useState(false)
+  /** piste à montrer à l'écran, choisie dans la liste ; ANY : celles de la personne */
+  const aimed = params.get('piste') ?? (onlyHers ? ANY : null)
+
   const layout = useMemo(() => {
     if (!focusId) return null
     const opts = {
       ancestors: unfoldAll ? Infinity : ANCESTORS,
       descendants: unfoldAll ? Infinity : DESCENDANTS,
       expanded,
+      leads: leadSlots(leads, years),
     }
     return (years && computeTimeLayout(index, focusId, opts, years)) ?? computeLayout(index, focusId, { ...opts, placeholders: canEdit })
-  }, [index, focusId, canEdit, expanded, unfoldAll, years])
+  }, [index, focusId, canEdit, expanded, unfoldAll, years, leads])
   // une branche dépliée reste sous le doigt : on retient où était sa carte à l'écran
   const keepInPlace = useRef<{ personId: string; sx: number; sy: number } | null>(null)
 
@@ -120,7 +142,7 @@ export default function TreePage() {
     () =>
       layout && area
         ? layout.edges.filter(
-            (e) => (detail === 'full' || e.persons.length === 2) && intersects(area, e.box[0], e.box[1], e.box[2], e.box[3]),
+            (e) => (detail === 'full' || e.lead || e.persons.length === 2) && intersects(area, e.box[0], e.box[1], e.box[2], e.box[3]),
           )
         : [],
     [layout, area, detail],
@@ -136,7 +158,7 @@ export default function TreePage() {
   const oldest = useMemo(
     () =>
       scale
-        ? layout!.nodes.reduce<LayoutNode | null>((a, n) => (n.dating?.kind !== 'estimated' && (!a || n.y < a.y) ? n : a), null)
+        ? layout!.nodes.reduce<LayoutNode | null>((a, n) => (n.personId && n.dating?.kind !== 'estimated' && (!a || n.y < a.y) ? n : a), null)
         : null,
     [layout, scale],
   )
@@ -172,26 +194,55 @@ export default function TreePage() {
       el.scrollTop = kept.y * z - keep.sy
       return
     }
-    el.scrollTo({
-      left: layout.focusX * z - el.clientWidth / 2,
-      top: (layout.focusY + CARD_H / 2) * z - el.clientHeight / 2,
-      behavior: 'smooth',
-    })
-  }, [layout, recenter, zoomRef])
+    let x = layout.focusX
+    let y = layout.focusY + CARD_H / 2
+    // on a demandé une piste, ou celles d'une personne : la plus proche doit se voir, avec la personne si les deux tiennent
+    if (aimed) {
+      const spots = [
+        ...layout.nodes.flatMap((n) => (n.lead && leadIsAimed(n.lead, aimed) ? [[n.x, n.y + CARD_H / 2]] : [])),
+        ...layout.edges.flatMap((e) => (e.chip && leadIsAimed(e.lead, aimed) ? [e.chip] : [])),
+      ]
+      const spot = spots.sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y))[0]
+      if (spot) {
+        const fits = Math.abs(spot[0] - x) + CARD_W < el.clientWidth / z && Math.abs(spot[1] - y) + CARD_H < el.clientHeight / z
+        x = fits ? (x + spot[0]) / 2 : spot[0]
+        y = fits ? (y + spot[1]) / 2 : spot[1]
+      }
+    }
+    el.scrollTo({ left: x * z - el.clientWidth / 2, top: y * z - el.clientHeight / 2, behavior: 'smooth' })
+  }, [layout, recenter, zoomRef, aimed])
 
   const trail = useTrail(index, focusId)
   const setFocus = (id: string) => trail.visit(id, `?p=${id}`)
+  /** Garde une carte à sa place à l'écran pendant que le dessin change. */
+  const hold = (personId: string) => {
+    const el = scroller.current
+    const n = layout?.nodes.find((x) => x.personId === personId)
+    if (!el || !layout || !n) return
+    const z = zoomRef.current
+    keepInPlace.current = {
+      personId,
+      sx: n.x * z + offsetX(el.clientWidth, layout.width * z) - el.scrollLeft,
+      sy: n.y * z - el.scrollTop,
+    }
+  }
+  /** Pistes de tout l'arbre, ou aucune ; on quitte aussi la vue « une seule personne ». */
+  const toggleLeads = (on: boolean) => {
+    if (focusId) hold(focusId)
+    setShowLeads(on)
+    setShow(on)
+    if (onlyHers) navigate({ search: `?p=${focusId}` }, { replace: true, state: location.state })
+  }
+  const pickLead = (l: Lead) => {
+    setListing(false)
+    setShowLeads(true)
+    setShow(true)
+    setRecenter((r) => r + 1)
+    navigate({ search: `?p=${l.subject.id}&piste=${l.id}` }, { state: trailTo(location, focusId, l.subject.id) })
+  }
   /** Déplie la branche au-dessus (ancêtres) ou au-dessous (descendants) d'une carte, sans bouger la vue. */
   const unfold = (n: LayoutNode) => {
-    const el = scroller.current
-    if (el && layout) {
-      const z = zoomRef.current
-      keepInPlace.current = {
-        personId: n.personId!,
-        sx: n.x * z + offsetX(el.clientWidth, layout.width * z) - el.scrollLeft,
-        sy: n.y * z - el.scrollTop,
-      }
-    }
+    hold(n.personId!)
     setExpanded((s) => new Set(s).add(n.personId!))
   }
   // appuis sur les cartes : fonctions stables, pour ne redessiner que les cartes qui changent
@@ -208,6 +259,7 @@ export default function TreePage() {
   }
 
   const docCount = documentsOf(focus.id).length
+  const drawnLeads = new Set([...layout.nodes, ...layout.edges].flatMap((x) => x.lead ?? [])).size
 
   return (
     <main className="tree-screen">
@@ -306,6 +358,54 @@ export default function TreePage() {
             )}
           </div>
 
+          {allLeads.length > 0 && (
+            <div className="tree-leads">
+              {onlyHers ? (
+                <>
+                  <p>
+                    <strong>{leads.length > 0 ? `Pistes de ${fullName(focus)}` : `Aucune piste pour ${fullName(focus)}`}</strong>
+                  </p>
+                  <button className="tonal" onClick={() => toggleLeads(false)}>
+                    <Icon name="visibility-off" />
+                    Masquer {leads.length > 1 ? 'ses pistes' : leads.length ? 'sa piste' : 'les pistes'}
+                  </button>
+                  {allLeads.length > leads.length && (
+                    <button className="text" onClick={() => toggleLeads(true)}>
+                      <Icon name="lightbulb" />
+                      Voir toutes les pistes ({allLeads.length})
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <label className="switch-row">
+                    <span>Afficher les pistes</span>
+                    <input type="checkbox" role="switch" className="switch" checked={showLeads} onChange={(e) => toggleLeads(e.target.checked)} />
+                  </label>
+                  <p className="supporting-text">
+                    {!showLeads
+                      ? 'Des personnes possibles, pas encore prouvées.'
+                      : drawnLeads > 0
+                        ? `${drawnLeads} autour de ${fullName(focus)}, sur ${allLeads.length} dans l’arbre.`
+                        : `Aucune autour de ${fullName(focus)}, mais ${allLeads.length} dans l’arbre.`}
+                  </p>
+                  <button className="text" onClick={() => setListing(true)}>
+                    <Icon name="lightbulb" />
+                    Liste des pistes ({allLeads.length})
+                  </button>
+                </>
+              )}
+              {drawnLeads > 0 && (
+                <p className="probable-legend-row" title={LEAD_HELP}>
+                  <span className="legend-swatch lead" aria-hidden />
+                  <span>
+                    <LeadTag /> pas prouvée, pas comptée dans l’arbre
+                  </span>
+                </p>
+              )}
+            </div>
+          )}
+
           <div className="tree-unfold">
             <p className="supporting-text">
               {layout.persons} personne{layout.persons > 1 ? 's' : ''} affichée{layout.persons > 1 ? 's' : ''}, sur{' '}
@@ -383,13 +483,15 @@ export default function TreePage() {
                   {shownEdges.map((e) => (
                     <polyline
                       key={e.key}
-                      className={`${e.kind === 'union' ? 'line-union' : 'line-parent'}${e.second ? ' is-second' : ''}${e.persons.some((id) => probable.has(id)) ? ' is-probable' : ''}`}
+                      className={`${e.lead ? 'line-lead' : e.kind === 'union' ? 'line-union' : 'line-parent'}${e.second ? ' is-second' : ''}${e.persons.some((id) => probable.has(id)) ? ' is-probable' : ''}`}
                       points={e.points.map((p) => p.join(',')).join(' ')}
                     />
                   ))}
                 </svg>
                 {shownNodes.map((n) =>
-                  n.placeholder ? (
+                  n.lead ? (
+                    <LeadCard key={n.key} lead={leadById.get(n.lead)!} node={n} detail={detail} onOpen={setOpenedLead} />
+                  ) : n.placeholder ? (
                     detail === 'full' && <AddCard key={n.key} node={n} onAdd={setAdding} />
                   ) : (
                     <NodeCard
@@ -403,12 +505,15 @@ export default function TreePage() {
                     />
                   ),
                 )}
+                {shownEdges.map((e) => e.chip && <LeadChip key={e.key} lead={leadById.get(e.lead!)!} at={e.chip} zoom={zoom} onOpen={setOpenedLead} />)}
               </div>
             </div>
           </div>
         </div>
       </div>
 
+      {openedLead && <LeadDialog lead={openedLead} onClose={() => setOpenedLead(null)} />}
+      {listing && <LeadListDialog leads={allLeads} onPick={pickLead} onClose={() => setListing(false)} />}
       {adding && (
         <AddRelativeDialog
           kind={adding.kind}

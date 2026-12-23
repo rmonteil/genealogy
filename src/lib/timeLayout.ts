@@ -6,7 +6,7 @@ import type { BirthYear } from './birthYears'
 import type { FamilyIndex } from './family'
 import type { Person } from './types'
 import {
-  CARD_H, CARD_W, H_GAP, MARGIN, ROW, buildLineage, linkDrawnTwice, maxGenA, maxGenD, normalize,
+  CARD_H, CARD_W, H_GAP, MARGIN, ROW, buildLineage, generationsOf, linkDrawnTwice, linkLeads, normalize,
   type ANode, type DNode, type Dating, type LayoutEdge, type LayoutNode, type LayoutOptions, type TreeLayout,
 } from './layout'
 
@@ -79,38 +79,45 @@ export function computeTimeLayout(
 ): TreeLayout | null {
   const origin = years.get(focusId)?.year
   if (origin === undefined) return null
-  const { aRoot, dRoot, hidden, foldedUp, foldedDown } = buildLineage(index, focusId, { ...opts, placeholders: false })
+  const { aRoot, dRoot, hidden, foldedUp, foldedDown, drawnLeads } = buildLineage(index, focusId, { ...opts, placeholders: false })
 
   // hauteurs, à partir de l'année de naissance de la personne centrale (0)
-  const wanted = (id: string) => (years.get(id)!.year - origin) * YEAR_H
+  /** naissance d'une personne, ou d'une piste (toujours donnée quand la personne centrale est datée) */
+  const birthOf = (n: ANode | DNode): BirthYear => (n.lead ? n.lead.birth ?? { year: origin, kind: 'estimated' } : years.get(n.personId!)!)
+  const wanted = (n: ANode | DNode) => (birthOf(n).year - origin) * YEAR_H
   const top = new Map<ANode | DNode, number>()
   const placeA = (n: ANode, y: number) => {
     top.set(n, y)
-    for (const p of n.parents) placeA(p, Math.min(wanted(p.personId!), y - MIN_STEP))
+    for (const p of n.parents) placeA(p, Math.min(wanted(p), y - MIN_STEP))
   }
   placeA(aRoot, 0)
-  const isParent = (parent: DNode, child: DNode) => (index.parentsOf.get(child.personId!) ?? []).includes(parent.personId!)
+  const isParent = (parent: DNode, child: DNode) => (index.parentsOf.get(child.personId ?? '') ?? []).includes(parent.personId ?? '')
   const placeD = (n: DNode, y: number) => {
     top.set(n, y)
-    for (const p of n.partners) top.set(p, wanted(p.personId!))
+    for (const p of n.partners) top.set(p, wanted(p))
     for (const c of n.children) {
       const other = n.partners.find((p) => isParent(p, c))
       const above = Math.max(y, other ? top.get(other)! : y)
-      placeD(c, Math.max(wanted(c.personId!), above + MIN_STEP))
+      placeD(c, Math.max(wanted(c), above + MIN_STEP))
     }
   }
   placeD(dRoot, 0)
 
   const nodes: LayoutNode[] = []
   const edges: LayoutEdge[] = []
-  const dating = (id: string, y: number): Dating | undefined => {
-    const { year, kind } = years.get(id)!
+  const dating = (n: ANode | DNode, y: number): Dating | undefined => {
+    const { year, kind } = birthOf(n)
     if (kind === 'estimated') return { kind, year: Math.round(origin + y / YEAR_H) }
-    if (Math.abs(wanted(id) - y) > TOLERANCE[kind] * YEAR_H) return { kind: 'shifted', year }
+    if (Math.abs(wanted(n) - y) > TOLERANCE[kind] * YEAR_H) return { kind: 'shifted', year }
     return kind === 'approx' ? { kind, year } : undefined
   }
-  const edge = (key: string, kind: LayoutEdge['kind'], persons: string[], points: LayoutEdge['points']) =>
-    edges.push({ key, kind, persons, points, box: [0, 0, 0, 0] })
+  const edge = (key: string, kind: LayoutEdge['kind'], ends: Array<ANode | DNode>, points: LayoutEdge['points']) =>
+    edges.push({
+      key, kind, points,
+      persons: ends.flatMap((n) => n.personId ?? []),
+      lead: ends.find((n) => n.lead)?.lead!.id,
+      box: [0, 0, 0, 0],
+    })
 
   // ---------- Ancêtres : de haut en bas, chaque branche au plus près de sa voisine ----------
   /** place des parents par rapport à leur enfant */
@@ -148,15 +155,15 @@ export function computeTimeLayout(
     const y = top.get(n)!
     if (n.gen > 0) {
       nodes.push({
-        key: n.key, x, y, generation: -n.gen, personId: n.personId,
-        moreUp: n.folded ? hidden(n.personId!, index.parentsOf) : undefined,
-        dating: dating(n.personId!, y),
+        key: n.key, x, y, generation: -n.gen, personId: n.personId, lead: n.lead?.id, leadFlipped: n.lead?.flipped,
+        moreUp: n.folded && n.personId ? hidden(n.personId, index.parentsOf) : undefined,
+        dating: dating(n, y),
       })
     }
     for (const p of n.parents) {
       const px = x + offset.get(p)!
       const elbow = elbowA(n)
-      edge(`e${p.key}`, 'parent', [n.personId!, p.personId!], [[x, y], [x, elbow], [px, elbow], [px, top.get(p)! + CARD_H]])
+      edge(`e${p.key}`, 'parent', [n, p], [[x, y], [x, elbow], [px, elbow], [px, top.get(p)! + CARD_H]])
       walkA(p, px)
     }
   }
@@ -208,18 +215,18 @@ export function computeTimeLayout(
   const walkD = (n: DNode, x: number) => {
     const y = top.get(n)!
     nodes.push({
-      key: n.key, x, y, generation: n.gen, personId: n.personId, isFocus: n === dRoot,
-      moreDown: n.folded ? hidden(n.personId!, index.childrenOf) : undefined,
-      dating: dating(n.personId!, y),
+      key: n.key, x, y, generation: n.gen, personId: n.personId, lead: n.lead?.id, leadFlipped: n.lead?.flipped, isFocus: n === dRoot,
+      moreDown: n.folded && n.personId ? hidden(n.personId, index.childrenOf) : undefined,
+      dating: dating(n, y),
     })
     /** milieu de l'espace à gauche d'un conjoint : le trait d'union et celui des enfants y passent */
     const joinOf = (p: DNode) => x + offset.get(p)! - HALF - H_GAP / 2
     for (const p of n.partners) {
       const px = x + offset.get(p)!
       const py = top.get(p)!
-      nodes.push({ key: p.key, x: px, y: py, generation: n.gen, personId: p.personId, dating: dating(p.personId!, py) })
+      nodes.push({ key: p.key, x: px, y: py, generation: n.gen, personId: p.personId, lead: p.lead?.id, leadFlipped: p.lead?.flipped, dating: dating(p, py) })
       const join = joinOf(p)
-      edge(`u${p.key}`, 'union', [n.personId!, p.personId!], [
+      edge(`u${p.key}`, 'union', [n, p], [
         [x + HALF, y + CARD_H / 2], [join, y + CARD_H / 2], [join, py + CARD_H / 2], [px - HALF, py + CARD_H / 2],
       ])
     }
@@ -228,12 +235,13 @@ export function computeTimeLayout(
       const from: [number, number] = other ? [joinOf(other), Math.max(y, top.get(other)!) + CARD_H / 2] : [x, y + CARD_H]
       const elbow = elbowD(n, other)
       const cx = x + offset.get(c)!
-      edge(`e${c.key}`, 'parent', [n.personId!, c.personId!], [from, [from[0], elbow], [cx, elbow], [cx, top.get(c)!]])
+      edge(`e${c.key}`, 'parent', [n, c], [from, [from[0], elbow], [cx, elbow], [cx, top.get(c)!]])
       walkD(c, cx)
     }
   }
   walkD(dRoot, 0)
   linkDrawnTwice(index, nodes, edges)
+  linkLeads(drawnLeads, nodes, edges)
 
   // ---------- Assemblage ----------
   let first = Infinity
@@ -252,8 +260,8 @@ export function computeTimeLayout(
     height: last - first + MARGIN * 2,
     focusX: focus.x,
     focusY: focus.y,
-    persons: nodes.length,
-    generations: maxGenA(aRoot) + maxGenD(dRoot) + 1,
+    persons: nodes.filter((n) => n.personId).length,
+    generations: generationsOf(nodes),
     scale: { yOf: (year) => zero + (year - origin) * YEAR_H, yearAt: (y) => origin + (y - zero) / YEAR_H },
   }
 }

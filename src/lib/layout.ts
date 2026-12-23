@@ -1,3 +1,4 @@
+import type { BirthYear } from './birthYears'
 import { childrenSorted, orderedParents, partners, type FamilyIndex } from './family'
 
 export const CARD_W = 240
@@ -20,6 +21,10 @@ export interface LayoutNode {
   personId?: string
   placeholder?: { kind: PlaceholderKind; relativeId: string }
   isFocus?: boolean
+  /** piste (src/lib/leads.ts) : personne proposée, pas dans l'arbre ; `personId` est alors absent */
+  lead?: string
+  /** la carte montre la personne de l'arbre dont parle la piste, vue depuis la personne proposée */
+  leadFlipped?: boolean
   /** personne déjà dessinée ailleurs : carte de rappel (impression, familyLayout.ts) */
   repeat?: boolean
   /** grand arbre coupé en groupes : numéro du groupe où la famille de cette personne continue */
@@ -49,6 +54,10 @@ export interface LayoutEdge {
   persons: string[]
   /** lien vers un parent déjà dessiné ailleurs (ancêtre présent par deux chemins, cousins mariés) */
   second?: boolean
+  /** lien proposé par une piste */
+  lead?: string
+  /** piste entre deux personnes déjà dessinées : milieu du trait, où l'on touche la piste */
+  chip?: [number, number]
   /** rectangle englobant [x, y, largeur, hauteur], pour ne dessiner que les traits visibles */
   box: [number, number, number, number]
 }
@@ -81,6 +90,27 @@ export interface LayoutOptions {
   partners?: boolean
   /** personnes dont la branche a été dépliée : UNFOLD_STEP générations de plus au-delà d'elles */
   expanded?: ReadonlySet<string>
+  /** pistes à montrer en plus, à la place qu'elles auraient (aucune par défaut) */
+  leads?: LeadSlot[]
+}
+
+/** Place d'une piste : `personId` si la personne proposée a déjà sa fiche dans l'arbre. */
+export interface LeadSlot {
+  id: string
+  relation: 'pere' | 'mere' | 'conjoint' | 'enfant'
+  subjectId: string
+  personId?: string
+  /** arbre selon les dates */
+  birth?: BirthYear
+  subjectBirth?: BirthYear
+  /** retournée : seule la personne proposée est dessinée, on montre l'autre à côté d'elle */
+  flipped?: boolean
+}
+
+/** La même piste vue depuis la personne proposée : « Anne, mère de Jean ? » devient « Jean, enfant d'Anne ? ». */
+function flip(index: FamilyIndex, l: LeadSlot): LeadSlot {
+  const relation = l.relation === 'conjoint' ? 'conjoint' : l.relation !== 'enfant' ? 'enfant' : index.byId.get(l.subjectId)?.sex === 'F' ? 'mere' : 'pere'
+  return { ...l, relation, subjectId: l.personId!, personId: l.subjectId, birth: l.subjectBirth, flipped: true }
 }
 
 /** générations ajoutées quand on déplie une branche */
@@ -90,6 +120,7 @@ export interface ANode {
   key: string
   personId?: string
   placeholder?: { kind: PlaceholderKind; relativeId: string }
+  lead?: LeadSlot
   gen: number // 0 = focus, 1 = parents...
   parents: ANode[]
   x: number
@@ -100,6 +131,7 @@ export interface DNode {
   key: string
   personId?: string
   placeholder?: { kind: PlaceholderKind; relativeId: string }
+  lead?: LeadSlot
   gen: number // 0 = focus, 1 = enfants...
   partners: DNode[]
   children: DNode[]
@@ -184,6 +216,7 @@ export function buildLineage(index: FamilyIndex, focusId: string, opts: LayoutOp
     return node
   }
   const dRoot = buildD(focusId, 0, 'd', opts.descendants)
+  const drawnLeads = placeLeads(index, aRoot, dRoot, visited, opts.leads ?? [])
 
   /** personnes repliées au-delà de `id` (ses ancêtres ou ses descendants pas encore dessinés) */
   const hidden = (id: string, next: Map<string, string[]>) => {
@@ -199,7 +232,74 @@ export function buildLineage(index: FamilyIndex, focusId: string, opts: LayoutOp
   }
   const foldedUp = (n: ANode) => Boolean(n.folded && n.personId && index.parentsOf.has(n.personId))
   const foldedDown = (n: DNode) => Boolean(n.folded && n.personId && index.childrenOf.has(n.personId))
-  return { aRoot, dRoot, hidden, foldedUp, foldedDown }
+  return { aRoot, dRoot, hidden, foldedUp, foldedDown, drawnLeads }
+}
+
+/**
+ * Glisse les pistes à leur place, une fois les vraies personnes placées : parents proposés au-dessus,
+ * conjoints à droite, enfants en dessous. Une piste ne déplace ni ne remplace personne (seulement la
+ * case « Ajouter le père » dont elle prend la place). Renvoie celles dont les deux personnes sont
+ * déjà dessinées : il ne leur faut qu'un trait.
+ */
+function placeLeads(index: FamilyIndex, aRoot: ANode, dRoot: DNode, visited: Set<string>, leads: LeadSlot[]): LeadSlot[] {
+  if (!leads.length) return []
+  const drawn = leads.filter((l) => l.personId && visited.has(l.personId) && visited.has(l.subjectId))
+  const bySubject = new Map<string, LeadSlot[]>()
+  for (const lead of leads) {
+    if (drawn.includes(lead)) continue
+    const l = lead.personId && visited.has(lead.personId) ? flip(index, lead) : lead
+    bySubject.set(l.subjectId, [...(bySubject.get(l.subjectId) ?? []), l])
+  }
+  const of = (id: string | undefined, relation: LeadSlot['relation']) => (bySubject.get(id ?? '') ?? []).filter((l) => l.relation === relation)
+
+  const up = (n: ANode) => {
+    const real = [...n.parents]
+    // une branche repliée garde ses parents cachés, et leurs pistes avec eux
+    if (n.personId && !(n.folded && index.parentsOf.has(n.personId))) {
+      n.parents = (['pere', 'mere'] as const).flatMap((relation) => {
+        const kind = relation === 'pere' ? 'f' : 'm'
+        const found = of(n.personId, relation)
+        const slot = real.filter((p) => p.key === `${n.key}.${kind}` || (p.key === `${n.key}.${kind}+` && !found.length))
+        return [...slot, ...found.map((lead): ANode => ({ key: `${n.key}.${kind}?${lead.id}`, lead, gen: n.gen + 1, parents: [], x: 0 }))]
+      })
+    }
+    for (const p of real) if (p.personId) up(p)
+  }
+  up(aRoot)
+
+  const down = (n: DNode) => {
+    const node = (lead: LeadSlot, gen: number): DNode => ({ key: `${n.key}?${lead.id}`, lead, gen, partners: [], children: [], x: 0 })
+    const kids = n.children.filter((c) => c.personId)
+    // avant la case « Ajouter… », qui reste au bout
+    const before = (list: DNode[], more: DNode[]) => [...list.filter((x) => !x.placeholder), ...more, ...list.filter((x) => x.placeholder)]
+    n.partners = before(n.partners, of(n.personId, 'conjoint').map((l) => node(l, n.gen)))
+    if (!(n.folded && index.childrenOf.has(n.personId ?? ''))) n.children = before(n.children, of(n.personId, 'enfant').map((l) => node(l, n.gen + 1)))
+    kids.forEach(down)
+  }
+  down(dRoot)
+  return drawn
+}
+
+/** Trait d'une piste entre deux cartes déjà dessinées, avec le point où la toucher. */
+export function linkLeads(leads: LeadSlot[], nodes: LayoutNode[], edges: LayoutEdge[]) {
+  const nodeOf = new Map(nodes.flatMap((n) => (n.personId ? [[n.personId, n] as const] : [])))
+  for (const l of leads) {
+    const a = nodeOf.get(l.subjectId)
+    const b = nodeOf.get(l.personId!)
+    if (!a || !b) continue
+    const points = join(a, b)
+    edges.push({ key: `l${l.id}`, kind: 'parent', lead: l.id, persons: [], points, chip: [(points[1][0] + points[2][0]) / 2, points[1][1]], box: [0, 0, 0, 0] })
+  }
+}
+
+/** Trait coudé d'une carte à une autre, décalé pour ne pas se confondre avec les traits du milieu des cartes. */
+function join(c: LayoutNode, p: LayoutNode): LayoutEdge['points'] {
+  const cx = c.x + SECOND_SHIFT
+  const px = p.x - SECOND_SHIFT
+  if (p.y + CARD_H < c.y) return elbow(cx, c.y, px, p.y + CARD_H, c.y - Math.min(V_GAP / 4, (c.y - p.y - CARD_H) / 2))
+  if (c.y + CARD_H < p.y) return elbow(cx, c.y + CARD_H, px, p.y, (c.y + CARD_H + p.y) / 2)
+  // à la même hauteur : le trait passe au-dessus des deux cartes
+  return elbow(cx, c.y, px, p.y, Math.min(c.y, p.y) - V_GAP / 4)
 }
 
 /**
@@ -207,7 +307,7 @@ export function buildLineage(index: FamilyIndex, focusId: string, opts: LayoutOp
  * ancêtres au-dessus (en éventail), conjoints à droite, descendants en dessous.
  */
 export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutOptions): TreeLayout {
-  const { aRoot, dRoot, hidden, foldedUp, foldedDown } = buildLineage(index, focusId, opts)
+  const { aRoot, dRoot, hidden, foldedUp, foldedDown, drawnLeads } = buildLineage(index, focusId, opts)
 
   // placement compact : chaque branche se glisse au plus près de sa voisine, génération par génération
   // une branche repliée garde la place d'une carte au-dessus d'elle pour son bouton « déplier »
@@ -254,6 +354,8 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
         generation: -n.gen,
         personId: n.personId,
         placeholder: n.placeholder,
+        lead: n.lead?.id,
+        leadFlipped: n.lead?.flipped,
         moreUp: n.folded && n.personId ? hidden(n.personId, index.parentsOf) : undefined,
       })
     }
@@ -265,6 +367,7 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
         edges.push({
           key: `e${p.key}`,
           kind: 'parent',
+          lead: p.lead?.id,
           box: [0, 0, 0, 0],
           persons: [n.personId, p.personId].filter((id): id is string => Boolean(id)),
           points: [
@@ -289,15 +392,18 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
       generation: n.gen,
       personId: n.personId,
       placeholder: n.placeholder,
+      lead: n.lead?.id,
+      leadFlipped: n.lead?.flipped,
       isFocus: n.gen === 0 && n === dRoot,
       moreDown: n.folded && n.personId ? hidden(n.personId, index.childrenOf) : undefined,
     })
     for (const p of n.partners) {
-      nodes.push({ key: p.key, x: p.x + dShift, y, generation: n.gen, personId: p.personId, placeholder: p.placeholder })
-      if (p.personId) {
+      nodes.push({ key: p.key, x: p.x + dShift, y, generation: n.gen, personId: p.personId, placeholder: p.placeholder, lead: p.lead?.id, leadFlipped: p.lead?.flipped })
+      if (p.personId || p.lead) {
         edges.push({
           key: `u${p.key}`,
           kind: 'union',
+          lead: p.lead?.id,
           box: [0, 0, 0, 0],
           persons: [n.personId, p.personId].filter((id): id is string => Boolean(id)),
           points: [
@@ -324,6 +430,7 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
         edges.push({
           key: `e${c.key}`,
           kind: 'parent',
+          lead: c.lead?.id,
           box: [0, 0, 0, 0],
           persons: [n.personId, c.personId].filter((id): id is string => Boolean(id)),
           points: [
@@ -339,6 +446,7 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
   }
   walkD(dRoot)
   linkDrawnTwice(index, nodes, edges)
+  linkLeads(drawnLeads, nodes, edges)
 
   const { width } = normalize(nodes, edges, 0)
   const focus = nodes.find((n) => n.isFocus)!
@@ -350,7 +458,7 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
     focusX: focus.x,
     focusY: focus.y,
     persons: nodes.filter((n) => n.personId).length,
-    generations: aMaxGen + dMaxGen + 1,
+    generations: generationsOf(nodes),
   }
 }
 
@@ -379,15 +487,7 @@ export function linkDrawnTwice(index: FamilyIndex, nodes: LayoutNode[], edges: L
     for (const parentId of index.parentsOf.get(childId) ?? []) {
       const p = nodeOf.get(parentId)
       if (!p || drawn.has(`${parentId}|${childId}`)) continue
-      const cx = c.x + SECOND_SHIFT
-      const px = p.x - SECOND_SHIFT
-      const points: LayoutEdge['points'] =
-        p.y + CARD_H < c.y
-          ? elbow(cx, c.y, px, p.y + CARD_H, c.y - Math.min(V_GAP / 4, (c.y - p.y - CARD_H) / 2))
-          : c.y + CARD_H < p.y
-            ? elbow(cx, c.y + CARD_H, px, p.y, (c.y + CARD_H + p.y) / 2)
-            : // à la même hauteur : le trait passe au-dessus des deux cartes
-              elbow(cx, c.y, px, p.y, Math.min(c.y, p.y) - V_GAP / 4)
+      const points = join(c, p)
       edges.push({ key: `s${parentId}|${childId}`, kind: 'parent', second: true, persons: [childId, parentId], points, box: [0, 0, 0, 0] })
     }
   }
@@ -415,6 +515,7 @@ export function normalize(nodes: LayoutNode[], edges: LayoutEdge[], top: number)
   }
   for (const e of edges) {
     e.points = e.points.map(([x, y]) => [x - minX, y + dy])
+    if (e.chip) e.chip = [e.chip[0] - minX, e.chip[1] + dy]
     const xs = e.points.map((p) => p[0])
     const ys = e.points.map((p) => p[1])
     const x0 = Math.min(...xs)
@@ -422,6 +523,12 @@ export function normalize(nodes: LayoutNode[], edges: LayoutEdge[], top: number)
     e.box = [x0, y0, Math.max(...xs) - x0, Math.max(...ys) - y0]
   }
   return { width: maxX - minX }
+}
+
+/** Nombre de générations dessinées, sans celles qui n'ont que des pistes. */
+export function generationsOf(nodes: LayoutNode[]): number {
+  const gens = nodes.filter((n) => !n.lead).map((n) => n.generation)
+  return gens.reduce((a, b) => Math.max(a, b)) - gens.reduce((a, b) => Math.min(a, b)) + 1
 }
 
 export function maxGenA(n: ANode, extra: (n: ANode) => number = () => 0): number {

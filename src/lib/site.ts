@@ -84,7 +84,7 @@ export async function siteCall<T>(cmd: string, args: Record<string, unknown> = {
       )
     }
     case 'load_workspace':
-      return answer({ finds: [], hypotheses: [], candidates: [] })
+      return answer({ finds: [], hypotheses: [], candidates: [], dismissals: [] })
     case 'claude_status':
       return answer(null)
     default:

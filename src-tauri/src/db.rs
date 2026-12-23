@@ -140,6 +140,7 @@ pub fn init(conn: &Connection) -> Res<()> {
             .map_err(err)?;
     }
     crate::workspace::init(conn)?;
+    crate::leads::init(conn)?;
     crate::places::init(conn)?;
     crate::sources::init(conn)?;
     crate::sync::init(conn)?;

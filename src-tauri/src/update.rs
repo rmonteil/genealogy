@@ -13,8 +13,8 @@
 //!   quelle et signalée, sauf si l'on a demandé de prendre celle de la sauvegarde, ou si
 //!   l'arbre a encore la valeur que la sauvegarde dit avoir corrigée. Les lignes de notes qui
 //!   manquent sont ajoutées à la suite (rien n'est perdu) ;
-//! - liens de parenté, unions, documents, sources, citations et lectures d'actes manquants
-//!   sont ajoutés.
+//! - liens de parenté, unions, documents, sources, citations, lectures d'actes et pistes
+//!   (leads.rs) manquants sont ajoutés.
 //!
 //! Rien n'est jamais supprimé. Pas de transaction ici : l'appelant passe par
 //! `history::preview` (aperçu) puis `history::record` (entrée annulable, synchronisée).
@@ -24,6 +24,7 @@ use crate::doc_merge::{self, Print};
 use crate::identity::{self, Former, Identity};
 use crate::reading::{self, Reading};
 use crate::sources::{self, Citation, Source, Sources};
+use crate::workspace::Workspace;
 use crate::{archive, gedcom, storage};
 use rusqlite::{params, Connection};
 use serde::Serialize;
@@ -39,6 +40,7 @@ struct Incoming {
     sources: Sources,
     readings: Vec<Reading>,
     identities: Vec<Identity>,
+    workspace: Workspace,
     /// archive d'où lire les fichiers des documents (None pour un GEDCOM)
     zip: Option<zip::ZipArchive<File>>,
 }
@@ -81,6 +83,8 @@ pub struct Summary {
     pub readings: usize,
     /// personnes remarquables choisies à la main
     pub highlights: usize,
+    /// pistes à vérifier (leads.rs)
+    pub leads: usize,
     /// informations qui diffèrent (gardées ou remplacées selon `replace`)
     pub differences: Vec<Difference>,
     /// vrai si les informations différentes ont été remplacées par celles de la sauvegarde
@@ -110,6 +114,7 @@ fn read_incoming(path: &Path) -> Res<Incoming> {
             sources: Sources { sources: g.sources, citations: g.citations },
             readings: vec![],
             identities: vec![],
+            workspace: Workspace::default(),
             zip: None,
         })
     };
@@ -122,7 +127,7 @@ fn read_incoming(path: &Path) -> Res<Incoming> {
             let mut zip = zip::ZipArchive::new(File::open(path).map_err(err)?)
                 .map_err(|_| "Ce fichier n’est pas une archive .zip lisible.".to_string())?;
             match archive::read_manifest(&mut zip)? {
-                Some(m) => Ok(Incoming { data: m.data, sources: m.sources, readings: m.readings, identities: m.identities, zip: Some(zip) }),
+                Some(m) => Ok(Incoming { data: m.data, sources: m.sources, readings: m.readings, identities: m.identities, workspace: m.workspace, zip: Some(zip) }),
                 None => {
                     let names: Vec<String> = zip.file_names().filter_map(|n| n.ok()).map(|n| n.to_string()).collect();
                     let ged = names.iter().find(|n| n.to_lowercase().ends_with(".ged")).ok_or("Cette archive ne contient pas d’arbre.")?;
@@ -141,7 +146,7 @@ fn read_incoming(path: &Path) -> Res<Incoming> {
 // ---------------------------------------------------------------------
 
 /// Minuscules sans accents, espaces réduits : pour comparer deux textes.
-fn fold(s: &str) -> String {
+pub(crate) fn fold(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.to_lowercase().chars() {
         let r = match c {
@@ -652,14 +657,14 @@ fn match_persons(local: &TreeData, inc: &TreeData, local_ids: &[Identity], inc_i
 // Fusion des valeurs
 // ---------------------------------------------------------------------
 
-enum Merge {
+pub(crate) enum Merge {
     Same,
     Take(String),
     Differ,
 }
 
 /// Que faire d'un champ texte : rien, prendre la valeur de la sauvegarde, ou signaler une différence.
-fn merge_text(here: &str, backup: &str) -> Merge {
+pub(crate) fn merge_text(here: &str, backup: &str) -> Merge {
     let (h, b) = (here.trim(), backup.trim());
     if b.is_empty() {
         return Merge::Same;
@@ -1023,6 +1028,9 @@ fn apply(
 
     // choix faits à la main parmi les personnes remarquables (ceux de l'arbre l'emportent)
     s.highlights = crate::highlights::import_into(conn, tree_id, &inc.data.highlights, &pid)?;
+
+    // hypothèses et pistes : en dernier parmi les personnes, elles les désignent
+    s.leads = crate::leads::update_into(conn, tree_id, &inc.workspace, &pid, replace, &mut s.differences)?;
 
     // 6. sources : même titre, même cote et même adresse (une adresse vide dans l'arbre est complétée)
     let skey = |x: &Source| format!("{}|{}", fold(&x.title), fold(&x.cote));

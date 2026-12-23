@@ -3,7 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { isMobile } from '../lib/api'
 import { fullName, lifeSpan } from '../lib/family'
 import type { PlaceholderKind } from '../lib/layout'
-import { trailStep } from '../lib/navigation'
+import { leadsAbout } from '../lib/leads'
+import { trailStep, trailTo } from '../lib/navigation'
 import { personAt, personShortcuts, removalTexts } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import AddRelativeDialog from './AddRelativeDialog'
@@ -11,6 +12,7 @@ import { useChangePreview } from './ChangePreview'
 import { UploadDialog } from './documents'
 import HighlightDialog from './highlights'
 import InseeSearchDialog from './InseeSearchDialog'
+import { useLeads } from './leads'
 import { MenuList, type MenuItem } from './Menu'
 import Modal, { closeOnBack } from './Modal'
 import PersonForm, { toInput } from './PersonForm'
@@ -57,6 +59,7 @@ export function usePersonShortcuts(personId: string | undefined): { main: MenuIt
   const navigate = useNavigate()
   const location = useLocation()
   const person = personId ? index.byId.get(personId) : undefined
+  const leads = useLeads()
   if (!person) return { main: [], more: [] }
 
   const treeUrl = `/arbre/${data.tree.id}`
@@ -75,6 +78,12 @@ export function usePersonShortcuts(personId: string | undefined): { main: MenuIt
     treeUrl,
     pathname,
     centerId,
+    // déjà affichées : rien à proposer
+    leads: pathname === treeUrl && centerId === person.id && params.has('pistes') ? 0 : leadsAbout(leads, person.id).length,
+    showLeads: () => {
+      closeDialogs()
+      navigate(`${treeUrl}?p=${person.id}&pistes=1`, { state: pathname === treeUrl ? trailTo(location, centerId, person.id) : undefined })
+    },
     go: (to) => {
       closeDialogs()
       if (to !== pathname + search) navigate(to)

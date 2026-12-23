@@ -78,6 +78,9 @@ Une citation doit permettre à quelqu'un d'autre de retrouver l'acte en quelques
 - Une filiation se prouve souvent par **plusieurs preuves indirectes** (mariage qui nomme
   les parents, recensement, témoins, parrains). Les écrire ensemble dans une hypothèse de
   l'espace Recherches.
+- Une **piste** ne va dans l'arbre (en pointillé) que si elle désigne une **personne précise** avec un **lien précis**. Écrire
+  pourquoi on y pense, la source, ce qui va contre, et ce qu'il manque pour la prouver. Une légende reste une hypothèse
+  « Autre chose ». Une piste qui ne tient pas est écartée avec sa raison, jamais effacée.
 - L'**absence** d'une information est une preuve négative, qui reste une déduction : « absent
   du fichier INSEE » ne prouve ni qu'une personne vit encore, ni qu'elle est morte à
   l'étranger. Le noter comme supposition.

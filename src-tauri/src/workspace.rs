@@ -5,6 +5,8 @@
 //! se valide en choisissant l'une de ses pistes, qui entre alors dans l'arbre.
 
 use crate::db::{self, err, new_id, now, Person, Res};
+use crate::leads::{self, Dismissal};
+use crate::site;
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 use serde_json::Map;
@@ -122,6 +124,8 @@ pub struct Workspace {
     pub finds: Vec<Find>,
     pub hypotheses: Vec<Hypothesis>,
     pub candidates: Vec<Candidate>,
+    /// pistes écartées, avec leur raison (leads.rs) ; absentes des anciennes sauvegardes
+    pub dismissals: Vec<Dismissal>,
 }
 
 fn find_from(r: &Row) -> rusqlite::Result<Find> {
@@ -198,6 +202,12 @@ pub fn load(conn: &Connection, tree_id: &str) -> Res<Workspace> {
             "select * from hypothesis_candidates where tree_id = ?1 order by created_at",
             tree_id,
             candidate_from,
+        )?,
+        dismissals: rows(
+            conn,
+            "select * from dismissed_leads where tree_id = ?1 order by created_at",
+            tree_id,
+            leads::from_row,
         )?,
     })
 }
@@ -515,9 +525,10 @@ pub(crate) fn is_descendant(conn: &Connection, id: &str, candidate: &str) -> Res
 
 /// Valide l'hypothèse avec la piste choisie : la personne entre dans l'arbre (si elle n'y
 /// est pas encore), reçoit le lien prévu et les documents des trouvailles liées.
+/// `other_parent` : pour un enfant, son autre parent (déjà dans l'arbre), relié en même temps.
 /// Renvoie l'identifiant de la personne.
 /// Pas de transaction ici : l'appel passe par history::record, qui annule tout en cas d'erreur.
-pub fn validate(tx: &Connection, hypothesis_id: &str, candidate_id: &str) -> Res<String> {
+pub fn validate(tx: &Connection, hypothesis_id: &str, candidate_id: &str, other_parent: Option<&str>) -> Res<String> {
     let h = get_hypothesis(tx, hypothesis_id)?;
     let c = tx
         .query_row(
@@ -542,12 +553,17 @@ pub fn validate(tx: &Connection, hypothesis_id: &str, candidate_id: &str) -> Res
                 Person {
                     first_names: c.first_names.trim().into(),
                     last_name: c.last_name.trim().into(),
-                    sex: c.sex.clone(),
+                    sex: match (c.sex.as_str(), h.relation.as_str()) {
+                        ("M" | "F", _) => c.sex.clone(),
+                        (_, "pere") => "M".into(),
+                        (_, "mere") => "F".into(),
+                        _ => c.sex.clone(),
+                    },
                     birth_date: c.birth_date.trim().into(),
                     birth_place: c.birth_place.trim().into(),
                     death_date: c.death_date.trim().into(),
                     death_place: c.death_place.trim().into(),
-                    is_deceased: !c.death_date.trim().is_empty() || !c.death_place.trim().is_empty(),
+                    is_deceased: surely_deceased(tx, &h, &c)?,
                     notes,
                     ..Default::default()
                 },
@@ -575,6 +591,7 @@ pub fn validate(tx: &Connection, hypothesis_id: &str, candidate_id: &str) -> Res
                     let it = st.query_map(params![subject, person_id], |r| r.get(0)).map_err(err)?;
                     it.collect::<rusqlite::Result<_>>().map_err(err)?
                 };
+                check_room(tx, subject, &person_id)?;
                 db::add_parent_link(tx, &h.tree_id, &person_id, subject)?;
                 if let [other] = others.as_slice() {
                     add_union_if_missing(tx, &h.tree_id, other, &person_id)?;
@@ -584,7 +601,11 @@ pub fn validate(tx: &Connection, hypothesis_id: &str, candidate_id: &str) -> Res
                 if is_descendant(tx, &person_id, subject)? {
                     return Err("Cette personne est déjà un ancêtre : elle ne peut pas être aussi son enfant.".into());
                 }
+                check_room(tx, &person_id, subject)?;
                 db::add_parent_link(tx, &h.tree_id, subject, &person_id)?;
+                if let Some(other) = other_parent {
+                    leads::link_other_parent(tx, &h.tree_id, other, &person_id)?;
+                }
             }
             "conjoint" => add_union_if_missing(tx, &h.tree_id, subject, &person_id)?,
             _ => {}
@@ -598,12 +619,65 @@ pub fn validate(tx: &Connection, hypothesis_id: &str, candidate_id: &str) -> Res
         params![hypothesis_id, person_id],
     )
     .map_err(err)?;
+    tx.execute("delete from dismissed_leads where candidate_id = ?1", [candidate_id]).map_err(err)?;
     tx.execute(
         "update hypotheses set status = 'validee', chosen_candidate_id = ?2, updated_at = ?3 where id = ?1",
         params![hypothesis_id, candidate_id, now()],
     )
     .map_err(err)?;
     Ok(person_id)
+}
+
+/// Une personne ajoutée depuis une piste est-elle morte ? Décès écrit, naissance il y a plus de 100 ans
+/// ou, sans date de naissance, proche de quelqu'un qui est déjà né ou mort depuis plus de 100 ans.
+fn surely_deceased(conn: &Connection, h: &Hypothesis, c: &Candidate) -> Res<bool> {
+    if !c.death_date.trim().is_empty() || !c.death_place.trim().is_empty() {
+        return Ok(true);
+    }
+    let old = |year: i64, margin: i64| site::current_year() - year >= site::LIVING_MAX_AGE + margin;
+    if let Some(y) = site::year_of(&c.birth_date) {
+        return Ok(old(y, 0));
+    }
+    let Some(subject) = h.person_id.as_deref() else { return Ok(false) };
+    let (birth, death): (String, String) = conn
+        .query_row("select birth_date, death_date from persons where id = ?1", [subject], |r| Ok((r.get(0)?, r.get(1)?)))
+        .map_err(err)?;
+    // un enfant ou un conjoint peut être plus jeune : on garde de la marge
+    let margin = if matches!(h.relation.as_str(), "pere" | "mere") { 0 } else { 60 };
+    Ok([birth, death].iter().filter_map(|d| site::year_of(d)).any(|y| old(y, margin)))
+}
+
+/// Refuse un second père, une seconde mère ou un troisième parent : le lien déjà là, même
+/// probable, doit d'abord être retiré, à la main.
+pub(crate) fn check_room(conn: &Connection, child: &str, parent: &str) -> Res<()> {
+    let sex_of = |id: &str| -> Res<String> { conn.query_row("select sex from persons where id = ?1", [id], |r| r.get(0)).map_err(err) };
+    let others: Vec<String> = {
+        let mut st = conn.prepare("select parent_id from parent_links where child_id = ?1 and parent_id <> ?2").map_err(err)?;
+        let it = st.query_map([child, parent], |r| r.get(0)).map_err(err)?;
+        it.collect::<rusqlite::Result<_>>().map_err(err)?
+    };
+    let sex = sex_of(parent)?;
+    let mut same = None;
+    for o in &others {
+        if sex != "U" && sex_of(o)? == sex {
+            same = Some(o);
+        }
+    }
+    let Some(rival) = same.or(others.first().filter(|_| others.len() >= 2)) else { return Ok(()) };
+    let name = |id: &str| -> Res<String> {
+        conn.query_row("select trim(first_names || ' ' || coalesce(nullif(trim(birth_name), ''), last_name)) from persons where id = ?1", [id], |r| r.get(0))
+            .map_err(err)
+    };
+    let what = match (same.is_some(), sex.as_str()) {
+        (true, "M") => "un père",
+        (true, _) => "une mère",
+        _ => "deux parents",
+    };
+    Err(format!(
+        "{} a déjà {what} dans l’arbre ({}). Retirez d’abord ce lien depuis sa fiche si cette piste est la bonne.",
+        name(child)?,
+        name(rival)?
+    ))
 }
 
 fn add_union_if_missing(conn: &Connection, tree_id: &str, a: &str, b: &str) -> Res<()> {
@@ -647,8 +721,14 @@ pub fn import_into(
         conn.query_row("select exists(select 1 from documents where id = ?1)", [id], |r| r.get(0))
             .map_err(err)
     };
-    let hid: HashMap<String, String> = ws.hypotheses.iter().map(|h| (h.id.clone(), new_id())).collect();
-    let cid: HashMap<String, String> = ws.candidates.iter().map(|c| (c.id.clone(), new_id())).collect();
+    let mut hid: HashMap<String, String> = HashMap::new();
+    for h in &ws.hypotheses {
+        hid.insert(h.id.clone(), leads::own_id(conn, "hypotheses", &h.id)?);
+    }
+    let mut cid: HashMap<String, String> = HashMap::new();
+    for c in &ws.candidates {
+        cid.insert(c.id.clone(), leads::own_id(conn, "hypothesis_candidates", &c.id)?);
+    }
     let person = |p: &Option<String>| p.as_ref().and_then(|p| pid.get(p).cloned());
 
     for h in &ws.hypotheses {
@@ -675,6 +755,11 @@ pub fn import_into(
                 ..c.clone()
             },
         )?;
+    }
+    for d in &ws.dismissals {
+        // seulement une piste reprise ci-dessus
+        let Some(c) = ws.candidates.iter().find(|c| c.id == d.candidate_id && hid.contains_key(&c.hypothesis_id)) else { continue };
+        leads::insert(conn, &Dismissal { candidate_id: cid[&c.id].clone(), tree_id: tree_id.into(), ..d.clone() })?;
     }
     for f in &ws.finds {
         let document_id = match &f.document_id {
@@ -821,7 +906,7 @@ mod tests {
         )
         .unwrap();
 
-        let pid = validate(&c, &h.id, &pierre.id).unwrap();
+        let pid = validate(&c, &h.id, &pierre.id, None).unwrap();
         let data = db::load_tree(&c, &t).unwrap();
         let p = data.persons.iter().find(|p| p.id == pid).unwrap();
         assert_eq!(p.first_names, "Pierre");
@@ -862,7 +947,7 @@ mod tests {
             },
         )
         .unwrap();
-        assert!(validate(&c, &h2.id, &k.id).is_err());
+        assert!(validate(&c, &h2.id, &k.id, None).is_err());
         assert_eq!(db::load_tree(&c, &t).unwrap().parent_links.len(), 2);
 
         // supprimer une trouvaille document inutilisée efface aussi le document

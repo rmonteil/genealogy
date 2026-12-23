@@ -1,8 +1,9 @@
 import { useChangePreview } from '../components/ChangePreview'
 import { previewValidateHypothesis } from '../lib/changes'
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon'
+import { DismissDialog, LeadDialog, refreshLeads } from '../components/leads'
 import type { IconName } from '../components/icons'
 import Modal from '../components/Modal'
 import { personLabel } from '../components/PersonCard'
@@ -24,6 +25,7 @@ import {
   MAX_FILE_MB,
   openDocument,
   openLink,
+  restoreLead,
   thumbnailUrl,
   updateCandidate,
   updateFind,
@@ -32,9 +34,10 @@ import {
   validateHypothesis,
 } from '../lib/api'
 import { familyName, fullName, lifeSpan } from '../lib/family'
+import { openLeads, relationPhrase, type Lead } from '../lib/leads'
 import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
-import type { Candidate, Find, FindKind, Hypothesis, HypothesisStatus, Person, Relation, Sex, Workspace } from '../lib/types'
+import type { Candidate, Find, FindKind, Hypothesis, HypothesisStatus, Person, Dismissal, Relation, Sex, Workspace } from '../lib/types'
 
 // ---------------------------------------------------------------------
 // Libellés
@@ -51,22 +54,6 @@ const relationLabels: Record<Relation, string> = {
   conjoint: 'Son conjoint ou sa conjointe',
   enfant: 'Un de ses enfants',
   autre: 'Autre chose',
-}
-
-/** « le père de Jean Martin » */
-function relationPhrase(relation: Relation, subject: string): string {
-  switch (relation) {
-    case 'pere':
-      return `le père de ${subject}`
-    case 'mere':
-      return `la mère de ${subject}`
-    case 'conjoint':
-      return `le conjoint ou la conjointe de ${subject}`
-    case 'enfant':
-      return `un enfant de ${subject}`
-    default:
-      return ''
-  }
 }
 
 const statusLabels: Record<HypothesisStatus, string> = {
@@ -110,6 +97,8 @@ export default function WorkspacePage() {
   const reload = useCallback(async () => {
     try {
       setWs(await loadWorkspace(data.tree.id))
+      // l'arbre et le clic droit montrent aussi les pistes
+      refreshLeads()
       setError(null)
     } catch (e) {
       setError((e as Error).message)
@@ -271,7 +260,7 @@ function FindCard({ find, hypothesis, onEdit, onAttach, onChanged }: { find: Fin
           <Icon name={findKinds[find.kind].icon} />
         </span>
         <div>
-          <h3>{title}</h3>
+          <h2>{title}</h2>
           <p className="supporting-text">
             {findKinds[find.kind].label} · ajoutée le {dateFr(find.created_at)}
           </p>
@@ -529,12 +518,17 @@ function HypothesisList({ ws, ...rest }: HypothesisListProps) {
   const [showClosed, setShowClosed] = useState(false)
   const open = ws.hypotheses.filter((h) => h.status === 'ouverte')
   const closed = ws.hypotheses.filter((h) => h.status !== 'ouverte')
+  const { index } = useTree()
+  const leads = useMemo(() => new Map(openLeads(ws, index).map((l) => [l.id, l])), [ws, index])
+  const dismissals = useMemo(() => new Map(ws.dismissals.map((d) => [d.candidate_id, d])), [ws])
   const card = (h: Hypothesis) => (
     <li key={h.id}>
       <HypothesisCard
         hypothesis={h}
         candidates={ws.candidates.filter((c) => c.hypothesis_id === h.id)}
         finds={ws.finds.filter((f) => f.hypothesis_id === h.id)}
+        leads={leads}
+        dismissals={dismissals}
         {...rest}
       />
     </li>
@@ -569,11 +563,13 @@ function HypothesisCard({
   hypothesis: h,
   candidates,
   finds,
+  leads,
+  dismissals,
   onEdit,
   onAddCandidate,
   onEditCandidate,
   onChanged,
-}: Omit<HypothesisListProps, 'ws'> & { hypothesis: Hypothesis; candidates: Candidate[]; finds: Find[] }) {
+}: Omit<HypothesisListProps, 'ws'> & { hypothesis: Hypothesis; candidates: Candidate[]; finds: Find[]; leads: Map<string, Lead>; dismissals: Map<string, Dismissal> }) {
   const { index } = useTree()
   const { confirm, snackbar } = useUi()
   const { confirmChange } = useChangePreview()
@@ -592,7 +588,17 @@ function HypothesisCard({
     }
   }
 
+  /** fiche d'une piste, ou fenêtre pour l'écarter */
+  const [opened, setOpened] = useState<{ lead: Lead } | { dismiss: Candidate } | null>(null)
+  const closeAndReload = () => {
+    setOpened(null)
+    void onChanged()
+  }
+
   async function choose(c: Candidate) {
+    // sa fiche dit ce qu'il manque pour la prouver, et demande l'autre parent d'un enfant
+    const lead = leads.get(c.id)
+    if (lead) return setOpened({ lead })
     const name = candidateName(c, index.byId)
     const added = !c.person_id
     let text = added ? `${name} sera ajouté(e) à l’arbre` : `${name} est déjà dans l’arbre`
@@ -607,6 +613,16 @@ function HypothesisCard({
       apply: () => validateHypothesis(h.id, c.id),
     })
     if (r !== null) await onChanged()
+  }
+
+  async function removeCandidate(c: Candidate) {
+    const ok = await confirm({
+      title: 'Supprimer cette piste ?',
+      text: `« ${candidateName(c, index.byId)} » et ses indices seront supprimés. Si vous l’écartez, au lieu de la supprimer, la raison reste écrite.`,
+      confirmLabel: 'Supprimer',
+      danger: true,
+    })
+    if (ok) await act(() => deleteCandidate(c.id), 'Piste supprimée.')
   }
 
   async function remove() {
@@ -626,45 +642,74 @@ function HypothesisCard({
           <Icon name={h.status === 'validee' ? 'validate' : h.status === 'abandonnee' ? 'cancel' : 'lightbulb'} />
         </span>
         <div>
-          <h3>{h.title}</h3>
+          <h2>{h.title}</h2>
           <p className="supporting-text">
             {statusLabels[h.status]}
             {phrase && (isOpen ? ` · on cherche ${phrase}` : ` · ${phrase}`)}
           </p>
         </div>
       </header>
-      {h.notes && <p className="prose">{h.notes}</p>}
+      {h.notes && (
+        <>
+          <h3 className="ws-subtitle">Ce qu’il manque pour trancher</h3>
+          <p className="prose">{h.notes}</p>
+        </>
+      )}
 
-      <h4 className="ws-subtitle">Pistes ({candidates.length})</h4>
+      <h3 className="ws-subtitle">Pistes ({candidates.length})</h3>
       {candidates.length === 0 && <p className="supporting-text">Aucune piste pour l’instant.</p>}
       <ul className="ws-candidates">
         {candidates.map((c) => {
           const chosen = h.chosen_candidate_id === c.id
           const inTree = c.person_id ? index.byId.get(c.person_id) : undefined
+          const dismissed = dismissals.get(c.id)
           const details = inTree ? lifeSpan(inTree) : candidateDetails(c)
           return (
-            <li key={c.id} className={chosen ? 'chosen' : ''}>
+            <li key={c.id} className={chosen ? 'chosen' : dismissed ? 'dismissed' : ''}>
               <div className="ws-candidate-text" {...(inTree && personTarget(inTree.id))}>
                 <strong>{candidateName(c, index.byId)}</strong>
                 {chosen && <span className="ws-badge">Retenue</span>}
+                {dismissed && <span className="ws-badge muted">Écartée</span>}
                 {inTree && !chosen && <span className="ws-badge muted">Déjà dans l’arbre</span>}
                 {details && <span className="supporting-text">{details}</span>}
+                {dismissed?.reason && (
+                  <p>
+                    <strong>Écartée parce que : </strong>
+                    {dismissed.reason}
+                  </p>
+                )}
                 {c.arguments && <p className="prose">{c.arguments}</p>}
               </div>
               <div className="ws-candidate-actions">
-                {isOpen && (
+                {dismissed ? (
                   <>
-                    <button className="icon-button" title="Retirer cette piste" aria-label={`Retirer la piste ${candidateName(c, index.byId)}`} onClick={() => act(() => deleteCandidate(c.id))}>
+                    <button className="icon-button" title="Supprimer cette piste" aria-label={`Supprimer la piste ${candidateName(c, index.byId)}`} onClick={() => removeCandidate(c)}>
                       <Icon name="delete" />
                     </button>
-                    <button className="icon-button" title="Modifier" aria-label={`Modifier la piste ${candidateName(c, index.byId)}`} onClick={() => onEditCandidate(h, c)}>
-                      <Icon name="edit" />
-                    </button>
-                    <button className="tonal" onClick={() => choose(c)}>
-                      <Icon name="validate" />
-                      C’est la bonne
+                    <button onClick={() => act(() => restoreLead(c.id), 'Piste reprise.')}>
+                      <Icon name="undo" />
+                      Reprendre
                     </button>
                   </>
+                ) : (
+                  isOpen && (
+                    <>
+                      <button className="icon-button" title="Supprimer cette piste" aria-label={`Supprimer la piste ${candidateName(c, index.byId)}`} onClick={() => removeCandidate(c)}>
+                        <Icon name="delete" />
+                      </button>
+                      <button className="icon-button" title="Modifier" aria-label={`Modifier la piste ${candidateName(c, index.byId)}`} onClick={() => onEditCandidate(h, c)}>
+                        <Icon name="edit" />
+                      </button>
+                      <button onClick={() => setOpened({ dismiss: c })}>
+                        <Icon name="cancel" />
+                        Écarter
+                      </button>
+                      <button className="tonal" onClick={() => choose(c)}>
+                        <Icon name="validate" />
+                        C’est la bonne
+                      </button>
+                    </>
+                  )
                 )}
                 {chosen && inTree && (
                   <button className="tonal" onClick={() => navigate(`/arbre/${h.tree_id}/personne/${inTree.id}`)}>
@@ -680,7 +725,7 @@ function HypothesisCard({
 
       {finds.length > 0 && (
         <>
-          <h4 className="ws-subtitle">Trouvailles liées</h4>
+          <h3 className="ws-subtitle">Trouvailles liées</h3>
           <ul className="ws-linked">
             {finds.map((f) => (
               <li key={f.id}>
@@ -721,6 +766,10 @@ function HypothesisCard({
       </div>
       {!isOpen && h.status === 'validee' && (
         <p className="supporting-text">Rouvrir l’hypothèse ne retire pas la personne de l’arbre : faites-le depuis sa fiche si besoin.</p>
+      )}
+      {opened && 'lead' in opened && <LeadDialog lead={opened.lead} onClose={closeAndReload} />}
+      {opened && 'dismiss' in opened && (
+        <DismissDialog candidateId={opened.dismiss.id} name={candidateName(opened.dismiss, index.byId)} onClose={() => setOpened(null)} onDone={closeAndReload} />
       )}
     </article>
   )
@@ -797,8 +846,8 @@ function HypothesisDialog({ hypothesis, onClose, onSaved }: { hypothesis?: Hypot
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={suggested || 'ex. D’où vient la famille Martin ?'} />
         </label>
         <label className="field">
-          <span>Notes (facultatif)</span>
-          <textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ce que vous savez déjà, ce qu’il reste à vérifier…" />
+          <span>Ce qu’il manque pour trancher (facultatif)</span>
+          <textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="ex. Son acte de mariage, qui nommerait ses parents." />
         </label>
         {error && <p className="error-text" role="alert">{error}</p>}
         <div className="form-actions">

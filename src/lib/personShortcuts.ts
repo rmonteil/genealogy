@@ -25,6 +25,8 @@ export interface ShortcutContext {
   person: Person
   index: FamilyIndex
   canEdit: boolean
+  /** nombre de pistes à vérifier qui parlent de cette personne */
+  leads?: number
   /** adresse de l'arbre : /arbre/… */
   treeUrl: string
   /** écran ouvert, sans les paramètres */
@@ -34,6 +36,8 @@ export interface ShortcutContext {
   go: (to: string) => void
   /** met la personne au centre de l'arbre ou des lignées (`path`) */
   center: (path: string) => void
+  /** arbre centré sur la personne, avec ses pistes et seulement les siennes */
+  showLeads?: () => void
   edit: () => void
   addDocuments: () => void
   addRelative: (kind: PlaceholderKind) => void
@@ -60,6 +64,10 @@ export function personShortcuts(c: ShortcutContext): { main: MenuItem[]; more: M
   const [father, mother] = orderedParents(c.index, p.id)
   const missing = RELATIVES.filter((r) => !(r.kind === 'father' && father) && !(r.kind === 'mother' && mother))
 
+  // six entrées au plus : « Voir ses pistes » prend la place des documents, qui passent dans « Plus d'actions »
+  const leads = c.leads && c.showLeads ? c.leads : 0
+  const documents = c.canEdit && { label: 'Ajouter des documents', icon: 'upload', onSelect: c.addDocuments } as const
+
   const main: Array<MenuItem | false> = [
     c.pathname !== sheet && { label: 'Voir sa fiche', icon: 'person', onSelect: () => c.go(sheet) },
     !(c.pathname === treeUrl && c.centerId === p.id) && {
@@ -72,15 +80,17 @@ export function personShortcuts(c: ShortcutContext): { main: MenuItem[]; more: M
       icon: 'fan',
       onSelect: () => c.center(lineages),
     },
+    leads > 0 && { label: leads > 1 ? `Voir ses pistes (${leads})` : 'Voir sa piste', icon: 'lightbulb', onSelect: c.showLeads },
     c.canEdit && {
       label: 'Ajouter un proche',
       icon: 'person-add',
       items: missing.map((r) => ({ label: r.label, icon: 'add', onSelect: () => c.addRelative(r.kind) })),
     },
-    c.canEdit && { label: 'Ajouter des documents', icon: 'upload', onSelect: c.addDocuments },
+    !leads && documents,
     c.canEdit && { label: 'Modifier', icon: 'edit', onSelect: c.edit },
   ]
   const more: Array<MenuItem | false> = [
+    leads > 0 && documents,
     { label: 'Lien de parenté avec…', icon: 'kinship', onSelect: () => c.go(`${treeUrl}/parente?a=${p.id}`) },
     { label: 'Statistiques de sa branche', icon: 'chart', onSelect: () => c.go(`${treeUrl}/statistiques?p=${p.id}`) },
     c.canEdit && { label: 'Imprimer sa branche…', icon: 'print', onSelect: () => c.go(`${treeUrl}/impression?p=${p.id}`) },

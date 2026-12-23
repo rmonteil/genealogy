@@ -30,6 +30,7 @@ pub const TRACKED: &[&str] = &[
     "document_persons",
     "hypotheses",
     "hypothesis_candidates",
+    "dismissed_leads",
     "finds",
     "sources",
     "citations",

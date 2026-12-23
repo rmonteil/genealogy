@@ -299,3 +299,20 @@ aussi dans l'application (WebKitGTK), d'une ancienne sauvegarde à la nouvelle.
 | P1 | Le bilan disparaissait dès qu'on ouvrait une fiche | On le retrouve en revenant |
 | P2 | Les personnes à comparer passaient après une longue liste de différences | Placées en premier, et annoncées dans l'aperçu |
 | P2 | Fusion de deux fiches : les notes communes étaient recopiées deux fois | Lignes communes gardées une seule fois |
+
+# Contrôle avant la 0.11.0
+
+23 décembre 2026. Arbre réel (1 540 personnes, 12 pistes), 14 écrans et les fenêtres d'une piste dans les cinq mêmes réglages
+(clair, sombre, 800 × 600 en « Énorme », téléphone, téléphone sombre en « Énorme »), avec axe-core.
+
+| | Constat | Correction |
+|---|---|---|
+| P1 | « Voir ses pistes » : la piste pouvait être hors de l'écran | L'arbre se place pour montrer la piste, avec la personne si les deux tiennent |
+| P1 | Confirmer un enfant : l'autre parent était choisi d'avance | « Je ne sais pas » par défaut |
+| P1 | Recherches : le texte d'une piste serré à côté de ses boutons, carte trop large sur téléphone | Texte sur toute la largeur, boutons dessous |
+| P1 | Téléphone en « Énorme » : Découvrir et les sources d'une fiche dépassaient de l'écran | Une seule colonne, boutons sous le texte |
+| P2 | « Voir sa fiche · 4 documents » coupé en « Énorme » | Le bouton grandit |
+| P2 | Supprimer une piste ne demandait rien | Confirmation, qui rappelle qu'on peut l'écarter |
+| P2 | Titres sautant un niveau dans Recherches | Niveaux corrigés |
+
+Laissé tel quel : le nom lu à voix haute pour la case centrale de l'éventail (Lignées) n'est pas mot à mot le texte affiché.

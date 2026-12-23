@@ -107,8 +107,12 @@ export function revertTargets(treeId: string, id: number): Promise<number[]> {
   return call('revert_targets', { tree_id: treeId, id })
 }
 
-export function previewValidateHypothesis(id: string, candidateId: string): Promise<RowChange[]> {
-  return call('preview_validate_hypothesis', { id, candidate_id: candidateId })
+export function previewValidateHypothesis(id: string, candidateId: string, otherParent: string | null = null): Promise<RowChange[]> {
+  return call('preview_validate_hypothesis', { id, candidate_id: candidateId, other_parent: otherParent })
+}
+
+export function previewDismissLead(candidateId: string, reason: string): Promise<RowChange[]> {
+  return call('preview_dismiss_lead', { id: candidateId, reason })
 }
 
 // ---------------------------------------------------------------------
@@ -170,6 +174,7 @@ const FIELD_LABELS: Record<string, string> = {
   extract: 'Ce que dit la source',
   ai_reading: 'Lecture de l’acte',
   source_id: 'Source',
+  reason: 'Raison',
 }
 
 /** Colonnes techniques jamais montrées. */
@@ -178,6 +183,9 @@ const HIDDEN = new Set(['id', 'tree_id', 'created_at', 'updated_at', 'storage_pa
 const SEX: Record<string, string> = { F: 'Femme', M: 'Homme', U: 'Inconnu' }
 const QUALITY_LABELS: Record<string, string> = { original: 'Acte original', copie: 'Copie ou relevé', indirect: 'Arbre ou témoignage', supposition: 'Supposition' }
 const AI_LABELS: Record<string, string> = { 'a-verifier': 'Lu par l’IA, à vérifier', verifiee: 'Lu par l’IA, vérifié' }
+
+const STATUS_LABELS: Record<string, string> = { ouverte: 'En cours', validee: 'Résolue', abandonnee: 'Abandonnée' }
+const RELATION_LABELS: Record<string, string> = { pere: 'Son père', mere: 'Sa mère', conjoint: 'Son conjoint', enfant: 'Un enfant', autre: 'Autre' }
 
 type Row = Record<string, unknown>
 
@@ -188,8 +196,10 @@ function namer(rows: RowChange[], data?: TreeData) {
   const sources = new Map<string, string>()
   for (const p of data?.persons ?? []) persons.set(p.id, fullName(p))
   for (const d of data?.documents ?? []) docs.set(d.id, d.title || 'Sans titre')
+  const leads = new Map<string, string>()
   for (const r of rows) {
     const v = (r.after ?? r.before) as Row
+    if (r.tbl === 'hypothesis_candidates') leads.set(String(v.id), `${v.first_names ?? ''} ${v.last_name ?? ''}`.trim() || (persons.get(String(v.person_id)) ?? ''))
     if (r.tbl === 'persons') {
       const n = `${v.first_names ?? ''} ${v.birth_name || v.last_name || ''}`.trim()
       if (!persons.has(String(v.id)) || r.after) persons.set(String(v.id), n || 'Sans nom')
@@ -198,6 +208,7 @@ function namer(rows: RowChange[], data?: TreeData) {
     if (r.tbl === 'sources') sources.set(String(v.id), String(v.title || 'Sans titre'))
   }
   return {
+    lead: (id: unknown) => (id ? leads.get(String(id)) || 'Oui' : ''),
     person: (id: unknown) => (id ? (persons.get(String(id)) ?? 'une personne') : ''),
     doc: (id: unknown) => (id ? (docs.get(String(id)) ?? 'un document') : ''),
     source: (id: unknown) => (id ? (sources.get(String(id)) ?? 'une source') : ''),
@@ -213,6 +224,9 @@ function formatValue(field: string, v: unknown, n: ReturnType<typeof namer>): st
   if (field === 'source_id') return n.source(v)
   if (field === 'quality') return QUALITY_LABELS[String(v)] ?? String(v)
   if (field === 'ai_reading') return AI_LABELS[String(v)] ?? String(v)
+  if (field === 'status') return STATUS_LABELS[String(v)] ?? String(v)
+  if (field === 'relation') return RELATION_LABELS[String(v)] ?? String(v)
+  if (field === 'chosen_candidate_id') return n.lead(v)
   return String(v)
 }
 
@@ -280,6 +294,11 @@ function describeRow(r: RowChange, n: ReturnType<typeof namer>): Omit<ChangeLine
       const t = `${v.first_names ?? ''} ${v.last_name ?? ''}`.trim() || n.person(v.person_id)
       return { kind, title: add ? `Nouvelle piste : ${t}` : del ? `Piste retirée : ${t}` : `Piste : ${t}`, fields: del ? [] : fieldsOf(r, n, ['hypothesis_id']) }
     }
+    case 'dismissed_leads': {
+      const who = n.lead(v.candidate_id)
+      const t = who && who !== 'Oui' ? ` : ${who}` : ''
+      return { kind: 'edit', title: del ? `Piste reprise${t}` : `Piste écartée${t}`, fields: del ? [] : [{ label: 'Raison', before: '', after: String(v.reason ?? '') }] }
+    }
     case 'sources':
       return { kind, title: add ? `Nouvelle source « ${v.title} »` : del ? `Suppression de la source « ${v.title} »` : `Source « ${v.title} »`, fields: del ? [] : fieldsOf(r, n) }
     case 'citations': {
@@ -333,6 +352,9 @@ const GROUP_TEXT: Record<string, Partial<Record<ChangeLine['kind'], [string, str
   sources: { add: ['nouvelle source', 'nouvelles sources'], edit: ['source modifiée', 'sources modifiées'], remove: ['source supprimée', 'sources supprimées'] },
   citations: { add: ['source citée sur une fiche', 'sources citées sur les fiches'], edit: ['citation modifiée', 'citations modifiées'], remove: ['citation retirée', 'citations retirées'] },
   highlights: { add: ['personne remarquable', 'personnes remarquables'], edit: ['personne remarquable modifiée', 'personnes remarquables modifiées'], remove: ['personne remarquable retirée', 'personnes remarquables retirées'] },
+  hypotheses: { add: ['nouvelle question à résoudre', 'nouvelles questions à résoudre'], edit: ['question modifiée', 'questions modifiées'], remove: ['question supprimée', 'questions supprimées'] },
+  hypothesis_candidates: { add: ['nouvelle piste', 'nouvelles pistes'], edit: ['piste modifiée', 'pistes modifiées'], remove: ['piste retirée', 'pistes retirées'] },
+  dismissed_leads: { edit: ['piste écartée ou reprise', 'pistes écartées ou reprises'] },
   document_readings: { add: ['lecture d’acte', 'lectures d’actes'], edit: ['lecture d’acte modifiée', 'lectures d’actes modifiées'], remove: ['lecture d’acte retirée', 'lectures d’actes retirées'] },
 }
 const OTHER_TEXT: Record<ChangeLine['kind'], [string, string]> = {

@@ -141,10 +141,19 @@ export interface Candidate {
   created_at: string
 }
 
+/** Une piste écartée, et pourquoi : pour ne pas refaire la même recherche. */
+export interface Dismissal {
+  candidate_id: string
+  tree_id: string
+  reason: string
+  created_at: string
+}
+
 export interface Workspace {
   finds: Find[]
   hypotheses: Hypothesis[]
   candidates: Candidate[]
+  dismissals: Dismissal[]
 }
 
 // ---------- Sources structurées ----------

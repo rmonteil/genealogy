@@ -75,6 +75,9 @@ la même personne permet de la reconnaître à la mise à jour suivante, quoi qu
         "sex": "M", "birth_date": "vers 1865", "birth_place": "", "death_date": "", "death_place": "",
         "arguments": "Voisin en 1906.", "created_at": "2026-12-20T20:13:01.123Z"
       }
+    ],
+    "dismissals": [
+      { "candidate_id": "c1", "tree_id": "t1", "reason": "Son acte nomme d’autres parents.", "created_at": "2026-12-22T20:13:01.123Z" }
     ]
   }
 }
@@ -127,6 +130,11 @@ L’écran *Recherches* : ce qui n’est pas encore rangé dans l’arbre. Absen
   `chosen_candidate_id` = piste retenue.
 - `candidates` (pistes d’une hypothèse) : soit une personne de l’arbre (`person_id`), soit une personne décrite par ses
   champs (`first_names`, `last_name`, `sex`, dates et lieux) ; `arguments` = indices pour ou contre.
+- `dismissals` (depuis la 0.11.0) : pistes écartées, avec la raison (`reason`). Absent des sauvegardes plus anciennes.
+
+Une piste s’affiche dans l’arbre si son hypothèse est `ouverte` et désigne une place précise (`person_id` et une `relation`
+autre que `autre`) ; `notes` dit alors ce qu’il manque pour la prouver. Des identifiants stables (UUID) d’une sauvegarde à
+l’autre évitent que « Mettre à jour cet arbre » propose deux fois la même piste ; une piste écartée ou confirmée ici le reste.
 
 ### Sources structurées (`sources`, facultatif)
 

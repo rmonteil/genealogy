@@ -316,3 +316,15 @@ aussi dans l'application (WebKitGTK), d'une ancienne sauvegarde à la nouvelle.
 | P2 | Titres sautant un niveau dans Recherches | Niveaux corrigés |
 
 Laissé tel quel : le nom lu à voix haute pour la case centrale de l'éventail (Lignées) n'est pas mot à mot le texte affiché.
+
+# Contrôle avant la 0.11.1
+
+23 décembre 2026. Version limitée aux fenêtres : formulaire d'une fiche, aperçu et question « Fermer sans enregistrer ? »
+avec un arbre d'essai, dans les cinq mêmes réglages, avec axe-core : aucune alerte. Clic à côté, double-clic, glisser commencé dedans,
+Échap, toucher et bouton retour essayés un par un ; clic, glisser et saisie aussi dans WebKitGTK.
+
+| | Constat | Correction |
+|---|---|---|
+| P1 | Après « Ne rien changer » dans l'aperçu, « Enregistrer » restait grisé dans la fiche | Le bouton redevient actif |
+| P1 | Échap dans une image en grand ou un choix de personne fermait aussi la fenêtre du dessous | Seule la fenêtre du dessus se ferme |
+| P1 | Téléphone et texte « Énorme » : « Ajouter un métier, un nom de jeune fille… » coupé | Le texte passe à la ligne |

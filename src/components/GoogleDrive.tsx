@@ -109,7 +109,7 @@ export function JoinTreeDialog({ onClose }: { onClose: () => void }) {
 
   const busy = working !== null
   return (
-    <Modal title="Rejoindre un arbre partagé" onClose={onClose} wide>
+    <Modal title="Rejoindre un arbre partagé" onClose={onClose} wide busy={busy}>
       <p className="dialog-text">
         Pour retrouver ici un arbre partagé depuis un autre ordinateur et recevoir ses modifications. Chaque modification
         reçue vous sera montrée avant d’être enregistrée.

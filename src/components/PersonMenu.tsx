@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { closeOnBack } from '../lib/dialogs'
 import { isMobile } from '../lib/api'
 import { fullName, lifeSpan } from '../lib/family'
 import type { PlaceholderKind } from '../lib/layout'
@@ -14,7 +15,7 @@ import HighlightDialog from './highlights'
 import InseeSearchDialog from './InseeSearchDialog'
 import { useLeads } from './leads'
 import { MenuList, type MenuItem } from './Menu'
-import Modal, { closeOnBack } from './Modal'
+import Modal from './Modal'
 import PersonForm, { toInput } from './PersonForm'
 
 /** durée d'un appui long (ms) et déplacement (px) au-delà duquel c'est un glissement */

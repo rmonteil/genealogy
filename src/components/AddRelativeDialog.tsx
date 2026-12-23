@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useChanged } from '../lib/dialogs'
 import { newId, type Op } from '../lib/changes'
 import { familyName, fullName, isDescendant, lifeSpan, orderedParents, partners } from '../lib/family'
 import type { PlaceholderKind } from '../lib/layout'
@@ -43,6 +44,7 @@ export default function AddRelativeDialog({ kind, relativeId, onClose, onDone }:
   const [error, setError] = useState<string | null>(null)
   const relPartners = partners(index, relativeId)
   const [otherParent, setOtherParent] = useState<string>(relPartners.length === 1 ? relPartners[0] : '')
+  const unsaved = useChanged([otherParent, existingId])
 
   // calculé seulement pour « Déjà dans l'arbre » ; les conjoints sont recalculés ici pour ne pas tout refaire à chaque lettre tapée
   const candidates = useMemo(() => {
@@ -108,7 +110,7 @@ export default function AddRelativeDialog({ kind, relativeId, onClose, onDone }:
   }
 
   return (
-    <Modal title={titles[kind](fullName(relative))} onClose={onClose} wide>
+    <Modal title={titles[kind](fullName(relative))} onClose={onClose} wide unsaved={unsaved}>
       {kind === 'child' && relPartners.length > 0 && (
         <label className="field">
           <span>Avec qui ?</span>

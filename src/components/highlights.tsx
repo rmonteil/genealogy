@@ -1,4 +1,5 @@
 import { useId, useMemo, useState } from 'react'
+import { useChanged } from '../lib/dialogs'
 import { fullName } from '../lib/family'
 import { findRemarkables, REASONS, reasonLabel, type Finding, type ReasonKey, type Remarkables } from '../lib/highlights'
 import { useTree } from '../lib/TreeContext'
@@ -38,6 +39,7 @@ export default function HighlightDialog({ person, finding, onClose }: { person: 
   const { change } = useChangePreview()
   const [reason, setReason] = useState(finding?.reason ?? '')
   const [text, setText] = useState(finding?.text ?? '')
+  const unsaved = useChanged([reason, text])
   const [missing, setMissing] = useState('')
   const errorId = useId()
   const known = (key: string) => [...shown, ...suggestions].find((f) => f.person.id === person.id && f.reason === key)
@@ -62,7 +64,7 @@ export default function HighlightDialog({ person, finding, onClose }: { person: 
   }
 
   return (
-    <Modal title={`Mettre en avant ${fullName(person)}`} onClose={onClose}>
+    <Modal title={`Mettre en avant ${fullName(person)}`} onClose={onClose} unsaved={unsaved}>
       <form className="highlight-form" onSubmit={submit} noValidate>
         {finding ? (
           <p className="supporting-text">{reasonLabel(finding.reason)}</p>

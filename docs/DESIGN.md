@@ -53,7 +53,9 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
 - Taille du texte réglable (Réglages › Affichage : Normal 16 px, **Grand 18 px par défaut**, Très grand, Énorme) ;
   toute l'échelle typographique M3 est en `rem`, elle suit ce réglage.
 - Boutons et boutons icônes de 48 px de haut (au lieu de 40 px) pour viser plus facilement à la souris.
-- Les fenêtres de saisie ne se ferment pas par un clic sur le voile, pour ne pas perdre une saisie par erreur.
+- Une fenêtre se ferme par un clic à côté. S'il y a une saisie ou un aperçu pas encore enregistré, elle demande d'abord :
+  « Rester ici » ou « Fermer sans enregistrer ». Toute nouvelle fenêtre de saisie doit donc passer `unsaved` à `<Modal>`
+  (avec `useChanged`, `src/lib/dialogs.ts`), et `busy` pendant un envoi. Un clic à côté ne valide jamais rien.
 - Application de bureau d'abord (fenêtre de 1280 × 860, au minimum 800 × 600), mais aussi publiée pour Android :
   chaque écran doit rester utilisable de 360 px de large à 1920 px. Règles par palier dans `src/styles/responsive.css`
   et `docs/AUDIT-RESPONSIVE.md` (dessin en haut et panneau dessous sous 900 px, dialogues plein écran et recherche sur

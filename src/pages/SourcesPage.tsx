@@ -6,6 +6,7 @@ import Modal from '../components/Modal'
 import { AiBadge, QualityBadge, refreshSources, SourceFields, sourceWhere, useSourceChange, useSources } from '../components/sources'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
+import { useChanged } from '../lib/dialogs'
 import { applySourceImport, openLink, planSourceImport, previewSourceImport } from '../lib/api'
 import { fullName } from '../lib/family'
 import { EVENTS, SOURCE_KINDS } from '../lib/sources'
@@ -198,6 +199,7 @@ function SourceDialog({ source, onClose }: { source: Source | null; onClose: () 
     url: source?.url ?? '',
   })
   const [notes, setNotes] = useState(source?.notes ?? '')
+  const unsaved = useChanged([value, notes])
   const [error, setError] = useState('')
 
   async function save() {
@@ -210,7 +212,7 @@ function SourceDialog({ source, onClose }: { source: Source | null; onClose: () 
   }
 
   return (
-    <Modal title={source ? 'Modifier la source' : 'Nouvelle source'} onClose={onClose}>
+    <Modal title={source ? 'Modifier la source' : 'Nouvelle source'} onClose={onClose} unsaved={unsaved}>
       <div className="stack">
         <SourceFields value={value} onChange={setValue} />
         <label className="field">

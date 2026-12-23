@@ -8,6 +8,7 @@ import Menu, { type MenuItem } from '../components/Menu'
 import Modal from '../components/Modal'
 import { usePersonActions, usePersonShortcuts } from '../components/PersonMenu'
 import { PersonSources, useProbable } from '../components/sources'
+import { useChanged } from '../lib/dialogs'
 import { PROBABLE_HELP } from '../lib/proof'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
@@ -315,8 +316,9 @@ function UnionDialog({ union, onClose, onSave }: { union: Union; onClose: () => 
   const [kind, setKind] = useState(union.kind)
   const [date, setDate] = useState(union.date)
   const [place, setPlace] = useState(union.place)
+  const unsaved = useChanged([kind, date, place])
   return (
-    <Modal title="Modifier l’union" onClose={onClose}>
+    <Modal title="Modifier l’union" onClose={onClose} unsaved={unsaved}>
       <label className="field">
         <span>Type</span>
         <select value={kind} onChange={(e) => setKind(e.target.value as UnionKind)}>

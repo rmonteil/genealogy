@@ -156,7 +156,7 @@ export function LeadDialog({ lead, onClose }: { lead: Lead; onClose: () => void 
   const birth = factOf(p.birth_date, p.birth_place)
   const death = factOf(p.death_date, p.death_place)
   return (
-    <Modal title={name} onClose={onClose} wide>
+    <Modal title={name} onClose={onClose} wide unsaved={other !== ''}>
       <div className="stack lead-sheet">
         <p className="lead-sheet-link">
           <LeadTag />
@@ -232,7 +232,7 @@ export function DismissDialog({ candidateId, name, onClose, onDone }: { candidat
   const [error, setError] = useState(false)
 
   return (
-    <Modal title={`Écarter la piste ${name}`} onClose={onClose}>
+    <Modal title={`Écarter la piste ${name}`} onClose={onClose} unsaved={reason.trim() !== ''}>
       <form
         className="stack"
         onSubmit={async (e) => {

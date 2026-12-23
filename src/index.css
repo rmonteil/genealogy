@@ -1545,6 +1545,11 @@ dialog[open] {
 }
 
 .person-form > button.text {
+  height: auto;
+  min-height: 48px;
+  max-width: 100%;
+  text-align: left;
+  white-space: normal;
   justify-self: start;
 }
 

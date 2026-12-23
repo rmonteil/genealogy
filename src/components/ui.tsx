@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useOutsideClick } from '../lib/dialogs'
 
 /**
  * Dialogues de confirmation M3 et snackbars, à la place de confirm()/alert()/prompt()
@@ -10,6 +11,8 @@ interface ConfirmOptions {
   text?: string
   /** verbe précis : « Supprimer », « Retirer »… */
   confirmLabel: string
+  /** « Annuler » par défaut */
+  cancelLabel?: string
   danger?: boolean
   /** demande de recopier ce texte pour confirmer (suppression d'un arbre) */
   typeToConfirm?: string
@@ -82,12 +85,13 @@ export function UiProvider({ children }: { children: ReactNode }) {
   )
 }
 
-function ConfirmDialog(props: ConfirmOptions & { onDone: (v: boolean) => void }) {
+export function ConfirmDialog(props: ConfirmOptions & { onDone: (v: boolean) => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [typed, setTyped] = useState('')
   useEffect(() => {
     ref.current?.showModal()
   }, [])
+  const outside = useOutsideClick(() => props.onDone(false))
   const ok = !props.typeToConfirm || typed.trim() === props.typeToConfirm.trim()
   return (
     <dialog
@@ -97,7 +101,7 @@ function ConfirmDialog(props: ConfirmOptions & { onDone: (v: boolean) => void })
         e.preventDefault()
         props.onDone(false)
       }}
-      onClick={(e) => e.target === ref.current && props.onDone(false)}
+      {...outside}
     >
       <h2>{props.title}</h2>
       {props.text && <p className="dialog-text">{props.text}</p>}
@@ -109,7 +113,7 @@ function ConfirmDialog(props: ConfirmOptions & { onDone: (v: boolean) => void })
       )}
       <div className="dialog-actions">
         <button className="text" onClick={() => props.onDone(false)}>
-          Annuler
+          {props.cancelLabel ?? 'Annuler'}
         </button>
         <button className={props.danger ? 'text danger' : 'text'} disabled={!ok} onClick={() => props.onDone(true)}>
           {props.confirmLabel}

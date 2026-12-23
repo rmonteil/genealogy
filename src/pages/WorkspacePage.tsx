@@ -1,4 +1,5 @@
 import { useChangePreview } from '../components/ChangePreview'
+import { useChanged } from '../lib/dialogs'
 import { previewValidateHypothesis } from '../lib/changes'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -323,6 +324,7 @@ function FindDialog({ find, hypotheses, onClose, onSaved }: { find?: Find; hypot
   const [source, setSource] = useState(find?.source ?? '')
   const [hypothesisId, setHypothesisId] = useState(find?.hypothesis_id ?? '')
   const [file, setFile] = useState<File | null>(null)
+  const unsaved = useChanged([title, content, url, source, hypothesisId, file?.name])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -364,7 +366,7 @@ function FindDialog({ find, hypotheses, onClose, onSaved }: { find?: Find; hypot
   }
 
   return (
-    <Modal title={find ? 'Modifier la trouvaille' : 'Ajouter une trouvaille'} onClose={onClose} wide>
+    <Modal title={find ? 'Modifier la trouvaille' : 'Ajouter une trouvaille'} onClose={onClose} wide unsaved={unsaved} busy={busy}>
       <form className="stack" onSubmit={submit}>
         {!find && (
           <div className="segmented" role="radiogroup" aria-label="Type de trouvaille">
@@ -468,7 +470,7 @@ function AttachDialog({ find, onClose, onDone }: { find: Find; onClose: () => vo
   }
 
   return (
-    <Modal title="Ranger sur la fiche d’une personne" onClose={onClose}>
+    <Modal title="Ranger sur la fiche d’une personne" onClose={onClose} unsaved={personId !== ''} busy={busy}>
       <div className="stack">
         <p className="supporting-text">
           {find.kind === 'document'
@@ -782,6 +784,7 @@ function HypothesisDialog({ hypothesis, onClose, onSaved }: { hypothesis?: Hypot
   const [relation, setRelation] = useState<Relation>(hypothesis?.relation ?? 'pere')
   const [title, setTitle] = useState(hypothesis?.title ?? '')
   const [notes, setNotes] = useState(hypothesis?.notes ?? '')
+  const unsaved = useChanged([personId, relation, title, notes])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
@@ -811,7 +814,7 @@ function HypothesisDialog({ hypothesis, onClose, onSaved }: { hypothesis?: Hypot
   }
 
   return (
-    <Modal title={hypothesis ? 'Modifier l’hypothèse' : 'Nouvelle hypothèse'} onClose={onClose} wide>
+    <Modal title={hypothesis ? 'Modifier l’hypothèse' : 'Nouvelle hypothèse'} onClose={onClose} wide unsaved={unsaved} busy={busy}>
       <form className="stack" onSubmit={submit}>
         <div className="grid-2">
           <div className="field">
@@ -890,6 +893,7 @@ function CandidateDialog({ hypothesis, candidate, onClose, onSaved }: { hypothes
     death_place: candidate?.death_place ?? '',
   })
   const [args, setArgs] = useState(candidate?.arguments ?? '')
+  const unsaved = useChanged([personId, v, args])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((s) => ({ ...s, [k]: e.target.value }))
@@ -915,7 +919,7 @@ function CandidateDialog({ hypothesis, candidate, onClose, onSaved }: { hypothes
   }
 
   return (
-    <Modal title={candidate ? 'Modifier la piste' : 'Ajouter une piste'} onClose={onClose} wide>
+    <Modal title={candidate ? 'Modifier la piste' : 'Ajouter une piste'} onClose={onClose} wide unsaved={unsaved} busy={busy}>
       <form className="stack" onSubmit={submit}>
         <p className="supporting-text">{hypothesis.title}</p>
         {!candidate && (

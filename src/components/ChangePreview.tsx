@@ -128,7 +128,7 @@ export function ChangePreviewProvider({ children }: { children: ReactNode }) {
     <Ctx.Provider value={{ confirmChange, change }}>
       {children}
       {pending && (
-        <Modal title={pending.title} onClose={() => pending.resolve(false)} wide>
+        <Modal title={pending.title} onClose={() => pending.resolve(false)} wide unsaved={pending.conflicts.length === 0}>
           {pending.conflicts.length > 0 ? (
             <p className="error-text">
               Ces fiches ont été modifiées depuis. Pour revenir en arrière, il faut aussi annuler les modifications plus récentes : utilisez « Revenir à cet état » dans l’historique.

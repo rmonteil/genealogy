@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
+import { useChanged } from '../lib/dialogs'
 import type { PersonInput, Sex } from '../lib/types'
 import Icon from './Icon'
+import { useUnsaved } from './Modal'
 
 export const emptyPerson = (sex: Sex = 'U', last_name = ''): PersonInput => ({
   first_names: '',
@@ -35,6 +37,7 @@ interface Props {
 
 export default function PersonForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
   const [v, setV] = useState<PersonInput>(initial)
+  useUnsaved(useChanged(v))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [more, setMore] = useState(Boolean(initial.birth_name || initial.occupation || initial.notes || initial.wikipedia_url))
@@ -52,6 +55,8 @@ export default function PersonForm({ initial, submitLabel, onSubmit, onCancel }:
       await onSubmit({ ...v, is_deceased: v.is_deceased || Boolean(v.death_date.trim()) })
     } catch (err) {
       setError((err as Error).message)
+    } finally {
+      // aussi quand on revient de l'aperçu sans valider : on peut corriger et recommencer
       setBusy(false)
     }
   }

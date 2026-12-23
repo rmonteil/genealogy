@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useChanged } from '../lib/dialogs'
 import { applySourceOps, loadSources, previewSourceOps, type SourceOp } from '../lib/api'
 import { newId } from '../lib/changes'
 import { fullName } from '../lib/family'
@@ -307,6 +308,7 @@ function CitationDialog({ person, citation, sources, onClose }: { person: Person
   const [extract, setExtract] = useState(citation?.extract ?? '')
   const [aiReading, setAiReading] = useState<AiReading>(citation?.ai_reading ?? '')
   const [documentId, setDocumentId] = useState(citation?.document_id ?? '')
+  const unsaved = useChanged([sourceId, fresh, event, page, quality, extract, aiReading, documentId])
   const [error, setError] = useState('')
 
   const matches = useMemo(() => {
@@ -330,7 +332,7 @@ function CitationDialog({ person, citation, sources, onClose }: { person: Person
   }
 
   return (
-    <Modal title={citation ? 'Modifier la source citée' : `Citer une source pour ${fullName(person)}`} onClose={onClose} wide>
+    <Modal title={citation ? 'Modifier la source citée' : `Citer une source pour ${fullName(person)}`} onClose={onClose} wide unsaved={unsaved}>
       <div className="stack citation-form">
         <label className="field">
           <span>Source</span>

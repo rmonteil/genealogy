@@ -86,6 +86,7 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
   const [kind, setKind] = useState(doc.kind)
   const [docDate, setDocDate] = useState(doc.doc_date)
   const [description, setDescription] = useState(doc.description)
+  const unsaved = editing && (title !== doc.title || kind !== doc.kind || docDate !== doc.doc_date || description !== doc.description)
   const [zooming, setZooming] = useState(false)
   const [picking, setPicking] = useState(false)
   const [reading, setReading] = useState(false)
@@ -113,7 +114,7 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
   }
 
   return (
-    <Modal title={editing ? 'Modifier le document' : doc.title || 'Document'} onClose={onClose} wide>
+    <Modal title={editing ? 'Modifier le document' : doc.title || 'Document'} onClose={onClose} wide unsaved={unsaved}>
       <div className="viewer">
         <div className="viewer-media">
           {!url && <p className="supporting-text">Chargement…</p>}
@@ -330,7 +331,7 @@ export function UploadDialog({ personIds, onClose }: UploadProps) {
   }
 
   return (
-    <Modal title="Ajouter des documents" onClose={onClose} wide>
+    <Modal title="Ajouter des documents" onClose={onClose} wide unsaved={pending.length > 0} busy={busy}>
       {people.length > 0 && <p className="supporting-text">Pour : {people.map((p) => fullName(p)).join(', ')}</p>}
       <div
         className={hover ? 'dropzone hover' : 'dropzone'}

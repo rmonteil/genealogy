@@ -1,5 +1,15 @@
 # Nouveautés
 
+## 0.11.1
+
+Fermer une fenêtre en cliquant à côté
+- Un **clic à côté** d'une fenêtre la ferme, comme la croix. Il ne valide jamais rien.
+- Si quelque chose a été saisi, ou si un aperçu attend d'être enregistré, l'application demande d'abord : **Rester ici** ou
+  **Fermer sans enregistrer**. Sélectionner du texte et relâcher la souris dehors ne ferme rien.
+- **Échap** dans une image en grand ou dans un choix de personne ne ferme plus aussi la fenêtre du dessous.
+- Après « Ne rien changer » dans l'aperçu d'une fiche, le bouton **Enregistrer** fonctionne de nouveau.
+- Sur téléphone, le bouton « Ajouter un métier, un nom de jeune fille… » n'est plus coupé.
+
 ## 0.11.0
 
 Les pistes dans l'arbre

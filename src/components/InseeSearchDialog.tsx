@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
+import { useChanged } from '../lib/dialogs'
 import { inseeAccount, inseeConfirmCode, inseeForgetAccount, inseeRequestCode, openLink, searchInseeDeaths } from '../lib/api'
 import { formatDate } from '../lib/dates'
 import { fullName } from '../lib/family'
 import { looksLike, NEEDS_ACCOUNT, proposeChanges, queryFor, valuesFor, type InseeAccount, type InseeDeath, type InseeQuery, type ProposedChange } from '../lib/insee'
 import type { Person, PersonInput } from '../lib/types'
 import Icon from './Icon'
-import Modal from './Modal'
+import Modal, { useUnsaved } from './Modal'
 
 interface Props {
   person: Person
@@ -180,6 +181,7 @@ function ReviewChanges({
 }) {
   const [changes] = useState<ProposedChange[]>(() => proposeChanges(person, record))
   const [kept, setKept] = useState<Set<number>>(() => new Set(changes.flatMap((c, i) => (c.suggested ? [i] : []))))
+  const unsaved = useChanged([...kept].sort())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -196,7 +198,7 @@ function ReviewChanges({
   }
 
   return (
-    <Modal title="Choisir ce qu’il faut reprendre" onClose={onClose} wide>
+    <Modal title="Choisir ce qu’il faut reprendre" onClose={onClose} wide unsaved={unsaved}>
       <p className="supporting-text">
         Voici ce que l’acte de décès de {record.first_names} {record.last_name} changerait sur la fiche de {fullName(person)}. Décochez ce
         que vous ne voulez pas garder. Vous verrez ensuite l’aperçu final avant d’enregistrer, et vous pourrez toujours annuler.
@@ -257,6 +259,7 @@ function ReviewChanges({
 function SignUp({ onDone }: { onDone: (a: InseeAccount) => void }) {
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
+  useUnsaved(email !== '' || code !== '')
   const [sent, setSent] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)

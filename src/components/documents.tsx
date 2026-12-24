@@ -10,8 +10,9 @@ import {
   saveDocumentCopy,
   thumbnailUrl,
   uploadDocument,
+  type DocumentReading,
 } from '../lib/api'
-import { parseDescription } from '../lib/actText'
+import { parseDescription, parseReading } from '../lib/actText'
 import { fullName } from '../lib/family'
 import { personTarget } from '../lib/personShortcuts'
 import { useDocumentUrls, useTree } from '../lib/TreeContext'
@@ -90,19 +91,25 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
   const [description, setDescription] = useState(doc.description)
   const unsaved = editing && (title !== doc.title || kind !== doc.kind || docDate !== doc.doc_date || description !== doc.description)
   const [zooming, setZooming] = useState(false)
-  const [acting, setActing] = useState(false)
+  const [acting, setActing] = useState<'acte' | 'francais' | null>(null)
   const [picking, setPicking] = useState(false)
   const [reading, setReading] = useState(false)
   const [claude, setClaude] = useState(false)
-  const [saved, setSaved] = useState(0)
+  const [readings, setReadings] = useState<DocumentReading[]>([])
+  const saved = readings.length
   useEffect(() => {
     if (!isImage(doc) && !isPdf(doc)) return
     claudeStatus().then((c) => setClaude(!!c))
-    listDocumentReadings(doc.id).then((r) => setSaved(r.length)).catch(() => setSaved(0))
+    listDocumentReadings(doc.id).then(setReadings).catch(() => setReadings([]))
   }, [doc, reading, acting])
 
   /** un acte, ou une image avec un texte : on la lit avec sa transcription à côté */
-  const hasText = useMemo(() => parseDescription(doc.description).passages.length > 0, [doc.description])
+  const card = useMemo(() => parseDescription(doc.description), [doc.description])
+  const hasText = card.passages.length > 0
+  /** langue de l'acte s'il n'est pas en français : on propose alors la transcription et la traduction */
+  const act = useMemo(() => (readings[0] ? parseReading(readings[0].text) : card), [readings, card])
+  const foreign = act.language
+  const translation = !!foreign && (!!act.modern || (claude && canEdit))
   const toRead = isImage(doc) && (saved > 0 || hasText || (doc.kind !== 'photo' && claude && canEdit))
   const bigLabel = toRead ? 'Lire l’acte en grand' : 'Voir l’image en grand'
 
@@ -127,7 +134,7 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
         <div className="viewer-media">
           {!url && <p className="supporting-text">Chargement…</p>}
           {url && isImage(doc) && (
-            <button className="viewer-image" onClick={() => (toRead ? setActing(true) : setZooming(true))} aria-label={bigLabel} title={bigLabel}>
+            <button className="viewer-image" onClick={() => (toRead ? setActing('acte') : setZooming(true))} aria-label={bigLabel} title={bigLabel}>
               <img src={url} alt={doc.title} />
             </button>
           )}
@@ -139,15 +146,21 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
           )}
           <div className="form-actions">
             {url && isImage(doc) && (
-              <button className="primary" onClick={() => (toRead ? setActing(true) : setZooming(true))}>
+              <button className="primary" onClick={() => (toRead ? setActing('acte') : setZooming(true))}>
                 <Icon name={toRead ? 'book' : 'zoom-in'} />
-                {toRead ? 'Lire l’acte' : 'Voir en grand'}
+                {toRead ? (foreign ? 'Transcription' : 'Lire l’acte') : 'Voir en grand'}
+              </button>
+            )}
+            {url && toRead && translation && (
+              <button className="tonal" onClick={() => setActing('francais')}>
+                <Icon name="translate" />
+                Traduction
               </button>
             )}
             {!toRead && (claude || saved > 0) && (
-              <button className="tonal" onClick={() => (isImage(doc) ? setActing(true) : setReading(true))}>
+              <button className="tonal" onClick={() => (isImage(doc) ? setActing('acte') : setReading(true))}>
                 <Icon name="description" />
-                {saved > 0 ? 'Voir la lecture' : 'Aide à la lecture'}
+                {foreign ? 'Transcription et traduction' : saved > 0 ? 'Voir la lecture' : 'Aide à la lecture'}
               </button>
             )}
             <button onClick={() => openDocument(doc).catch((e: Error) => snackbar(e.message))}>
@@ -190,6 +203,12 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
               <dl className="facts">
                 <dt>Type</dt>
                 <dd>{kindHelp[doc.kind]}</dd>
+                {foreign && (
+                  <>
+                    <dt>Langue</dt>
+                    <dd>{foreign === 'autre' ? 'Autre que le français' : foreign[0].toUpperCase() + foreign.slice(1)}</dd>
+                  </>
+                )}
                 {doc.doc_date && (
                   <>
                     <dt>Date</dt>
@@ -257,7 +276,7 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
           )}
         </div>
       </div>
-      {acting && url && <ActReader doc={doc} src={url} canEdit={canEdit} onClose={() => setActing(false)} />}
+      {acting && url && <ActReader doc={doc} src={url} canEdit={canEdit} translated={acting === 'francais'} onClose={() => setActing(null)} />}
       {zooming && url && <ImageZoom src={url} title={doc.title || 'Document'} onClose={() => setZooming(false)} />}
       {picking && (
         <PersonPicker

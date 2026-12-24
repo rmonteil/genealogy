@@ -46,7 +46,7 @@ describe('suivi', () => {
     expect(stepText(steps[3])).toBe('Page : exemple.fr')
   })
   it('dit ce que la recherche a consommé', () => {
-    expect(usageText({ searches: 1, pages: 3, tokens: 12_345, ...plan }).replace(/\s/g, ' ')).toBe('1 recherche, 3 pages ouvertes, 12 000 jetons')
+    expect(usageText({ searches: 1, pages: 3, tokens: 12_345, ...plan }).replace(/\s/g, ' ')).toBe('1 recherche, 3 pages ouvertes')
     expect(usageText({ searches: 0, pages: 0, tokens: 0, ...plan })).toBe('')
     const used = { searches: 0, pages: 0, tokens: 0, plan_used: 0.94, plan_window: 'seven_day', plan_resets: 1798178400 }
     expect(planText(used, 1798100000_000)).toMatch(/^94 % de la limite de la semaine déjà utilisés, remise à zéro \p{L}+ à \d\d:\d\d$/u)

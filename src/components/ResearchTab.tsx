@@ -248,7 +248,7 @@ function RunCard({ run, latest, onAgain, onKept }: { run: ResearchRun; latest: b
       )}
       {(usage || plan) && (
         <p className="supporting-text">
-          Consommé : {usage || 'presque rien'}.{plan && ` Votre abonnement : ${plan}.`}
+          {[usage && `Travail de l’IA : ${usage}.`, plan && `Votre abonnement : ${plan}.`].filter(Boolean).join(' ')}
         </p>
       )}
 

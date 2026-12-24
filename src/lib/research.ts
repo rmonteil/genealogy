@@ -186,14 +186,12 @@ export const FACT_LABELS: Record<FactField, string> = {
   occupation: 'Métier',
 }
 
-/** « 12 recherches, 1 page ouverte, 120 000 jetons » */
+/** « 12 recherches, 1 page ouverte ». Les jetons ne disent rien à personne : la part de l'abonnement (`planText`) les remplace. */
 export function usageText(u: ResearchRun['usage']): string {
   const n = (count: number, one: string, many: string) => count > 0 && `${count.toLocaleString('fr-FR')} ${count > 1 ? many : one}`
   return [
     n(u.searches, 'recherche', 'recherches'),
     n(u.pages, 'page ouverte', 'pages ouvertes'),
-    // arrondi : c'est un ordre de grandeur
-    u.tokens > 0 && n(Math.max(1000, Math.round(u.tokens / 1000) * 1000), 'jeton', 'jetons'),
   ]
     .filter(Boolean)
     .join(', ')

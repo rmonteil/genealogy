@@ -157,7 +157,7 @@ export default function WorkspacePage() {
           </button>
           <button role="tab" aria-selected={tab === 'ia'} className={tab === 'ia' ? 'on' : ''} onClick={() => choose('ia')}>
             {tab === 'ia' && <Icon name="check" size={18} />}
-            Avec l’IA{running > 0 && ` (${running})`}
+            Avec l’IA{running > 0 && ` (${running} en cours)`}
           </button>
         </div>
 

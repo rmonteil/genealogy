@@ -15,6 +15,11 @@ Chercher ses ancêtres avec l'IA
 - **Commencer pas à pas** : dans un arbre vide, quelques questions sur vous, vos parents, vos grands-parents et vos proches,
   puis un seul aperçu à valider. La saisie est gardée si vous vous arrêtez en route.
 
+Les documents en latin, en italien ou dans une autre langue
+- L'application reconnaît un acte qui n'est pas en français, et propose sa **Transcription** et sa **Traduction**.
+- Si la traduction manque, **Traduire en français avec Claude** la fait d'après la transcription, sans relire l'image.
+  La transcription ne change pas, et la traduction reste « À vérifier ».
+
 ## 0.13.0
 
 Lire les actes écrits à la main

@@ -1,0 +1,225 @@
+/* Lire un acte : image et texte côte à côte (src/components/ActReader.tsx).
+   --u et --s suivent la taille d'affichage choisie quand elles existent. */
+.modal-full .modal-body:has(> .act) {
+  grid-template-rows: minmax(0, 1fr);
+}
+.act {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(calc(320 * var(--u, 1px)), 2fr);
+  gap: calc(12 * var(--s, 1px));
+  min-height: 0;
+}
+.act-image,
+.act-side {
+  display: flex;
+  flex-direction: column;
+  gap: calc(8 * var(--s, 1px));
+  min-width: 0;
+  min-height: 0;
+  container-type: inline-size;
+}
+.act-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(8 * var(--s, 1px));
+}
+.modal .act-canvas {
+  flex: 1;
+  min-height: 0;
+}
+.act-stage {
+  position: absolute;
+}
+.act-stage img,
+.act-stage svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* repères : visibles sur du papier clair comme sur un microfilm noir, sans cacher l'encre */
+.act-line {
+  fill: #ffd54f;
+  fill-opacity: 0.22;
+  stroke: #e65100;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+.act-word {
+  fill: #ff9800;
+  fill-opacity: 0.32;
+  stroke: #bf360c;
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+}
+.act-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.act-look {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(180 * var(--u, 1px)), 1fr));
+  gap: calc(8 * var(--s, 1px)) calc(16 * var(--s, 1px));
+  padding: calc(12 * var(--s, 1px));
+  border-radius: var(--md-shape-md);
+  background: var(--md-surface-container);
+}
+.act-look .chip-row,
+.act-look p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.act-look .chip {
+  min-height: calc(48 * var(--u, 1px));
+}
+.act-look label {
+  display: grid;
+  font: var(--md-label-large);
+}
+.act-look input {
+  width: 100%;
+  min-height: calc(40 * var(--u, 1px));
+  accent-color: var(--md-primary);
+}
+
+.act-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: calc(4 * var(--s, 1px));
+}
+.act-scroll .reading-meta {
+  margin: 0 0 calc(8 * var(--s, 1px));
+}
+.act-text {
+  border-radius: var(--md-shape-md);
+  background: var(--md-surface-container);
+  padding: calc(8 * var(--s, 1px));
+}
+.act-text h3,
+.act-modern h3 {
+  font: var(--md-title-small);
+  color: var(--md-on-surface-variant);
+  margin: calc(8 * var(--s, 1px)) calc(8 * var(--s, 1px)) calc(4 * var(--s, 1px));
+}
+.act-row {
+  margin: 0;
+  padding: calc(4 * var(--s, 1px)) calc(8 * var(--s, 1px));
+  border-radius: var(--md-shape-sm);
+  font: var(--md-body-large);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.act-row.on {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+.act-row [data-word] {
+  padding: calc(2 * var(--s, 1px)) 1px;
+  border-radius: 4px;
+}
+.act-row .known {
+  text-decoration: underline dotted;
+  text-underline-offset: 0.25em;
+}
+.act-row .doubt {
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+  border-bottom: 2px dashed currentColor;
+}
+.act-row [data-word].on {
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+.act-modern p {
+  font: var(--md-body-large);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  margin: 0 calc(8 * var(--s, 1px)) calc(12 * var(--s, 1px));
+}
+.act-modern p.supporting-text {
+  font: var(--md-body-medium);
+}
+
+.act-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(8 * var(--s, 1px));
+  margin-top: calc(8 * var(--s, 1px));
+}
+.act-steps button {
+  flex: 1 1 auto;
+}
+.act-doubts {
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+  border-color: transparent;
+}
+.act-panel {
+  padding: calc(8 * var(--s, 1px)) calc(16 * var(--s, 1px)) calc(12 * var(--s, 1px));
+  border-radius: var(--md-shape-md);
+  background: var(--md-surface-container-highest);
+  max-height: 50%;
+  overflow-y: auto;
+  flex: none;
+}
+.act-panel p {
+  margin: 0 0 calc(4 * var(--s, 1px));
+}
+.act-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: var(--md-title-medium);
+  overflow-wrap: anywhere;
+}
+.act-fix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: calc(8 * var(--s, 1px));
+}
+.act-fix .field {
+  flex: 1 1 calc(160 * var(--u, 1px));
+}
+
+/* étroit et haut : l'image au-dessus du texte ; couché, elle reste à côté */
+@media (max-width: 899px) and (orientation: portrait) {
+  .act {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 9fr) minmax(0, 11fr);
+  }
+}
+@media (max-width: 899px) and (orientation: landscape) {
+  .act {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+/* peu de largeur, ou texte réglé très grand : les boutons gardent leur icône (et leur nom pour les lecteurs d'écran) */
+@container (max-width: 23rem) {
+  .act-label {
+    display: none;
+  }
+  .act-bar {
+    gap: calc(4 * var(--s, 1px));
+  }
+  .act-steps button {
+    padding-inline: calc(12 * var(--s, 1px));
+  }
+}
+/* petite fenêtre ou téléphone : le titre laisse la place à l'acte */
+@media (max-width: 599px), (max-height: 640px) {
+  .modal-full:has(.act) .modal-head h2 {
+    font: var(--md-title-medium);
+  }
+  .act {
+    gap: calc(8 * var(--s, 1px));
+  }
+  .act-panel {
+    max-height: 60%;
+  }
+}

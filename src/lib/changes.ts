@@ -242,6 +242,14 @@ function fieldsOf(r: RowChange, n: ReturnType<typeof namer>, skip: string[] = []
 
 const VERB = { insert: 'add', update: 'edit', delete: 'remove' } as const
 
+/** La première ligne qui diffère entre deux textes : un acte entier serait illisible dans l'historique. */
+function changedLine(before: string, after: string) {
+  if (before === after) return []
+  const [a, b] = [before.split('\n'), after.split('\n')]
+  const i = Math.max(0, a.findIndex((l, n) => l !== b[n]))
+  return [{ label: 'Texte lu', before: a[i] ?? '', after: b[i] ?? '' }]
+}
+
 /** Traduit les lignes touchées en phrases (« Nouvelle personne : Jean Monteil », champ par champ). */
 export function describeRows(rows: RowChange[], data?: TreeData): ChangeLine[] {
   const n = namer(rows, data)
@@ -311,7 +319,7 @@ function describeRow(r: RowChange, n: ReturnType<typeof namer>): Omit<ChangeLine
       return {
         kind,
         title: add ? `Lecture par ${who} de ${t} (à vérifier)` : del ? `Lecture de ${t} retirée` : `Lecture de ${t}`,
-        fields: [],
+        fields: add || del ? [] : changedLine(String(r.before?.text ?? ''), String(v.text ?? '')),
       }
     }
     case 'highlights': {

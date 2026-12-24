@@ -288,5 +288,5 @@ export function useZoomPan(scroller: RefObject<HTMLElement | null>, contentWidth
     },
   }
 
-  return { zoom, zoomRef, zoomAt, resetZoom, panHandlers, view, minZoom }
+  return { zoom, zoomRef, zoomAt, show, resetZoom, panHandlers, view, minZoom }
 }

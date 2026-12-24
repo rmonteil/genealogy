@@ -141,8 +141,11 @@ fn merge_documents(conn: &Connection, keep: &str, drop: &str) -> Res<()> {
     let mut kept = reading::list(conn, keep)?;
     for r in reading::list(conn, drop)? {
         match kept.iter().find(|k| k.text.trim() == r.text.trim()) {
-            Some(k) if k.status == r.status || r.status != "verifiee" => {}
             Some(k) => {
+                reading::take_layout(conn, k, &r)?;
+                if k.status == r.status || r.status != "verifiee" {
+                    continue;
+                }
                 conn.execute("update document_readings set status = ?2 where id = ?1", params![k.id, r.status]).map_err(err)?;
             }
             None => {
@@ -253,9 +256,9 @@ mod tests {
         c.execute("update persons set photo_document_id = ?1 where id = ?2", [&copy, &elio]).unwrap();
         let src = sources::create_source(&c, &t, Source { title: "Registre".into(), kind: "autre".into(), ..Default::default() }).unwrap();
         sources::create_citation(&c, Citation { source_id: src.id, person_id: elio.clone(), document_id: Some(copy.clone()), event: "general".into(), ..Default::default() }).unwrap();
-        reading::save(&c, &t, &first, "Claude", "L'an mil").unwrap();
-        reading::save(&c, &t, &copy, "Claude", "L'an mil").unwrap();
-        reading::save(&c, &t, &copy, "Claude", "L'an mille").unwrap();
+        reading::save(&c, &t, &first, "Claude", &"L'an mil".into()).unwrap();
+        reading::save(&c, &t, &copy, "Claude", &"L'an mil".into()).unwrap();
+        reading::save(&c, &t, &copy, "Claude", &"L'an mille".into()).unwrap();
 
         let found = find(&c, dir.path(), &t).unwrap();
         assert_eq!(found, vec![DuplicateDocument { title: "Mariage".into(), keep: first.clone(), extra: vec![copy.clone()] }]);

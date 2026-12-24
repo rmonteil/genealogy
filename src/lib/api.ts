@@ -542,11 +542,24 @@ export interface DocumentReading {
   text: string
   status: 'a-verifier' | 'verifiee'
   created_at: string
+  /** place de chaque ligne sur l'image (voir `parseLayout`), vide ou absente si inconnue */
+  layout?: string
 }
 
-/** Fait lire un acte par Claude Code (abonnement de la personne) ; la lecture est gardée. */
-export function readDocumentWithClaude(id: string): Promise<DocumentReading> {
-  return call('read_document_with_claude', { id })
+/** Partie d'une image, en fractions : gauche, haut, largeur, hauteur. */
+export type Zone = [number, number, number, number]
+
+/**
+ * Fait lire un acte par Claude Code (abonnement de la personne) ; la lecture est gardée.
+ * `zone` : seulement cette partie de l'image.
+ */
+export function readDocumentWithClaude(id: string, zone?: Zone): Promise<DocumentReading> {
+  return call('read_document_with_claude', { id, zone: zone ?? null })
+}
+
+/** Corrige le texte d'une lecture (`before` : le texte affiché). `label` va dans l'historique. */
+export function correctReading(id: string, before: string, text: string, layout: string, label: string): Promise<void> {
+  return call('correct_reading', { id, before, text, layout, label })
 }
 
 /** Lectures déjà faites pour ce document, la plus récente d'abord. */

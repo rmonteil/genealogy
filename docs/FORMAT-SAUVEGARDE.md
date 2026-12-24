@@ -178,14 +178,22 @@ Les transcriptions faites par *Aide à la lecture*, gardées pour ne pas redeman
 "readings": [
   {
     "id": "r1", "tree_id": "t1", "document_id": "d1", "tool": "Claude",
-    "text": "TRANSCRIPTION\nL’an mil huit cent…", "status": "a-verifier", "created_at": "2026-12-21T11:30:00.000Z"
+    "text": "TRANSCRIPTION\nL’an mil huit cent…", "status": "a-verifier", "created_at": "2026-12-21T11:30:00.000Z",
+    "layout": "[{\"at\":[0.12,0.2,0.95,0.24,0.1],\"words\":[[0.12,0.15],null]}]"
   }
 ]
 ```
 
 - `document_id` : le document lu (une lecture dont le document manque est ignorée) ; `tool` : l’outil qui a lu ;
-  `text` : la réponse complète (transcription puis résumé) ; `status` : `a-verifier` (pas encore relue) ou `verifiee`
+  `text` : la réponse complète, en trois parties titrées `TRANSCRIPTION`, `FRANÇAIS COURANT` (depuis la 0.13.0) et
+  `EN CLAIR` ; `status` : `a-verifier` (pas encore relue) ou `verifiee`
   (relue par une personne sur l’image).
+- `layout` (depuis la 0.13.0, facultatif) : place du texte sur l’image, en JSON dans une chaîne, vide si inconnue. Un élément
+  par ligne non vide de la transcription, ou `null` : `at` = x et y du début de la ligne, x et y de sa fin (bas des petites
+  lettres), hauteur de l’écriture ; `words` = bords gauche et droit de chaque mot séparé par des espaces, ou `null` quand la
+  place n’est pas sûre. Tout est en fractions (0 à 1) de la largeur et de la hauteur de l’image.
+- Mise à jour d’un arbre : une lecture au même `created_at` et au même `tool` qu’une lecture déjà là est la même, même si un mot
+  y a été corrigé depuis. Elle n’est pas ajoutée une seconde fois. Un script doit donc garder ces deux valeurs d’une fois à l’autre.
 
 ## GEDCOM
 

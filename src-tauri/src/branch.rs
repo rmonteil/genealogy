@@ -329,7 +329,7 @@ mod tests {
         let acte = f.doc("acte Enzo", &["Enzo"]);
         f.doc("photo hors branche", &["Aïeul"]);
         f.doc("photo avec cousin vivant", &["Pietro", "Cousin"]);
-        reading::save(&f.conn, &f.tree, &acte, "Claude", "lu").unwrap();
+        reading::save(&f.conn, &f.tree, &acte, "Claude", &"lu".into()).unwrap();
 
         let o = f.opts("Mère", Scope::Ancetres, Format::Zip);
         let (site, s) = prepare(&f.conn, &f.tree, &o, 2026).unwrap();

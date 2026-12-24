@@ -1,3 +1,4 @@
+import LongText from '../LongText'
 import { formatDate } from '../../lib/dates'
 import { fullName, lifeSpan, orderedParents, partners, siblings, unionBetween, type FamilyIndex } from '../../lib/family'
 import { displayName, eclairs, eventClause, g, period, personStory } from '../../lib/reports'
@@ -36,7 +37,7 @@ function Story({ index, person, notes }: { index: FamilyIndex; person: Person; n
           {s.children.length > 1 ? 'Enfants' : 'Enfant'} : {s.children.join(', ')}.
         </p>
       )}
-      {notes && person.notes.trim() && <p className="report-notes">{person.notes.trim()}</p>}
+      {notes && person.notes.trim() && <div className="report-notes"><LongText text={person.notes} paper /></div>}
     </>
   )
 }
@@ -202,7 +203,7 @@ export function PersonSheets({ personIds, notes, documents }: { personIds: strin
             {notes && p.notes.trim() && (
               <>
                 <h2>Notes</h2>
-                <p className="report-notes">{p.notes.trim()}</p>
+                <div className="report-notes"><LongText text={p.notes} paper /></div>
               </>
             )}
           </section>

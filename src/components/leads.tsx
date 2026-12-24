@@ -1,3 +1,4 @@
+import LongText from './LongText'
 import { memo, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { dismissLead, isSite, loadWorkspace, validateHypothesis } from '../lib/api'
@@ -182,11 +183,11 @@ export function LeadDialog({ lead, onClose }: { lead: Lead; onClose: () => void 
         )}
         <section>
           <h3>Pourquoi on y pense</h3>
-          <p className="prose">{c.arguments.trim() || 'Rien n’a encore été noté. Vous pouvez l’ajouter dans Recherches.'}</p>
+          <LongText text={c.arguments.trim() || 'Rien n’a encore été noté. Vous pouvez l’ajouter dans Recherches.'} fold={600} />
         </section>
         <section>
           <h3>Ce qu’il manque pour le prouver</h3>
-          <p className="prose">{h.notes.trim() || 'Un acte qui écrit ce lien de famille.'}</p>
+          <LongText text={h.notes.trim() || 'Un acte qui écrit ce lien de famille.'} fold={600} />
         </section>
         {others.length > 0 && (
           <label className="field">

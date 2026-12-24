@@ -97,6 +97,11 @@ export function implexes(entries: SosaEntry[]): Array<{ personId: string; sosas:
   return [...map.entries()].filter(([, s]) => s.length > 1).map(([personId, sosas]) => ({ personId, sosas }))
 }
 
+/** Côté du père ou de la mère : deuxième bit le plus fort (sans opérateur binaire, limité à 32 générations). */
+export function sosaSide(sosa: number): 'father' | 'mother' {
+  return Math.floor(sosa / 2 ** (generationOf(sosa) - 2)) === 2 ? 'father' : 'mother'
+}
+
 /** Lien d'un numéro Sosa vers le de cujus : 6 → « père de la mère ». */
 export function sosaRelation(sosa: number): string {
   if (sosa === 1) return 'personne de départ'
@@ -104,8 +109,7 @@ export function sosaRelation(sosa: number): string {
   if (sosa === 3) return 'mère'
   const gen = generationOf(sosa)
   const parent = sosa % 2 === 0 ? 'père' : 'mère'
-  // côté paternel ou maternel = deuxième bit le plus fort
-  const side = sosa >> (gen - 2) === 2 ? 'paternel' : 'maternel'
+  const side = sosaSide(sosa) === 'father' ? 'paternel' : 'maternel'
   if (gen === 3) return `grand-${parent} ${side}${parent === 'mère' ? 'le' : ''}`
   const prefix = 'arrière-'.repeat(gen - 3)
   return `${prefix}grand-${parent} ${side}${parent === 'mère' ? 'le' : ''}`

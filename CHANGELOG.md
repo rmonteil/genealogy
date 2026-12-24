@@ -2,6 +2,19 @@
 
 ## Prochaine version
 
+Chercher ses ancêtres avec l'IA
+- **Recherches › Avec l'IA** : choisissez une personne décédée et une question (ses parents, son mariage, sa vie). L'IA cherche
+  sur les pages publiques d'Internet et répond avec ses sources. Il faut un ordinateur, Claude Code et un abonnement Claude.
+- **Rapide ou approfondie** : la recherche approfondie envoie jusqu'à trois enquêteurs en parallèle, chacun sur sa piste.
+  Vous voyez ce que chacun fait et vous pouvez arrêter à tout moment. Trois recherches peuvent avancer en même temps.
+- Avant l'envoi, vous voyez **le texte exact qui part**. Les personnes peut-être vivantes, les notes, les photos et les documents
+  ne partent jamais.
+- L'application vérifie si chaque page citée a vraiment été ouverte. Tout reste « à vérifier », et rien n'entre dans l'arbre
+  sans votre accord : une personne trouvée se garde comme **piste**.
+- Geneanet, FamilySearch et les registres en images restent **à ouvrir vous-même** : l'IA vous dit où regarder.
+- **Commencer pas à pas** : dans un arbre vide, quelques questions sur vous, vos parents, vos grands-parents et vos proches,
+  puis un seul aperçu à valider. La saisie est gardée si vous vous arrêtez en route.
+
 Les documents en latin, en italien ou dans une autre langue
 - L'application reconnaît un acte qui n'est pas en français, et propose sa **Transcription** et sa **Traduction**.
 - Si la traduction manque, **Traduire en français avec Claude** la fait d'après la transcription, sans relire l'image.

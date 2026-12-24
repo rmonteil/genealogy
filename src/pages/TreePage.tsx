@@ -967,10 +967,15 @@ function FirstPerson() {
               <Icon name="tree" size={48} />
               <h2>Commençons l’arbre</h2>
               <p className="supporting-text">
-                Ajoutez une première personne, par exemple vous-même. Vous pourrez ensuite ajouter ses parents, ses enfants…
+                Vous, vos parents, vos grands-parents, vos enfants : quelques questions suffisent, et l’on peut s’arrêter en route.
               </p>
+              <button className="primary" onClick={() => navigate(`/arbre/${data.tree.id}/depart`)}>
+                <Icon name="person-add" />
+                Commencer pas à pas
+              </button>
             </div>
             <div className="card">
+              <h2 className="start-one">Ou ajouter une seule personne</h2>
               <PersonForm
                 initial={emptyPerson()}
                 submitLabel="Créer la première personne"

@@ -2,7 +2,7 @@ import { useChangePreview } from '../components/ChangePreview'
 import { useChanged } from '../lib/dialogs'
 import { previewValidateHypothesis } from '../lib/changes'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import { DismissDialog, LeadDialog, refreshLeads } from '../components/leads'
 import type { IconName } from '../components/icons'
@@ -10,6 +10,7 @@ import Modal from '../components/Modal'
 import { personLabel } from '../components/PersonCard'
 import PersonPicker from '../components/PersonPicker'
 import PersonSearch from '../components/PersonSearch'
+import ResearchTab from '../components/ResearchTab'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
 import {
@@ -37,6 +38,7 @@ import {
 import { familyName, fullName, lifeSpan } from '../lib/family'
 import { openLeads, relationPhrase, type Lead } from '../lib/leads'
 import { personTarget } from '../lib/personShortcuts'
+import { useResearch } from '../lib/ResearchContext'
 import { useTree } from '../lib/TreeContext'
 import type { Candidate, Find, FindKind, Hypothesis, HypothesisStatus, Person, Dismissal, Relation, Sex, Workspace } from '../lib/types'
 
@@ -80,13 +82,17 @@ function candidateDetails(c: Candidate): string {
 // ---------------------------------------------------------------------
 // Page
 // ---------------------------------------------------------------------
-type Tab = 'trouvailles' | 'hypotheses'
+type Tab = 'trouvailles' | 'hypotheses' | 'ia'
 
 export default function WorkspacePage() {
   const { data, reload: reloadTree } = useTree()
   const [ws, setWs] = useState<Workspace | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState<Tab>(() => (sessionStorage.getItem('workspace.tab') as Tab) || 'trouvailles')
+  const { running } = useResearch()
+  const [params, setParams] = useSearchParams()
+  const [chosen, setChosen] = useState<Tab>(() => (sessionStorage.getItem('workspace.tab') as Tab) || 'trouvailles')
+  // « ?onglet=ia » : on arrive d'une recherche lancée ou terminée
+  const tab: Tab = params.get('onglet') === 'ia' ? 'ia' : chosen
   const [dialog, setDialog] = useState<
     | null
     | { type: 'find'; find?: Find }
@@ -111,8 +117,9 @@ export default function WorkspacePage() {
   }, [reload])
 
   const choose = (t: Tab) => {
-    setTab(t)
+    setChosen(t)
     sessionStorage.setItem('workspace.tab', t)
+    if (params.has('onglet')) setParams({}, { replace: true })
   }
 
   const reloadAll = async () => {
@@ -135,10 +142,10 @@ export default function WorkspacePage() {
     <>
       <TopAppBar title="Recherches" />
       <main className="page narrow workspace">
-        <p className="supporting-text">
+        {tab !== 'ia' && <p className="supporting-text">
           Déposez ici ce que vous trouvez avant de savoir où le ranger, et notez vos hésitations. Quand c’est clair, rangez
           la trouvaille sur la fiche d’une personne, ou choisissez la bonne piste pour la faire entrer dans l’arbre.
-        </p>
+        </p>}
         <div className="segmented" role="tablist" aria-label="Contenu de l’espace de travail">
           <button role="tab" aria-selected={tab === 'trouvailles'} className={tab === 'trouvailles' ? 'on' : ''} onClick={() => choose('trouvailles')}>
             {tab === 'trouvailles' && <Icon name="check" size={18} />}
@@ -148,9 +155,15 @@ export default function WorkspacePage() {
             {tab === 'hypotheses' && <Icon name="check" size={18} />}
             Hypothèses ({openCount})
           </button>
+          <button role="tab" aria-selected={tab === 'ia'} className={tab === 'ia' ? 'on' : ''} onClick={() => choose('ia')}>
+            {tab === 'ia' && <Icon name="check" size={18} />}
+            Avec l’IA{running > 0 && ` (${running} en cours)`}
+          </button>
         </div>
 
-        {tab === 'trouvailles' ? (
+        {tab === 'ia' ? (
+          <ResearchTab onKept={reload} />
+        ) : tab === 'trouvailles' ? (
           <FindList
             ws={ws}
             onEdit={(f) => setDialog({ type: 'find', find: f })}
@@ -168,10 +181,10 @@ export default function WorkspacePage() {
         )}
       </main>
 
-      <button className="fab" onClick={() => setDialog(tab === 'trouvailles' ? { type: 'find' } : { type: 'hypothesis' })}>
+      {tab !== 'ia' && <button className="fab" onClick={() => setDialog(tab === 'trouvailles' ? { type: 'find' } : { type: 'hypothesis' })}>
         <Icon name="add" />
         <span>{tab === 'trouvailles' ? 'Ajouter une trouvaille' : 'Nouvelle hypothèse'}</span>
-      </button>
+      </button>}
 
       {dialog?.type === 'find' && (
         <FindDialog find={dialog.find} hypotheses={ws.hypotheses} onClose={() => setDialog(null)} onSaved={reloadAll} />

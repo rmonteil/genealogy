@@ -25,6 +25,10 @@ texte réglable et de grands boutons. Règles d’interface : [`docs/DESIGN.md`]
   plusieurs pistes et leurs indices ; « C’est la bonne » fait entrer la piste dans l’arbre avec le bon lien, « Écarter » garde
   la raison. L’arbre peut **afficher les pistes** en pointillé, toutes ou celles d’une seule personne (clic droit). Le tout
   fait partie de la sauvegarde `.zip`.
+- **Recherches avec l’IA** (ordinateur, avec Claude Code) : l’IA cherche sur les pages publiques les parents, le mariage ou la vie
+  d’une personne décédée, donne ses sources, et ce qu’elle trouve se garde comme piste à vérifier. Rien ne part sur les vivants
+  ([`docs/RECHERCHE-IA.md`](docs/RECHERCHE-IA.md)).
+- **Commencer pas à pas** : un arbre vide se remplit en six courtes étapes, de soi à ses grands-parents.
 - **Carte des lieux** (onglet *Carte*) : les naissances, mariages et décès placés sur une carte ; plus un rond est
   grand, plus il s’y est passé de choses. Filtres par type d’événement et « ancêtres de… » ; un clic sur un lieu liste
   qui y est né, s’y est marié ou y est mort. Les lieux (texte libre, ex. « Ingria (Piémont) ») sont cherchés une fois sur

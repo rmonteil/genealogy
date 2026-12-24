@@ -17,6 +17,7 @@ import { ChangePreviewProvider } from './components/ChangePreview'
 import PersonMenuProvider from './components/PersonMenu'
 import SyncBanner from './components/SyncBanner'
 import { SyncProvider } from './lib/sync'
+import { ResearchProvider } from './lib/ResearchContext'
 import DiscoverPage from './pages/DiscoverPage'
 import DocumentsPage from './pages/DocumentsPage'
 import HistoryPage from './pages/HistoryPage'
@@ -35,6 +36,7 @@ import TimelinePage from './pages/TimelinePage'
 import CheckPage from './pages/CheckPage'
 import MergePage from './pages/MergePage'
 import SourcesPage from './pages/SourcesPage'
+import StartPage from './pages/StartPage'
 import TreePage from './pages/TreePage'
 import TreesPage from './pages/TreesPage'
 import WorkspacePage from './pages/WorkspacePage'
@@ -125,6 +127,7 @@ function AppRoutes() {
         <Route path="documents" element={<DocumentsPage />} />
         <Route path="carte" element={<Suspense fallback={<div className="page loading">Chargement de la carte…</div>}><MapPage /></Suspense>} />
         <Route path="recherches" element={<WorkspacePage />} />
+        <Route path="depart" element={<StartPage />} />
         <Route path="remarquables" element={<RemarkablePage />} />
         <Route path="verifier" element={<CheckPage />} />
         <Route path="fusionner" element={<MergePage />} />
@@ -188,6 +191,7 @@ function TreeRoute() {
     <TreeProvider treeId={treeId!}>
       <ChangePreviewProvider>
       <SyncProvider>
+      <ResearchProvider>
       <PersonMenuProvider>
       <div className="shell">
         <a className="skip-link" href="#contenu" onClick={skipToContent}>Aller au contenu</a>
@@ -212,6 +216,7 @@ function TreeRoute() {
         </div>
       </div>
       </PersonMenuProvider>
+      </ResearchProvider>
       <SyncBanner />
       </SyncProvider>
       </ChangePreviewProvider>

@@ -1126,8 +1126,12 @@ fn apply(
     // 8. lectures d'actes
     for r in &inc.readings {
         let Some(doc) = did.get(&r.document_id) else { continue };
-        let known = reading::list(conn, doc)?.iter().any(|l| fold(&l.text) == fold(&r.text));
-        if known || r.text.trim().is_empty() {
+        if r.text.trim().is_empty() {
+            continue;
+        }
+        let here = reading::list(conn, doc)?;
+        if let Some(l) = here.iter().find(|l| fold(&l.text) == fold(&r.text) || reading::same(l, r)) {
+            reading::take_layout(conn, l, r)?;
             continue;
         }
         reading::insert(
@@ -1213,7 +1217,8 @@ mod tests {
         .unwrap();
         let src = sources::create_source(&c, &o, Source { title: "État civil de Cardaillac".into(), kind: "etat-civil".into(), ..Default::default() }).unwrap();
         sources::create_citation(&c, Citation { source_id: src.id.clone(), person_id: j2.id.clone(), document_id: Some(d.id.clone()), event: "naissance".into(), page: "acte 13".into(), ai_reading: "a-verifier".into(), ..Default::default() }).unwrap();
-        reading::save(&c, &o, &d.id, "Claude", "TRANSCRIPTION\nL'an mil…").unwrap();
+        let layout = r#"[{"at":[0.1,0.2,0.9,0.2,0.05],"words":[null,null]}]"#;
+        reading::save(&c, &o, &d.id, "Claude", &reading::ReadResult { text: "TRANSCRIPTION\nL'an mil…".into(), layout: layout.into() }).unwrap();
         let zip = dir.path().join("sauvegarde.zip");
         archive::export_zip(&c, &docs, &o, &zip).unwrap();
 
@@ -1249,6 +1254,17 @@ mod tests {
         let (again, rows) = crate::history::preview(&mut c, |c| update_tree(c, &docs, &t, &zip, false, false)).unwrap();
         assert!(rows.is_empty(), "{rows:?}");
         assert_eq!((again.matched, again.added), (3, 0));
+
+        // un mot corrigé ici : la lecture d'origine ne revient pas par la sauvegarde
+        let lu = reading::list(&c, &data.documents[0].id).unwrap().remove(0);
+        assert!(!lu.layout.is_empty(), "la place du texte suit la lecture");
+        crate::history::preview(&mut c, |c| {
+            reading::correct(c, &lu.id, &lu.text, "TRANSCRIPTION\nL'an mille", "")?;
+            let sum = update_tree(c, &docs, &t, &zip, false, false)?;
+            assert_eq!((sum.readings, reading::list(c, &lu.document_id)?.len()), (0, 1));
+            Ok(())
+        })
+        .unwrap();
 
         // en prenant les valeurs de la sauvegarde
         let (_, rows) = crate::history::preview(&mut c, |c| update_tree(c, &docs, &t, &zip, true, false)).unwrap();

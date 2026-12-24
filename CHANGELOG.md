@@ -1,6 +1,16 @@
 # Nouveautés
 
-## Prochaine version
+## 0.13.0
+
+Lire les actes écrits à la main
+- **Lire l'acte** montre l'image et le texte côte à côte. Passez sur un mot, ou touchez-le : sa ligne s'éclaire de l'autre côté,
+  et le mot aussi quand sa place est sûre. L'image suit votre lecture, ligne par ligne.
+- **Mieux voir** : contraste, lumière, blanc sur noir, rotation et redressement de l'image. L'original n'est pas modifié.
+- Les **mots incertains** ressortent. Vous les confirmez ou les corrigez face à l'image, et l'historique permet de revenir en arrière.
+- Un **lexique** explique les mots d'autrefois (« 9bre », « feu », « quondam »…) : ils sont soulignés en pointillé.
+- **Français courant** : quand Claude lit un acte, il le réécrit aussi en français d'aujourd'hui et traduit le latin et l'italien.
+- Claude peut lire **seulement la partie visible** de l'image, pratique quand la page porte plusieurs actes.
+- Les transcriptions déjà dans vos fiches s'affichent tout de suite. Pour les relier à l'image, faites lire l'acte par Claude.
 
 L'éventail de toutes les générations
 - Dans **Lignées › Éventail**, la liste « Générations affichées » a maintenant le choix **Toutes**. Elle s'arrêtait à 8.

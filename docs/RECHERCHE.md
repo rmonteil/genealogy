@@ -146,6 +146,9 @@ l'hypothèse : c'est utile à la prochaine recherche.
 - La reprise des sources depuis les notes reconnaît « Lu par Claude, à vérifier » (et
   « relu sur l'acte ») et règle ce champ toute seule.
 
+- **Recherches avec l'IA** : l'application lance elle-même une recherche sur une personne décédée et ne garde
+  que ce qui a une source (docs/RECHERCHE-IA.md).
+
 ## Références
 
 - Coalition for Responsible AI in Genealogy, *Guiding Principles for Responsible AI in

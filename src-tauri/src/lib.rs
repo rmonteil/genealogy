@@ -18,6 +18,7 @@ mod identity;
 mod leads;
 mod online;
 mod reading;
+mod research;
 mod history;
 mod placement;
 mod places;
@@ -43,7 +44,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
-use tauri::{ipc::Request, Manager, State};
+use tauri::{ipc::Request, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
 pub struct AppState {
@@ -55,6 +56,8 @@ pub struct AppState {
     tiles_dir: PathBuf,
     /// une seule synchronisation Google Drive à la fois
     drive_lock: tokio::sync::Mutex<()>,
+    /// recherches avec l'IA en cours
+    research: research::Jobs,
 }
 
 impl AppState {
@@ -198,6 +201,130 @@ fn set_reading_status(state: S, id: String, status: String) -> Res<()> {
 #[tauri::command(rename_all = "snake_case")]
 fn correct_reading(state: S, id: String, before: String, text: String, layout: String, label: String) -> Res<()> {
     rec(&state, &label, |c| reading::correct(c, &id, &before, &text, &layout))
+}
+
+// ---------- Recherches avec l'IA ----------
+/// Ce qui partira vers l'IA pour cette recherche, sans rien lancer.
+#[tauri::command(rename_all = "snake_case")]
+fn preview_research(state: S, tree_id: String, person_id: String, goal: research::Goal) -> Res<research::Dossier> {
+    let data = db::load_tree(&*state.db()?, &tree_id)?;
+    research::dossier(&data, &person_id, goal, site::current_year())
+}
+
+/// Lance une recherche et rend la main aussitôt ; la suite arrive par l'événement `recherche-ia`.
+/// `sent` : le texte que la personne a vu. S'il a changé depuis (fiche modifiée), rien ne part.
+#[tauri::command(rename_all = "snake_case")]
+#[allow(clippy::too_many_arguments)]
+fn start_research(
+    app: tauri::AppHandle,
+    state: S,
+    tree_id: String,
+    person_id: String,
+    goal: research::Goal,
+    depth: research::Depth,
+    sent: String,
+    extra: String,
+) -> Res<research::Run> {
+    let engine = research::ENGINES[0];
+    engine.check()?;
+    let data = db::load_tree(&*state.db()?, &tree_id)?;
+    let year = site::current_year();
+    let dossier = research::dossier(&data, &person_id, goal, year)?;
+    if dossier.text != sent {
+        return Err("L’arbre a changé entre-temps. Relisez ce qui sera envoyé, puis relancez.".into());
+    }
+    let person = data.persons.into_iter().find(|p| p.id == person_id).ok_or("Cette personne n’existe plus.")?;
+    let shown = if extra.trim().is_empty() { sent } else { format!("{sent}\nPrécisions : {}", extra.trim()) };
+    let mut run = research::new_run(&tree_id, &person_id, goal, depth, &dossier.title, shown, engine);
+    let job = state.research.add(&run.id)?;
+    if let Err(e) = state.db().and_then(|c| research::save(&c, &run)) {
+        state.research.remove(&run.id);
+        return Err(e);
+    }
+    let started = run.clone();
+    tauri::async_runtime::spawn(async move {
+        let state = app.state::<AppState>();
+        let mut watch = research::Watch::default();
+        let publish = |run: &research::Run| {
+            if let Ok(c) = state.db() {
+                let _ = research::update(&c, run);
+            }
+            let _ = app.emit("recherche-ia", run);
+        };
+        let mut hits = Vec::new();
+        if dossier.insee {
+            let found = online::search_insee(&state.data_dir, &research::insee_query(&person)).await;
+            watch.insee(&run.title, &found);
+            hits = found.unwrap_or_default();
+            run.steps = watch.steps.clone();
+            publish(&run);
+        }
+        let prompt = research::prompt(goal, depth, &dossier.text, &extra, &hits, year);
+        let end = research::run(engine, depth, &prompt, &job, &mut watch, |w| {
+            run.steps = w.steps.clone();
+            run.usage = w.usage.clone();
+            publish(&run);
+        })
+        .await;
+        run.steps = watch.steps.clone();
+        run.usage = watch.usage.clone();
+        run.ended_at = db::now();
+        run.status = match end {
+            research::End::Done => {
+                run.findings = watch.findings(year, site::year_of(&person.birth_date));
+                if run.findings.is_some() { "terminee" } else { "erreur" }
+            }
+            research::End::Stopped => "arretee",
+            research::End::Failed(e) => {
+                run.error = e;
+                "erreur"
+            }
+        }
+        .into();
+        if run.status == "erreur" && run.error.is_empty() {
+            run.error = "La réponse de l’IA est illisible. Relancez la recherche.".into();
+        }
+        state.research.remove(&run.id);
+        publish(&run);
+    });
+    Ok(started)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn stop_research(state: S, id: String) {
+    state.research.stop(&id)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn list_research(state: S, tree_id: String) -> Res<Vec<research::Run>> {
+    research::list(&*state.db()?, &tree_id)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn delete_research(state: S, id: String) -> Res<()> {
+    state.research.stop(&id);
+    research::delete(&*state.db()?, &id)
+}
+
+/// Aperçu : la personne trouvée, gardée comme piste.
+#[tauri::command(rename_all = "snake_case")]
+fn preview_keep_research_person(state: S, id: String, index: usize) -> Res<Vec<history::RowChange>> {
+    let run = research::get(&*state.db()?, &id)?;
+    Ok(history::preview(&mut *state.db()?, |c| research::keep_person(c, &run, index))?.1)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn keep_research_person(state: S, id: String, index: usize) -> Res<()> {
+    let run = research::get(&*state.db()?, &id)?;
+    let label = format!("Piste trouvée par l’IA : {}", run.title);
+    history::record(&mut *state.db()?, &label, "ia", |c| research::keep_person(c, &run, index))?;
+    research::mark_kept(&*state.db()?, &id, &format!("p{index}")).map(|_| ())
+}
+
+/// Un renseignement vient d'être mis sur la fiche (`apply_ops`) : la recherche s'en souvient.
+#[tauri::command(rename_all = "snake_case")]
+fn mark_research_kept(state: S, id: String, key: String) -> Res<research::Run> {
+    research::mark_kept(&*state.db()?, &id, &key)
 }
 
 // ---------- Personnes et liens ----------
@@ -999,6 +1126,7 @@ pub fn run() {
                 data_dir,
                 docs_dir,
                 drive_lock: tokio::sync::Mutex::new(()),
+                research: research::Jobs::default(),
             });
             Ok(())
         })
@@ -1101,6 +1229,14 @@ pub fn run() {
             list_document_readings,
             set_reading_status,
             correct_reading,
+            preview_research,
+            start_research,
+            stop_research,
+            list_research,
+            delete_research,
+            preview_keep_research_person,
+            keep_research_person,
+            mark_research_kept,
             insee_request_code,
             insee_confirm_code,
             insee_account,
@@ -1111,6 +1247,12 @@ pub fn run() {
             set_place,
             forget_place,
         ])
-        .run(tauri::generate_context!())
-        .expect("impossible de démarrer l’application");
+        .build(tauri::generate_context!())
+        .expect("impossible de démarrer l’application")
+        .run(|app, event| {
+            // une recherche lancée ne continue pas à consommer l'abonnement une fois l'application fermée
+            if let tauri::RunEvent::Exit = event {
+                app.state::<AppState>().research.stop_all();
+            }
+        });
 }

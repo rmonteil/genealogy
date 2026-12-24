@@ -145,6 +145,7 @@ pub fn init(conn: &Connection) -> Res<()> {
     crate::sources::init(conn)?;
     crate::sync::init(conn)?;
     crate::reading::init(conn)?;
+    crate::research::init(conn)?;
     crate::highlights::init(conn)?;
     crate::identity::init(conn)?;
     crate::personal_notes::init(conn)?;

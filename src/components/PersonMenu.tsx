@@ -6,6 +6,8 @@ import { fullName, lifeSpan } from '../lib/family'
 import type { PlaceholderKind } from '../lib/layout'
 import { leadsAbout } from '../lib/leads'
 import { trailStep, trailTo } from '../lib/navigation'
+import { maybeLiving } from '../lib/research'
+import { researchAvailable } from '../lib/ResearchContext'
 import { personAt, personShortcuts, removalTexts } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import AddRelativeDialog from './AddRelativeDialog'
@@ -17,12 +19,13 @@ import { useLeads } from './leads'
 import { MenuList, type MenuItem } from './Menu'
 import Modal from './Modal'
 import PersonForm, { toInput } from './PersonForm'
+import ResearchDialog from './ResearchDialog'
 
 /** durée d'un appui long (ms) et déplacement (px) au-delà duquel c'est un glissement */
 const LONG_PRESS = 500
 const PRESS_MOVE = 10
 
-type Task = { personId: string } & ({ kind: 'edit' | 'upload' | 'highlight' | 'insee' } | { kind: 'relative'; relative: PlaceholderKind })
+type Task = { personId: string } & ({ kind: 'edit' | 'upload' | 'highlight' | 'insee' | 'research' } | { kind: 'relative'; relative: PlaceholderKind })
 
 interface Opened {
   personId: string
@@ -41,6 +44,7 @@ interface Actions {
   addRelative: (personId: string, kind: PlaceholderKind) => void
   highlight: (personId: string) => void
   searchDeath: (personId: string) => void
+  research: (personId: string) => void
 }
 
 const Ctx = createContext<Actions | null>(null)
@@ -116,6 +120,7 @@ export function usePersonShortcuts(personId: string | undefined): { main: MenuIt
     addRelative: (kind) => actions.addRelative(person.id, kind),
     highlight: () => actions.highlight(person.id),
     searchDeath: () => actions.searchDeath(person.id),
+    research: researchAvailable && !maybeLiving(person, index) ? () => actions.research(person.id) : undefined,
     remove: async () => {
       const { title, options } = removalTexts(person)
       const done = await change(title, [{ op: 'delete_person', id: person.id }], options)
@@ -142,6 +147,7 @@ export default function PersonMenuProvider({ children }: { children: ReactNode }
       addRelative: (personId, relative) => setTask({ kind: 'relative', personId, relative }),
       highlight: (personId) => setTask({ kind: 'highlight', personId }),
       searchDeath: (personId) => setTask({ kind: 'insee', personId }),
+      research: (personId) => setTask({ kind: 'research', personId }),
     }),
     [],
   )
@@ -361,6 +367,7 @@ function TaskDialog({ task, onClose }: { task: Task; onClose: () => void }) {
   if (!person) return null
   if (task.kind === 'upload') return <UploadDialog personIds={[person.id]} onClose={onClose} />
   if (task.kind === 'highlight') return <HighlightDialog person={person} onClose={onClose} />
+  if (task.kind === 'research') return <ResearchDialog personId={person.id} onClose={onClose} />
   if (task.kind === 'relative') return <AddRelativeDialog kind={task.relative} relativeId={person.id} onClose={onClose} onDone={onClose} />
   if (task.kind === 'insee') {
     return (

@@ -1,6 +1,6 @@
 # Nouveautés
 
-## Prochaine version
+## 0.14.0
 
 Exporter sans données privées
 - **Exporter ou partager** (Réglages › Sauvegarde et partage) : un seul écran pour Geneanet et les autres logiciels, le site familial

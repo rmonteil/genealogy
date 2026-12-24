@@ -488,6 +488,7 @@ mod tests {
                 text: "Lu".into(),
                 status: "a-verifier".into(),
                 created_at: String::new(),
+                layout: String::new(),
             })
             .collect()
     }

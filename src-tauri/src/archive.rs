@@ -382,7 +382,7 @@ mod tests {
         let mut m = serde_json::Map::new();
         m.insert("photo_document_id".into(), d.id.clone().into());
         db::update_person(&c, &a.id, &m).unwrap();
-        crate::reading::save(&c, &t.id, &d.id, "Claude", "TRANSCRIPTION\nL'an mil…").unwrap();
+        crate::reading::save(&c, &t.id, &d.id, "Claude", &"TRANSCRIPTION\nL'an mil…".into()).unwrap();
 
         let zip_path = dir.path().join("sauvegarde.zip");
         export_zip(&c, &docs, &t.id, &zip_path).unwrap();

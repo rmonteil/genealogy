@@ -53,6 +53,9 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
   rien. Le choix fait à la main l'emporte. Chaque carte dit pourquoi en une phrase, et « Selon la famille » ou « À vérifier »
   quand la fiche le dit. Nouvelle raison : `REASONS`, et son icône dans `src/components/highlights.tsx`.
 - **Choisir une personne** : `<PersonPicker>` (recherche et accès rapide aux proches), jamais un `<select>` de tout l'arbre.
+- **Lire un acte** (`src/components/ActReader.tsx`) : image et texte côte à côte, l'un sous l'autre sur un téléphone tenu droit. Un repère
+  dont la place n'est pas sûre n'est pas montré : la ligne entière l'est, et l'écran le dit. Tout ce qui marche au survol marche aussi au
+  toucher et au clavier. Voir `docs/LECTURE-ACTES.md`.
 - **Images** : `thumbnailUrl` dans les listes et les cartes, l'original seulement dans la visionneuse.
 - **Choix exclusif** : `.segmented` ; filtres : `.chip` ; listes : `.list` > `.list-item`.
 

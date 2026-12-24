@@ -11,10 +11,12 @@ import {
   thumbnailUrl,
   uploadDocument,
 } from '../lib/api'
+import { parseDescription } from '../lib/actText'
 import { fullName } from '../lib/family'
 import { personTarget } from '../lib/personShortcuts'
 import { useDocumentUrls, useTree } from '../lib/TreeContext'
 import type { DocumentKind, DocumentRow } from '../lib/types'
+import ActReader from './ActReader'
 import Icon from './Icon'
 import ImageZoom from './ImageZoom'
 import type { IconName } from './icons'
@@ -88,6 +90,7 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
   const [description, setDescription] = useState(doc.description)
   const unsaved = editing && (title !== doc.title || kind !== doc.kind || docDate !== doc.doc_date || description !== doc.description)
   const [zooming, setZooming] = useState(false)
+  const [acting, setActing] = useState(false)
   const [picking, setPicking] = useState(false)
   const [reading, setReading] = useState(false)
   const [claude, setClaude] = useState(false)
@@ -96,7 +99,12 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
     if (!isImage(doc) && !isPdf(doc)) return
     claudeStatus().then((c) => setClaude(!!c))
     listDocumentReadings(doc.id).then((r) => setSaved(r.length)).catch(() => setSaved(0))
-  }, [doc, reading])
+  }, [doc, reading, acting])
+
+  /** un acte, ou une image avec un texte : on la lit avec sa transcription à côté */
+  const hasText = useMemo(() => parseDescription(doc.description).passages.length > 0, [doc.description])
+  const toRead = isImage(doc) && (saved > 0 || hasText || (doc.kind !== 'photo' && claude && canEdit))
+  const bigLabel = toRead ? 'Lire l’acte en grand' : 'Voir l’image en grand'
 
   const linked = data.documentPersons.filter((dp) => dp.document_id === doc.id).map((dp) => dp.person_id)
 
@@ -119,7 +127,7 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
         <div className="viewer-media">
           {!url && <p className="supporting-text">Chargement…</p>}
           {url && isImage(doc) && (
-            <button className="viewer-image" onClick={() => setZooming(true)} aria-label="Voir l’image en grand" title="Voir l’image en grand">
+            <button className="viewer-image" onClick={() => (toRead ? setActing(true) : setZooming(true))} aria-label={bigLabel} title={bigLabel}>
               <img src={url} alt={doc.title} />
             </button>
           )}
@@ -131,13 +139,13 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
           )}
           <div className="form-actions">
             {url && isImage(doc) && (
-              <button className="primary" onClick={() => setZooming(true)}>
-                <Icon name="zoom-in" />
-                Voir en grand
+              <button className="primary" onClick={() => (toRead ? setActing(true) : setZooming(true))}>
+                <Icon name={toRead ? 'book' : 'zoom-in'} />
+                {toRead ? 'Lire l’acte' : 'Voir en grand'}
               </button>
             )}
-            {(claude || saved > 0) && (
-              <button className="tonal" onClick={() => setReading(true)}>
+            {!toRead && (claude || saved > 0) && (
+              <button className="tonal" onClick={() => (isImage(doc) ? setActing(true) : setReading(true))}>
                 <Icon name="description" />
                 {saved > 0 ? 'Voir la lecture' : 'Aide à la lecture'}
               </button>
@@ -249,6 +257,7 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
           )}
         </div>
       </div>
+      {acting && url && <ActReader doc={doc} src={url} canEdit={canEdit} onClose={() => setActing(false)} />}
       {zooming && url && <ImageZoom src={url} title={doc.title || 'Document'} onClose={() => setZooming(false)} />}
       {picking && (
         <PersonPicker

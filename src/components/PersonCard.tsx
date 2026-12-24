@@ -26,6 +26,8 @@ interface Props {
   dating?: Dating
   /** lieux et métier, quand on les a demandés */
   facts?: CardFact[]
+  /** carte de rappel : la personne est dessinée en entier ailleurs, un appui y mène */
+  repeat?: boolean
 }
 
 const datingHelp: Record<Dating['kind'], string> = {
@@ -113,9 +115,9 @@ export const breakable = (name: string) =>
   ))
 
 /** Carte d'une personne dans l'arbre (carte M3 « outlined »). */
-export default function PersonCard({ person, focus, probable, onClick, style, detail = 'full', dating, facts }: Props) {
-  const title = `${focus ? 'Ouvrir la fiche' : 'Afficher sa famille'}${probable ? `\n${PROBABLE_HELP}` : ''}${dating ? `\n${datingHelp[dating.kind]}` : ''}`
-  const cls = `person-card sex-${person.sex}${focus ? ' is-focus' : ''}${probable ? ' is-probable' : ''}`
+export default function PersonCard({ person, focus, probable, onClick, style, detail = 'full', dating, facts, repeat }: Props) {
+  const title = `${repeat ? 'Aller à sa place dans l’arbre' : focus ? 'Ouvrir la fiche' : 'Afficher sa famille'}${probable ? `\n${PROBABLE_HELP}` : ''}${dating ? `\n${datingHelp[dating.kind]}` : ''}`
+  const cls = `person-card sex-${person.sex}${focus ? ' is-focus' : ''}${probable ? ' is-probable' : ''}${repeat ? ' is-repeat' : ''}`
   const first = person.first_names || 'Sans prénom'
   if (detail !== 'full') {
     // vue de loin : le nom en grand (lisible même réduit), ou un simple pavé coloré

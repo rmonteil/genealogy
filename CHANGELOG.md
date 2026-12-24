@@ -2,6 +2,15 @@
 
 ## Prochaine version
 
+L'arbre complet, et les cousins
+- **Voir l'arbre complet** (écran Arbre, « Montrer ») : tout le monde d'un coup, oncles, cousins et familles des conjoints compris.
+  Un grand arbre est rangé en familles, chacune avec son titre. Touchez-en une pour l'agrandir ; « Suite de sa famille » mène
+  à la suivante, et « Vue d'ensemble » remontre le tout.
+- **Oncles, tantes et cousins** : clic droit sur une personne (appui long au doigt), ou « Montrer » à côté de l'arbre. Ses
+  parents et grands-parents restent affichés, pour voir le lien.
+- « Quitter cette vue » revient à l'arbre habituel. La recherche et les lieux et métiers marchent aussi dans ces deux vues.
+- Impression de tout l'arbre : le renvoi « suite : groupe… » manquait sur certaines cartes.
+
 Une interface à votre taille
 - **Taille d'affichage** : cinq choix, de « Petit » à « Maximum », dans Réglages › Affichage. Textes, boutons, icônes, espaces et
   arbre changent ensemble (avant, seul le texte grandissait). Votre réglage actuel est gardé : « Grand » s'appelle maintenant
@@ -11,7 +20,7 @@ Une interface à votre taille
   « Tout déplier » montrent les autres.
 - **Téléphone** : l'arbre et les lignées prennent presque tout l'écran, les réglages s'ouvrent avec « Affichage » ou « Vues ».
   Téléphone couché, les onglets ne sont plus coupés.
-- « Modifier », « Tout voir » et « Recentrer » ont leur nom écrit à côté de l'icône quand il y a la place.
+- « Modifier », « Vue d'ensemble » et « Recentrer » ont leur nom écrit à côté de l'icône quand il y a la place.
 
 L'éventail de toutes les générations
 - Dans **Lignées › Éventail**, la liste « Générations affichées » a maintenant le choix **Toutes**. Elle s'arrêtait à 8.

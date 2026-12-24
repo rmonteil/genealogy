@@ -22,7 +22,7 @@ describe('zone visible', () => {
     expect(intersects(r, -60, 0, 50, 50)).toBe(false)
   })
   it('borne le zoom sans l’arrondir trop grossièrement', () => {
-    expect(clampZoom(0.0347, 0.03)).toBe(0.035)
+    expect(clampZoom(0.0347, 0.03)).toBe(0.0347)
     expect(clampZoom(0.01, 0.03)).toBe(0.03)
     expect(clampZoom(5)).toBe(2)
   })

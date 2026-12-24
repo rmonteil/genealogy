@@ -72,6 +72,10 @@ export function usePersonShortcuts(personId: string | undefined): { main: MenuIt
       ? known(params.get('p')) ?? known(data.tree.root_person_id) ?? data.persons[0]?.id
       : undefined
 
+  /** « complet » ou « cousins » : l'arbre ouvert n'est pas la vue habituelle */
+  const view = pathname === treeUrl ? params.get('vue') : null
+  const fromTree = pathname === treeUrl ? trailTo(location, centerId, person.id) : undefined
+
   return personShortcuts({
     person,
     index,
@@ -83,8 +87,16 @@ export function usePersonShortcuts(personId: string | undefined): { main: MenuIt
     leads: pathname === treeUrl && centerId === person.id && params.has('pistes') ? 0 : leadsAbout(leads, person.id).length,
     showLeads: () => {
       closeDialogs()
-      navigate(`${treeUrl}?p=${person.id}&pistes=1`, { state: pathname === treeUrl ? trailTo(location, centerId, person.id) : undefined })
+      navigate(`${treeUrl}?p=${person.id}&pistes=1`, { state: fromTree })
     },
+    showCousins:
+      view === 'cousins' && centerId === person.id
+        ? undefined
+        : () => {
+            closeDialogs()
+            navigate(`${treeUrl}?p=${person.id}&vue=cousins`, { state: fromTree })
+          },
+    otherView: view !== null,
     go: (to) => {
       closeDialogs()
       if (to !== pathname + search) navigate(to)
@@ -92,6 +104,7 @@ export function usePersonShortcuts(personId: string | undefined): { main: MenuIt
     center: (path) => {
       closeDialogs()
       if (pathname !== path) return navigate(`${path}?p=${person.id}`)
+      if (view) return navigate({ search: `?p=${person.id}` }, { state: fromTree })
       // même écran : une étape de plus dans « Revenir à… », comme un appui sur la personne
       params.set('p', person.id)
       const step = trailStep(location, centerId, person.id)

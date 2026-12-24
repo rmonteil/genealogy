@@ -374,3 +374,20 @@ Laissés tels quels :
 - fiche d'un document et lecture des actes : traitées à part.
 
 Pas vérifié : un vrai téléphone Android, Windows et macOS.
+
+## Arbre complet, oncles, tantes et cousins
+
+Même jour, à la demande de Robin, qui ne trouvait pas sa cousine dans l'arbre. Mêmes personnes, même arbre réel ; téléphone debout et
+couché, 800 × 600 au maximum, portable, 2560 × 1440, tablette sombre ; axe-core sans alerte ; un aperçu dans WebKitGTK.
+
+| | Constat | Pour qui | Correction |
+|---|---|---|---|
+| P0 | D'un seul tenant, 1 642 personnes font un ruban près de quarante fois plus large que haut, illisible | Tous | Familles rangées aux proportions de l'écran, titres qui gardent leur taille de loin |
+| P0 | 1 700 cartes à redessiner : plus d'une seconde et demie à l'ouverture | Tous | Un seul dessin de loin : un quart de seconde (ordinateur de test) |
+| P0 | Téléphone : la vue des cousins s'ouvrait sans montrer le cousin | Léa, Karim | Cadrée sur la personne et son cousin le plus proche |
+| P1 | De loin, impossible de toucher une carte de 10 px | Monique | Toucher une famille l'agrandit ; un repère montre où est la personne choisie |
+| P1 | « Tout voir » (zoom) et « Voir l'arbre complet » se confondaient | Tous | Le bouton de zoom s'appelle « Vue d'ensemble » |
+| P1 | Choix possible seulement au clic droit | Monique | Les trois vues sont écrites dans le panneau, avec le nombre de personnes |
+
+Laissés tels quels : en fenêtre 800 × 600 à la taille « Maximum », le dessin n'a plus que 100 px de haut ; sur téléphone, seules les
+grandes familles ont leur titre de loin.

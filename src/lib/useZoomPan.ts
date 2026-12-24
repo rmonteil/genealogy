@@ -4,7 +4,9 @@ export const MIN_ZOOM = 0.25
 export const MAX_ZOOM = 2
 
 export function clampZoom(z: number, min = MIN_ZOOM, max = MAX_ZOOM) {
-  return Math.min(max, Math.max(min, Math.round(z * 1000) / 1000))
+  // un millième suffit, sauf pour un très grand dessin vu de très loin (1 à 5 %)
+  const steps = z < 0.1 ? 1e5 : 1e3
+  return Math.min(max, Math.max(min, Math.round(z * steps) / steps))
 }
 
 /** Décalage horizontal du contenu quand il est plus étroit que la zone (il est alors centré). */
@@ -127,6 +129,12 @@ export function useZoomPan(scroller: RefObject<HTMLElement | null>, contentWidth
     my ??= el.clientHeight / 2
     const { cx, cy } = pointAt(el, mx, my)
     show(next, cx, cy, mx, my)
+  }
+
+  /** Met le zoom à `next` et place le point (cx, cy) du dessin au milieu de la zone. */
+  const zoomTo = (next: number, cx: number, cy: number) => {
+    const el = scroller.current
+    if (el) show(next, cx, cy, el.clientWidth / 2, el.clientHeight / 2)
   }
 
   /** Revient au zoom de départ sans ancrage (à combiner avec un recentrage). */
@@ -289,5 +297,5 @@ export function useZoomPan(scroller: RefObject<HTMLElement | null>, contentWidth
     },
   }
 
-  return { zoom, zoomRef, zoomAt, resetZoom, panHandlers, view, minZoom }
+  return { zoom, zoomRef, zoomAt, zoomTo, resetZoom, panHandlers, view, minZoom }
 }

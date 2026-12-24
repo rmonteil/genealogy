@@ -39,6 +39,11 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
 - **Lieux et métiers sur les cartes** (`src/lib/cardFacts.ts`) : éteints par défaut, écrits comme sur la fiche, jamais coupés. La carte
   grandit (`cardHeight`, `LayoutNode.h`) : dans l'arbre à l'écran, utiliser `heightOfNode(n)` et non `CARD_H`. Il n'y a pas de champ
   « résidence » : la ligne « Enfants » dit où les enfants sont nés, sans affirmer que la personne y habitait.
+- **Ce que montre l'arbre** (`?vue=`, « Montrer » dans le panneau) : ancêtres et descendants (par défaut), `cousins`, `complet`.
+  Les deux dernières viennent de `familyLayout.ts` et ont un bandeau avec « Quitter cette vue ». Dans l'arbre complet, le dessin
+  part toujours de la personne principale et ne change pas quand on choisit quelqu'un : on s'y repère comme sur une affiche. Vu de
+  loin, c'est un seul SVG (`WholeMap`) : une carte par personne rendrait chaque zoom lent. Pas de pistes, de dates ni de cases
+  « Ajouter » dans ces vues.
 - **Raccourcis d'une personne** (clic droit, appui long, touche Menu) : tout élément qui montre une personne de l'arbre porte
   `{...personTarget(id)}` (`src/lib/personShortcuts.ts`) ; `PersonMenuProvider` écoute pour toute l'application. Une nouvelle
   action s'ajoute dans `personShortcuts`, qui sert aussi au menu ⋮ de la fiche : 6 entrées au plus dans `main`, le reste dans

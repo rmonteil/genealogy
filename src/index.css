@@ -1027,13 +1027,162 @@ dialog[open] {
   min-height: 0;
 }
 
-/* au-dessus du dessin : revenir aux personnes vues avant */
-.tree-stage:has(> .visited-trail) {
+/* au-dessus du dessin : la vue ouverte et comment la quitter, puis les personnes vues avant */
+.tree-stage:has(> .stage-top) {
   grid-template-rows: auto minmax(0, 1fr);
 }
 
-.visited-trail {
+.stage-top {
   grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(4 * var(--s)) calc(8 * var(--s));
+  padding: calc(4 * var(--s)) calc(8 * var(--s)) calc(4 * var(--s)) calc(16 * var(--s));
+  margin-bottom: calc(8 * var(--s));
+  border-radius: var(--md-shape-md);
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+.view-bar p {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(12 * var(--s));
+  margin: 0;
+}
+
+/* Ce que montre l'arbre : trois choix écrits en entier, l'un sous l'autre */
+.view-choice {
+  display: grid;
+  gap: calc(4 * var(--s));
+}
+
+.view-choice button {
+  justify-content: flex-start;
+  gap: calc(8 * var(--s));
+  height: auto;
+  min-height: calc(48 * var(--u));
+  padding: calc(6 * var(--s)) calc(12 * var(--s));
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--md-shape-md);
+  background: transparent;
+  color: var(--md-on-surface);
+  text-align: left;
+  white-space: normal;
+}
+
+.view-choice button.on {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  box-shadow: inset 0 0 0 2px var(--md-primary);
+}
+
+.view-choice button:disabled {
+  color: var(--md-on-surface-variant);
+}
+
+.view-choice small {
+  display: block;
+  font: var(--md-body-small);
+}
+
+.view-choice-mark {
+  flex: none;
+  display: grid;
+  width: calc(20 * var(--u));
+}
+
+/* Arbre complet vu de loin : un contour sur chaque carte, les couleurs seules se perdent à cette taille */
+.map-cards {
+  fill: var(--md-surface-container-highest);
+  stroke: var(--md-outline);
+  stroke-width: calc(var(--line-w) * 0.35);
+}
+
+.map-cards.sex-M {
+  fill: var(--md-primary-container);
+}
+
+.map-cards.sex-F {
+  fill: var(--md-tertiary-container);
+}
+
+/* Arbre complet : titres des familles, renvois de l'une à l'autre, et où est la personne choisie */
+.group-title {
+  position: absolute;
+  height: auto;
+  min-height: 0;
+  padding: 0 0 6px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--md-on-surface);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+  white-space: normal;
+  transform: translateY(-100%);
+}
+
+.follow-button {
+  font-size: 17px;
+}
+
+.unfold-button.follow-button.is-far {
+  border-width: 3px;
+  font-size: 34px;
+}
+
+.person-card.is-repeat {
+  border: 3px double var(--md-outline);
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+}
+
+.you-are-here {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px 4px 8px;
+  border-radius: var(--md-shape-full);
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -100%) scale(var(--k)) translateY(-4px);
+  transform-origin: 50% 100%;
+}
+
+.arrival-ring {
+  position: absolute;
+  border-radius: var(--md-shape-md);
+  outline: 6px solid var(--md-primary);
+  outline-offset: 6px;
+  pointer-events: none;
+  animation: arrival 2.4s ease-out forwards;
+}
+
+@keyframes arrival {
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.visited-trail {
   display: flex;
   gap: calc(8 * var(--s));
   /* 4 px : place du contour au clavier */

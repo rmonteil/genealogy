@@ -31,6 +31,8 @@ export interface LayoutNode {
   repeat?: boolean
   /** grand arbre coupé en groupes : numéro du groupe où la famille de cette personne continue */
   next?: number
+  /** ses parents sont déjà dessinés au-dessus : le renvoi vers la suite se met au-dessous de la carte */
+  nextBelow?: boolean
   /** carte de rappel : numéro du groupe où la personne est dessinée en entier */
   from?: number
   /** ancêtres connus mais repliés au-dessus de cette carte (bouton « déplier ») */

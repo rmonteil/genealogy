@@ -1,5 +1,13 @@
 # Nouveautés
 
+## Prochaine version
+
+Voir les frères et sœurs dans l'arbre
+- **Afficher ses frères et sœurs** : un interrupteur à gauche de l'arbre les place à côté de la personne, les aînés à gauche et les
+  cadets à droite. Il reste allumé quand vous passez à quelqu'un d'autre, et dit combien il y en a avant même de l'allumer.
+- Les **demi-frères et demi-sœurs** portent une étiquette et ne sont reliés qu'à leur propre parent. La fiche le dit aussi.
+- **Clic droit** sur une personne : « Voir ses frères et sœurs ». Marche aussi dans l'arbre par dates et dans « Oncles, tantes et cousins ».
+
 ## 0.14.0
 
 Exporter sans données privées

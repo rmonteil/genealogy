@@ -1,5 +1,5 @@
 import type { BirthYear } from './birthYears'
-import { childrenSorted, orderedParents, partners, type FamilyIndex } from './family'
+import { childrenSorted, orderedParents, partners, siblingGroups, type FamilyIndex } from './family'
 
 export const CARD_W = 240
 export const CARD_H = 136
@@ -94,6 +94,8 @@ export interface LayoutOptions {
   partners?: boolean
   /** personnes dont la branche a été dépliée : UNFOLD_STEP générations de plus au-delà d'elles */
   expanded?: ReadonlySet<string>
+  /** frères et sœurs de la personne centrale, sur sa rangée */
+  siblings?: boolean
   /** pistes à montrer en plus, à la place qu'elles auraient (aucune par défaut) */
   leads?: LeadSlot[]
   /** hauteur de la carte d'une personne ou d'une piste, au moins CARD_H (CARD_H par défaut) */
@@ -157,6 +159,14 @@ export interface DNode {
   children: DNode[]
   x: number
   folded?: boolean
+  /** frère ou sœur relié à un seul des deux parents de la personne centrale */
+  only?: 'father' | 'mother'
+}
+
+/** Frères et sœurs de la personne centrale, du plus proche d'elle au plus éloigné. */
+export interface SiblingRow {
+  left: DNode[]
+  right: DNode[]
 }
 
 /** Les personnes à dessiner autour de `focusId` (sans leur place) : arbre des ancêtres et arbre des descendants. */
@@ -236,7 +246,21 @@ export function buildLineage(index: FamilyIndex, focusId: string, opts: LayoutOp
     return node
   }
   const dRoot = buildD(focusId, 0, 'd', opts.descendants)
-  const drawnLeads = placeLeads(index, aRoot, dRoot, visited, opts.leads ?? [])
+  // aînés à gauche, cadets à droite ; aux deux bouts, ceux du père seul et ceux de la mère seule
+  const siblings: SiblingRow = { left: [], right: [] }
+  const beside = new Set<string>()
+  if (opts.siblings) {
+    const { older, younger, ofFather, ofMother } = siblingGroups(index, focusId)
+    const row = (ids: string[], only?: DNode['only']) =>
+      ids.filter((id) => !visited.has(id)).map((id): DNode => ({ key: `f${id}`, personId: id, gen: 0, partners: [], children: [], x: 0, only }))
+    siblings.left = [...row(older).reverse(), ...row(ofFather, 'father').reverse()]
+    siblings.right = [...row(younger), ...row(ofMother, 'mother')]
+    for (const n of [...siblings.left, ...siblings.right]) beside.add(n.personId!)
+    // pas de case vide entre la personne et ses cadets (« Ajouter un proche » reste au clic droit et sur la fiche)
+    if (siblings.right.length) dRoot.partners = dRoot.partners.filter((p) => !p.placeholder)
+  }
+  for (const id of beside) visited.add(id)
+  const drawnLeads = placeLeads(index, aRoot, dRoot, visited, beside, opts.leads ?? [])
 
   /** personnes repliées au-delà de `id` (ses ancêtres ou ses descendants pas encore dessinés) */
   const hidden = (id: string, next: Map<string, string[]>) => {
@@ -252,22 +276,22 @@ export function buildLineage(index: FamilyIndex, focusId: string, opts: LayoutOp
   }
   const foldedUp = (n: ANode) => Boolean(n.folded && n.personId && index.parentsOf.has(n.personId))
   const foldedDown = (n: DNode) => Boolean(n.folded && n.personId && index.childrenOf.has(n.personId))
-  return { aRoot, dRoot, hidden, foldedUp, foldedDown, drawnLeads }
+  return { aRoot, dRoot, siblings, hidden, foldedUp, foldedDown, drawnLeads }
 }
 
 /**
  * Glisse les pistes à leur place, une fois les vraies personnes placées : parents proposés au-dessus,
  * conjoints à droite, enfants en dessous. Une piste ne déplace ni ne remplace personne (seulement la
  * case « Ajouter le père » dont elle prend la place). Renvoie celles dont les deux personnes sont
- * déjà dessinées : il ne leur faut qu'un trait.
+ * déjà dessinées : il ne leur faut qu'un trait. `beside` : frères et sœurs, autour de qui rien ne se place.
  */
-function placeLeads(index: FamilyIndex, aRoot: ANode, dRoot: DNode, visited: Set<string>, leads: LeadSlot[]): LeadSlot[] {
+function placeLeads(index: FamilyIndex, aRoot: ANode, dRoot: DNode, visited: Set<string>, beside: Set<string>, leads: LeadSlot[]): LeadSlot[] {
   if (!leads.length) return []
   const drawn = leads.filter((l) => l.personId && visited.has(l.personId) && visited.has(l.subjectId))
   const bySubject = new Map<string, LeadSlot[]>()
   for (const lead of leads) {
     if (drawn.includes(lead)) continue
-    const l = lead.personId && visited.has(lead.personId) ? flip(index, lead) : lead
+    const l = lead.personId && visited.has(lead.personId) && !beside.has(lead.personId) ? flip(index, lead) : lead
     bySubject.set(l.subjectId, [...(bySubject.get(l.subjectId) ?? []), l])
   }
   const of = (id: string | undefined, relation: LeadSlot['relation']) => (bySubject.get(id ?? '') ?? []).filter((l) => l.relation === relation)
@@ -329,7 +353,7 @@ function join(c: LayoutNode, p: LayoutNode): LayoutEdge['points'] {
  * ancêtres au-dessus (en éventail), conjoints à droite, descendants en dessous.
  */
 export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutOptions): TreeLayout {
-  const { aRoot, dRoot, hidden, foldedUp, foldedDown, drawnLeads } = buildLineage(index, focusId, opts)
+  const { aRoot, dRoot, siblings, hidden, foldedUp, foldedDown, drawnLeads } = buildLineage(index, focusId, opts)
 
   // placement compact : chaque branche se glisse au plus près de sa voisine, génération par génération
   // une branche repliée garde la place d'une carte au-dessus d'elle pour son bouton « déplier »
@@ -380,6 +404,8 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
   }
   growA(aRoot)
   growD(dRoot)
+  const beside = [...siblings.left, ...siblings.right]
+  for (const s of beside) grow(0, s)
   const rowTops = new Map<number, number>()
   let bottomRow = 0
   for (let row = -aTop, y = 0; row <= dBottom; row++) {
@@ -492,6 +518,21 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
     }
   }
   walkD(dRoot)
+
+  // frères et sœurs : sur la rangée de la personne, hors de la place des descendants (rien d'autre n'y est)
+  siblings.left.forEach((s, i) => (s.x = aRoot.x - (i + 1) * SLOT))
+  siblings.right.forEach((s, i) => (s.x = aRoot.x + (dRoot.partners.length + i + 1) * SLOT))
+  const rowTop = yOfD(0)
+  const busY = beside.length ? (rowTop + (rowTops.get(-1) ?? 0) + rowH(-1)) / 2 : 0
+  const bus = busSpan(aRoot, beside)
+  for (const s of beside) {
+    nodes.push({ key: s.key, x: s.x, y: rowTop, h: heightOf(s), generation: 0, personId: s.personId })
+    // un seul parent commun : un trait à part, au-dessus de l'autre, ou au-dessous s'il devait le traverser
+    const lane = !s.only ? busY : busY + (beside.some((o) => o.only === s.only && o.x >= bus[0] && o.x <= bus[1]) ? LANE : -LANE)
+    for (const p of siblingParents(index, aRoot, s)) {
+      edges.push(siblingEdge(s, p, rowTop, lane, yOfA(1) + heightOf(p)))
+    }
+  }
   linkDrawnTwice(index, nodes, edges)
   linkLeads(drawnLeads, nodes, edges)
 
@@ -507,6 +548,26 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
     persons: nodes.filter((n) => n.personId).length,
     generations: generationsOf(nodes),
   }
+}
+
+/** écart entre le trait des frères et sœurs et celui d'un demi-frère */
+const LANE = 14
+
+/** Ceux des parents dessinés au-dessus de la personne centrale qui sont aussi ceux de son frère ou de sa sœur. */
+export const siblingParents = (index: FamilyIndex, aRoot: ANode, s: DNode) =>
+  aRoot.parents.filter((p) => p.personId && index.parentsOf.get(s.personId!)!.includes(p.personId))
+
+/** Bouts du trait commun aux enfants des deux parents. */
+function busSpan(aRoot: ANode, siblings: DNode[]): [number, number] {
+  const xs = [aRoot, ...aRoot.parents, ...siblings.filter((s) => !s.only)].map((n) => n.x)
+  return [Math.min(...xs), Math.max(...xs)]
+}
+
+/** Trait d'un frère ou d'une sœur à un parent, avec son coude à la hauteur `y`. */
+export function siblingEdge(s: DNode, p: ANode, top: number, y: number, parentBottom: number): LayoutEdge {
+  // à part du trait commun : vers la gauche pour le père, vers la droite pour la mère
+  const px = p.x + (s.only === 'father' ? -SECOND_SHIFT : s.only === 'mother' ? SECOND_SHIFT : 0)
+  return { key: `f${p.key}|${s.personId}`, kind: 'parent', persons: [s.personId!, p.personId!], points: elbow(s.x, top, px, parentBottom, y), box: [0, 0, 0, 0] }
 }
 
 /** décalage des traits « second », pour ne pas les confondre avec ceux du même enfant ou du même parent */

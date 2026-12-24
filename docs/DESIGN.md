@@ -46,6 +46,10 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
   part toujours de la personne principale et ne change pas quand on choisit quelqu'un : on s'y repère comme sur une affiche. Vu de
   loin, c'est un seul SVG (`WholeMap`) : une carte par personne rendrait chaque zoom lent. Pas de pistes, de dates ni de cases
   « Ajouter » dans ces vues.
+- **Frères et sœurs** (`siblings` dans `layout.ts` et `timeLayout.ts`, `siblingGroups` dans `family.ts`) : ceux de la personne au centre
+  seulement, sinon l'arbre devient illisible ; pour ceux d'un ancêtre, on le met au centre et l'interrupteur reste allumé. Aînés à gauche,
+  cadets à droite du conjoint, demi-frères aux deux bouts avec leur propre trait. « Demi- » n'est écrit que si les deux parents sont
+  connus des deux côtés. La case « Ajouter un conjoint » s'efface quand il y a des cadets.
 - **Raccourcis d'une personne** (clic droit, appui long, touche Menu) : tout élément qui montre une personne de l'arbre porte
   `{...personTarget(id)}` (`src/lib/personShortcuts.ts`) ; `PersonMenuProvider` écoute pour toute l'application. Une nouvelle
   action s'ajoute dans `personShortcuts`, qui sert aussi au menu ⋮ de la fiche : 6 entrées au plus dans `main`, le reste dans

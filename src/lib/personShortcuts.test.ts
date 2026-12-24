@@ -62,6 +62,24 @@ describe('raccourcis d’une personne', () => {
     expect(showCousins).toHaveBeenCalled()
   })
 
+  it('propose les frères et sœurs quand il y en a, sans dépasser six entrées', () => {
+    const showSiblings = vi.fn()
+    expect(labels({ showSiblings }).main).not.toContain('Voir ses frères et sœurs')
+    const link = (parent_id: string, child_id: string) => ({ tree_id: 't', parent_id, child_id })
+    const wide = buildIndex({
+      persons: [person('gp', 'M'), person('oncle', 'M'), person('soeur', 'F'), ...persons],
+      parentLinks: [link('gp', 'pere'), link('gp', 'oncle'), link('pere', 'moi'), link('pere', 'soeur')],
+      unions: [],
+    })
+    const own = { index: wide, showSiblings }
+    expect(labels(own).main).toEqual(['Voir sa fiche', 'Voir dans l’arbre', 'Voir ses frères et sœurs', 'Voir ses lignées', 'Ajouter un proche', 'Modifier'])
+    const full = labels({ ...own, showCousins: vi.fn(), leads: 1, showLeads: vi.fn() })
+    expect(full.main).toHaveLength(6)
+    expect(full.more.slice(0, 3)).toEqual(['Modifier', 'Voir ses lignées', 'Ajouter des documents'])
+    personShortcuts(context(own)).main[2].onSelect!()
+    expect(showSiblings).toHaveBeenCalled()
+  })
+
   it('depuis l’arbre complet, propose la vue habituelle, même pour la personne au centre', () => {
     expect(labels({ pathname: '/arbre/t', centerId: 'moi', otherView: true }).main).toContain('Voir ses ancêtres et descendants')
   })

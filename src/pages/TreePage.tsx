@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import AddRelativeDialog from '../components/AddRelativeDialog'
 import Avatar from '../components/Avatar'
@@ -18,7 +18,8 @@ import { useChangePreview } from '../components/ChangePreview'
 import { birthYears } from '../lib/birthYears'
 import { factsOf, type CardFact } from '../lib/cardFacts'
 import { newId } from '../lib/changes'
-import { familyName, fullName, lifeSpan, unclesAndCousins, yearOf } from '../lib/family'
+import { familyName, fullName, halfSiblingText, isHalfSibling, lifeSpan, siblings, unclesAndCousins, yearOf } from '../lib/family'
+import type { FamilyIndex } from '../lib/family'
 import { computeCousins, computeWhole } from '../lib/familyLayout'
 import { CARD_H, CARD_W, ROW, V_GAP, computeLayout, heightOfNode, openingAncestors, type LayoutEdge, type LayoutNode, type LeadSlot, type PlaceholderKind, type TreeLayout } from '../lib/layout'
 import { leadsAbout, leadSlots, type Lead } from '../lib/leads'
@@ -27,7 +28,7 @@ import { trailTo, useTrail } from '../lib/navigation'
 import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import { listTrees } from '../lib/api'
-import { cardZoom, getShowLeads, getShownFacts, getTreeArrangement, setShowLeads, setShownFacts, setTreeArrangement, type TreeArrangement } from '../lib/preferences'
+import { cardZoom, getShowLeads, getShowSiblings, getShownFacts, getTreeArrangement, onShowSiblings, setShowLeads, setShowSiblings, setShownFacts, setTreeArrangement, type TreeArrangement } from '../lib/preferences'
 import { perTree } from '../lib/perTree'
 import { computeTimeLayout, tickStep, ticks } from '../lib/timeLayout'
 import { intersects, offsetX, useZoomPan, visibleRect } from '../lib/useZoomPan'
@@ -55,14 +56,24 @@ type TreeView = 'lignee' | 'cousins' | 'complet'
 let lastWhole: { index: object; key: string; layout: TreeLayout } | null = null
 let wholeZoom: { treeId: string; zoom: number } | null = null
 
+/** « 1 frère », « 2 sœurs » */
+function some(list: Person[], him: string, her: string) {
+  const women = list.filter((p) => p.sex === 'F').length
+  const men = list.length - women
+  return [men > 0 && `${men} ${him}${men > 1 ? 's' : ''}`, women > 0 && `${women} ${her}${women > 1 ? 's' : ''}`].filter((t) => t !== false)
+}
+
 /** « 2 oncles, 3 tantes, 1 cousin, 4 cousines » */
 function countRelatives(people: { uncles: Person[]; cousins: Person[] }): string {
-  const some = (list: Person[], him: string, her: string) => {
-    const women = list.filter((p) => p.sex === 'F').length
-    const men = list.length - women
-    return [men > 0 && `${men} ${him}${men > 1 ? 's' : ''}`, women > 0 && `${women} ${her}${women > 1 ? 's' : ''}`]
-  }
-  return [...some(people.uncles, 'oncle', 'tante'), ...some(people.cousins, 'cousin', 'cousine')].filter(Boolean).join(', ')
+  return [...some(people.uncles, 'oncle', 'tante'), ...some(people.cousins, 'cousin', 'cousine')].join(', ')
+}
+
+/** « 1 frère, 2 sœurs, 1 demi-frère » */
+function countSiblings(index: FamilyIndex, id: string): string {
+  const all = siblings(index, id)
+  const people = (half: boolean) => all.filter((s) => isHalfSibling(index, id, s) === half).map((s) => index.byId.get(s)!)
+  const known = [...some(people(false), 'frère', 'sœur'), ...some(people(true), 'demi-frère', 'demi-sœur')]
+  return known.length ? `${known.join(', ')}.` : 'Aucun connu pour cette personne.'
 }
 
 const ARRANGEMENTS: Array<{ value: TreeArrangement; label: string }> = [
@@ -125,6 +136,8 @@ export default function TreePage() {
     const people = (ids: string[]) => ids.map((id) => index.byId.get(id)!)
     return { uncles: people(uncles), cousins: people(cousins) }
   }, [index, focusId])
+  // frères et sœurs de la personne au centre, sur sa rangée
+  const withSiblings = useSyncExternalStore(onShowSiblings, getShowSiblings)
   const asked = params.get('vue')
   const treeView: TreeView = asked === 'complet' ? 'complet' : asked === 'cousins' && near.uncles.length > 0 ? 'cousins' : 'lignee'
   const byDates = arrangement === 'dates' && treeView === 'lignee'
@@ -165,11 +178,11 @@ export default function TreePage() {
   const special = useMemo(() => {
     if (treeView === 'lignee' || !focusId) return null
     const heightOf = cards ? (id: string) => cards(index.byId.get(id)!).height : undefined
-    if (treeView === 'cousins') return computeCousins(index, focusId, heightOf)
+    if (treeView === 'cousins') return computeCousins(index, focusId, heightOf, withSiblings)
     const key = JSON.stringify([anchorId, stage, shownFacts])
     if (lastWhole?.index !== index || lastWhole.key !== key) lastWhole = { index, key, layout: computeWhole(index, anchorId, stage, heightOf, 20 * cardZoom()) }
     return lastWhole.layout
-  }, [treeView, index, treeView === 'complet' ? anchorId : focusId, stage, cards, shownFacts])
+  }, [treeView, index, treeView === 'complet' ? anchorId : focusId, stage, cards, shownFacts, withSiblings])
   const layout = useMemo(() => {
     if (!focusId) return null
     if (special) return focusOn(special, focusId)
@@ -177,6 +190,7 @@ export default function TreePage() {
       ancestors: unfoldAll ? Infinity : ancestors,
       descendants: unfoldAll ? Infinity : DESCENDANTS,
       expanded,
+      siblings: withSiblings,
       leads: leadSlots(leads, years),
       heightOf: cards
         ? (n: { personId?: string; lead?: LeadSlot }) => {
@@ -187,7 +201,7 @@ export default function TreePage() {
         : undefined,
     }
     return (years && computeTimeLayout(index, focusId, opts, years)) ?? computeLayout(index, focusId, { ...opts, placeholders: canEdit })
-  }, [index, focusId, canEdit, expanded, unfoldAll, ancestors, years, leads, leadById, cards, special])
+  }, [index, focusId, canEdit, expanded, unfoldAll, ancestors, years, leads, leadById, cards, special, withSiblings])
   // une branche dépliée reste sous le doigt : on retient où était sa carte à l'écran
   const keepInPlace = useRef<{ personId: string; sx: number; sy: number } | null>(null)
 
@@ -275,6 +289,7 @@ export default function TreePage() {
   const shownView = useRef<TreeView | null>(null)
   /** dernière personne au centre, et dernier appui sur « Recentrer » */
   const centered = useRef('')
+  const hadSiblings = useRef(withSiblings)
   // recentre la vue sur la personne choisie (ou garde en place la branche qu'on vient de déplier)
   useLayoutEffect(() => {
     const el = scroller.current
@@ -285,6 +300,27 @@ export default function TreePage() {
     const wanted = `${focusId} ${recenter}`
     const moved = centered.current !== wanted
     centered.current = wanted
+    // on vient de demander ses frères et sœurs (interrupteur ou clic droit) : ils doivent se voir, avec les parents
+    const frame = treeView === 'lignee' && ((withSiblings && !hadSiblings.current) || (moved && params.has('fratrie')))
+    hadSiblings.current = withSiblings
+    if (frame && focusId) {
+      const kin = new Set([focusId, ...siblings(index, focusId), ...(index.parentsOf.get(focusId) ?? [])])
+      const shown = layout.nodes.filter((n) => n.personId && kin.has(n.personId))
+      const [l, r] = [Math.min(...shown.map((n) => n.x)) - CARD_W / 2, Math.max(...shown.map((n) => n.x)) + CARD_W / 2]
+      const [t, b] = [Math.min(...shown.map((n) => n.y)), Math.max(...shown.map((n) => n.y + heightOfNode(n)))]
+      const base = before ? z : cardZoom()
+      const fit = Math.min(base, (el.clientWidth - 32) / (r - l), (el.clientHeight - 32) / (b - t))
+      keepInPlace.current = null
+      const readable = Math.min(base, 0.75 * cardZoom())
+      if (fit >= readable) return zoomTo(fit, (l + r) / 2, (t + b) / 2)
+      // une grande fratrie dépasse : les noms restent lisibles, et l'on voit au moins la personne et le plus proche
+      const far = (n: LayoutNode) => Math.abs(n.x - layout.focusX)
+      const next = shown.filter((n) => n.generation === 0 && !n.isFocus).sort((a, b) => far(a) - far(b))[0] as LayoutNode | undefined
+      const away = next ? far(next) : 0
+      const zoomed = next ? Math.max(0.5, Math.min(readable, (el.clientWidth - 16) / (away + CARD_W))) : readable
+      const seen = !next || 2 * away + CARD_W <= el.clientWidth / zoomed
+      return zoomTo(zoomed, seen ? layout.focusX : (layout.focusX + next.x) / 2, layout.focusY)
+    }
     if (before !== treeView && (before || treeView !== 'lignee')) {
       keepInPlace.current = null
       const [fx, fy] = [layout.focusX, layout.focusY + CARD_H / 2]
@@ -367,6 +403,10 @@ export default function TreePage() {
     setShowLeads(on)
     setShow(on)
     if (onlyHers) navigate({ search: `?p=${focusId}` }, { replace: true, state: location.state })
+  }
+  const toggleSiblings = (on: boolean) => {
+    if (!on || treeView === 'cousins') hold(focusId!)
+    setShowSiblings(on)
   }
   /** Lieux ou métiers sur les cartes : elles changent de hauteur, celle du milieu de l'écran ne bouge pas. */
   const toggleFacts = (change: Partial<typeof shownFacts>) => {
@@ -517,6 +557,18 @@ export default function TreePage() {
               ))}
             </div>
           </div>
+
+          {treeView !== 'complet' && (
+            <div className="tree-leads">
+              <label className="switch-row">
+                <span>Afficher ses frères et sœurs</span>
+                <input type="checkbox" role="switch" className="switch" checked={withSiblings} onChange={(e) => toggleSiblings(e.target.checked)} />
+              </label>
+              <p className="supporting-text">
+                {firstName || fullName(focus)} : {countSiblings(index, focus.id)}
+              </p>
+            </div>
+          )}
 
           {treeView === 'lignee' && <div className="tree-arrangement">
             <p className="supporting-text" id="arrangement-label">Ranger l’arbre par</p>
@@ -757,6 +809,7 @@ export default function TreePage() {
                       person={index.byId.get(n.personId!)!}
                       probable={probable.has(n.personId!)}
                       detail={detail}
+                      half={withSiblings && treeView !== 'complet' && n.generation === 0 && isHalfSibling(index, focus.id, n.personId!)}
                       facts={cards?.(index.byId.get(n.personId!)!).facts}
                       onPick={onPick}
                       onUnfold={onUnfold}
@@ -857,6 +910,7 @@ const NodeCard = memo(function NodeCard({
   person: p,
   probable,
   detail,
+  half,
   facts,
   onPick,
   onUnfold,
@@ -866,6 +920,8 @@ const NodeCard = memo(function NodeCard({
   person: Person
   probable: boolean
   detail: CardDetail
+  /** demi-frère ou demi-sœur de la personne centrale */
+  half?: boolean
   facts?: CardFact[]
   onPick: (n: LayoutNode) => void
   onUnfold: (n: LayoutNode) => void
@@ -876,6 +932,7 @@ const NodeCard = memo(function NodeCard({
     <>
       <PersonCard person={p} focus={n.isFocus} probable={probable} detail={detail} dating={n.dating} facts={facts} repeat={n.repeat} style={cardStyle(n)} onClick={() => onPick(n)} />
       {n.repeat && !far && <span className="dating-tag" style={{ left: n.x - CARD_W / 2 + 8, top: n.y - 12 }}>Aussi ailleurs : y aller</span>}
+      {half && !far && <span className="dating-tag" style={{ left: n.x + CARD_W / 2 - 8, top: n.y - 12, transform: 'translateX(-100%)' }}>{halfSiblingText(p)}</span>}
       {n.next && detail !== 'dot' && (
         <button
           className={`unfold-button follow-button${far ? ' is-far' : ''}`}

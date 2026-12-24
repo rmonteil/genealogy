@@ -31,6 +31,8 @@ L'application trouve donc les lignes elle-même.
 - **Mots** : plusieurs découpages de la ligne sont cherchés d'après la longueur des mots et les blancs. Un mot n'est montré
   que si tous les découpages vraisemblables concordent et qu'un vrai blanc l'entoure ; sinon seule sa ligne l'est, et
   l'écran le dit. Sur quatre écritures annotées à la main, un tiers des mots a une place, presque toujours la bonne.
+- Deuxième essai réel (24/12/2026, six actes) : Claude donne le bon numéro presque partout, et se tait quand l'étiquette est loin.
+  Points faibles : écritures très penchées ou serrées, lignes courbes (coupées en morceaux), signatures.
 - Essais à la main : `essai_consigne` puis `essai_place` (tests ignorés de `reading.rs`).
 
 ## Comment ça marche

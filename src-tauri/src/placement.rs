@@ -118,8 +118,7 @@ impl Ink {
     /// Encre de bandes verticales de largeur `sw`, ligne de points par ligne de points.
     fn strips(&self, xs: &[usize], sw: usize) -> Vec<Vec<f32>> {
         let mut out = vec![vec![0f32; self.h]; xs.len()];
-        for y in 0..self.h {
-            let row = &self.v[y * self.w..(y + 1) * self.w];
+        for (y, row) in self.v.chunks(self.w.max(1)).enumerate() {
             for (c, &x) in xs.iter().enumerate() {
                 out[c][y] = row[x..x + sw].iter().sum::<f32>() / sw as f32;
             }
@@ -299,6 +298,22 @@ fn column_lines(ink: &Ink, p: f32, x0: usize, x1: usize) -> Vec<[f32; 5]> {
         let inked: Vec<usize> = (0..cols.len()).filter(|&i| cols[i] > least).collect();
         // un blanc de deux hauteurs sépare deux textes (une signature à droite de l'acte, par exemple)
         for run in inked.chunk_by(|a, b| b - a <= (p * 2.0) as usize) {
+            // une tache ou le grain du papier, plus pâles que l'écriture, ne commencent ni ne finissent une ligne
+            let mut bits: &[&[usize]] = &run.chunk_by(|a, b| b - a <= (p * 0.5) as usize).collect::<Vec<_>>();
+            let pale = |bit: &[usize]| bit.iter().map(|&i| cols[i]).sum::<f32>() < 0.6 * usual * bit.len() as f32;
+            while let [first, rest @ ..] = bits {
+                if rest.is_empty() || !pale(first) {
+                    break;
+                }
+                bits = rest;
+            }
+            while let [rest @ .., last] = bits {
+                if rest.is_empty() || !pale(last) {
+                    break;
+                }
+                bits = rest;
+            }
+            let run = bits.concat();
             let (a, b) = (run[0], run[run.len() - 1]);
             let mean = cols[a..=b].iter().sum::<f32>() / (b - a + 1) as f32;
             if ((b - a) as f32) < p * 0.8 || mean < 0.5 * usual || (run.len() as f32) < 0.45 * (b - a + 1) as f32 {
@@ -308,6 +323,21 @@ fn column_lines(ink: &Ink, p: f32, x0: usize, x1: usize) -> Vec<[f32; 5]> {
             parts.push([a, height_at(l, a), b, height_at(l, b), p]);
         }
     }
+    // une longue suite de travers, à côté de lignes qui vont toutes dans un autre sens, saute d'une ligne à l'autre
+    let slope = |l: &[f32; 5]| (l[3] - l[1]) / (l[2] - l[0]);
+    let long: Vec<[f32; 5]> = parts.iter().filter(|l| l[2] - l[0] > 6.0 * p).copied().collect();
+    parts.retain(|s| {
+        let mut close: Vec<(f32, f32)> = long
+            .iter()
+            .filter(|k| *k != s && s[2].min(k[2]) - s[0].max(k[0]) > 0.5 * (s[2] - s[0]))
+            .map(|k| ((height_at(k, (s[0] + s[2]) / 2.0) - (s[1] + s[3]) / 2.0).abs(), slope(k)))
+            .filter(|k| k.0 < 3.0 * p)
+            .collect();
+        close.sort_by(|a, b| a.0.total_cmp(&b.0));
+        close.truncate(5);
+        let lean = percentile(&close.iter().map(|k| k.1).collect::<Vec<_>>(), 0.5);
+        s[2] - s[0] <= 6.0 * p || close.len() < 3 || (slope(s) - lean).abs() < 0.07
+    });
     // deux suites sur la même écriture : garder la plus longue
     parts.sort_by(|a, b| (b[2] - b[0]).total_cmp(&(a[2] - a[0])));
     let mut kept: Vec<[f32; 5]> = Vec::new();
@@ -447,6 +477,15 @@ impl Page {
             }
             parts.push(*self.lines.get(n.checked_sub(1)?)?);
         }
+        // un morceau pris dans l'étendue d'un autre n'ajoute rien
+        parts.sort_by(|a, b| (b[2] - b[0]).total_cmp(&(a[2] - a[0])));
+        let mut wide: Vec<[f32; 5]> = Vec::new();
+        for s in parts {
+            if !wide.iter().any(|k| s[0] >= k[0] - k[4] && s[2] <= k[2] + k[4]) {
+                wide.push(s);
+            }
+        }
+        let mut parts = wide;
         parts.sort_by(|a, b| a[0].total_cmp(&b[0]));
         let (first, last) = (*parts.first()?, *parts.last()?);
         // des morceaux qui ne sont pas à la même hauteur ne font pas une ligne

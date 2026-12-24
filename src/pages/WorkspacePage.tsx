@@ -1,3 +1,4 @@
+import LongText from '../components/LongText'
 import { useChangePreview } from '../components/ChangePreview'
 import { useChanged } from '../lib/dialogs'
 import { previewValidateHypothesis } from '../lib/changes'
@@ -286,7 +287,7 @@ function FindCard({ find, hypothesis, onEdit, onAttach, onChanged }: { find: Fin
           <span>Ouvrir le document</span>
         </button>
       )}
-      {find.content && <p className="prose">{find.content}</p>}
+      {find.content && <LongText text={find.content} fold={600} />}
       {find.url && (
         <button className="text ws-url" onClick={() => openLink(find.url).catch((e: Error) => snackbar(e.message))}>
           <Icon name="open" />
@@ -667,7 +668,7 @@ function HypothesisCard({
       {h.notes && (
         <>
           <h3 className="ws-subtitle">Ce qu’il manque pour trancher</h3>
-          <p className="prose">{h.notes}</p>
+          <LongText text={h.notes} fold={600} />
         </>
       )}
 
@@ -693,7 +694,7 @@ function HypothesisCard({
                     {dismissed.reason}
                   </p>
                 )}
-                {c.arguments && <p className="prose">{c.arguments}</p>}
+                {c.arguments && <LongText text={c.arguments} fold={600} />}
               </div>
               <div className="ws-candidate-actions">
                 {dismissed ? (

@@ -1,3 +1,4 @@
+import LongText from '../components/LongText'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useChangePreview } from '../components/ChangePreview'
@@ -137,7 +138,7 @@ export default function SourcesPage() {
                 </button>
                 {isOpen && (
                   <div className="source-body">
-                    {s.notes && <p className="prose">{s.notes}</p>}
+                    {s.notes && <LongText text={s.notes} fold={600} />}
                     <ul className="source-citations">
                       {cites.map((c) => (
                         <li key={c.id}>

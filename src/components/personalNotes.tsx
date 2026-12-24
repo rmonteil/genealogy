@@ -6,6 +6,7 @@ import { useTree } from '../lib/TreeContext'
 import type { Person } from '../lib/types'
 import { useChangePreview } from './ChangePreview'
 import Icon from './Icon'
+import LongText from './LongText'
 import Modal from './Modal'
 
 /**
@@ -53,7 +54,7 @@ export default function PersonalNotes({ person }: { person: Person }) {
         )}
       </div>
       {error && <p className="error-text" role="alert">Impossible de lire vos notes : {error}</p>}
-      {text && <p className="prose">{text}</p>}
+      {text && <LongText key={person.id} text={text} fold={600} />}
       <p className="supporting-text private-note">
         <Icon name="visibility-off" size={18} /> Pour vous seulement. Seule la sauvegarde complète les contient.
       </p>

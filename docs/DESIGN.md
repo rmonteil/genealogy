@@ -62,6 +62,9 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
 - **Lire un acte** (`src/components/ActReader.tsx`) : image et texte côte à côte, l'un sous l'autre sur un téléphone tenu droit. Un repère
   dont la place n'est pas sûre n'est pas montré : la ligne entière l'est, et l'écran le dit. Tout ce qui marche au survol marche aussi au
   toucher et au clavier. Voir `docs/LECTURE-ACTES.md`.
+- **Longs textes** (`src/components/LongText.tsx`, règles dans `src/lib/longText.ts`) : tout texte libre de l'arbre passe par `<LongText>`,
+  jamais dans un `<p>` brut. Il découpe pour l'affichage sans rien enregistrer ni perdre un mot (un test le vérifie). `fold` montre le
+  début puis la liste des parties ; sans `fold`, tout est affiché ; `paper` pour un rapport imprimé (adresses entières).
 - **Images** : `thumbnailUrl` dans les listes et les cartes, l'original seulement dans la visionneuse.
 - **Choix exclusif** : `.segmented` ; filtres : `.chip` ; listes : `.list` > `.list-item`.
 

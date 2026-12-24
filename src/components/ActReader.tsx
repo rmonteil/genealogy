@@ -1,3 +1,4 @@
+import LongText from './LongText'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react'
 import { claudeStatus, correctReading, isSite, listDocumentReadings, readDocumentWithClaude, setReadingStatus, translateWithClaude, type DocumentReading, type Zone } from '../lib/api'
 import { correctedLayout, lineShape, parseDescription, parseLayout, parseReading, proposals, replaceInReading, translateReading, withTranslation, wordSpan, type Line, type Word } from '../lib/actText'
@@ -554,8 +555,8 @@ export default function ActReader({ doc, src, canEdit, translated = false, onClo
               </>
             ) : modern || (text.clear && !foreign) ? (
               <div className="act-modern">
-                {modern && <p>{modern}</p>}
-                {text.clear && <><h3>En résumé</h3><p>{text.clear}</p></>}
+                {modern && <LongText text={modern} />}
+                {text.clear && <><h3>En résumé</h3><LongText text={text.clear} /></>}
                 <p className="supporting-text">
                   {foreign ? `Traduit par Claude d’après la transcription${fromCard ? ' de la fiche' : ''}` : 'Écrit par Claude d’après sa lecture'} : en cas de doute, c’est l’acte qui compte.
                 </p>
@@ -574,7 +575,7 @@ export default function ActReader({ doc, src, canEdit, translated = false, onClo
               )
             )}
             {tab === 'francais' && text.clear && foreign && !modern && (
-              <div className="act-modern"><h3>En résumé</h3><p>{text.clear}</p></div>
+              <div className="act-modern"><h3>En résumé</h3><LongText text={text.clear} /></div>
             )}
             {foreign && !busy && readings && claude && canEdit && !text.modern && !fromCard && (
               <div className="act-actions">

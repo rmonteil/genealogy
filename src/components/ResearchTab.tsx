@@ -1,3 +1,4 @@
+import LongText from './LongText'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { claudeStatus, openLink } from '../lib/api'
@@ -205,7 +206,7 @@ function RunCard({ run, latest, onAgain, onKept }: { run: ResearchRun; latest: b
       {run.error && <p className="error-text">{run.error}</p>}
       {f && (
         <>
-          <p className="prose">{f.summary}</p>
+          <LongText text={f.summary} />
           <details className="ia-details" open={latest}>
             <summary>{found ? `Ce qui a été trouvé (${found})` : 'Où chercher ensuite'}</summary>
             <div className="ws-list">

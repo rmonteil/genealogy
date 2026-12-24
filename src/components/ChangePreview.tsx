@@ -1,3 +1,4 @@
+import LongText from './LongText'
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
 import { applyOps, describeRows, GROUP_FROM, groupLines, previewOps, undoChanges, type Applied, type ChangeLine, type Op, type RowChange, type UndoPreview } from '../lib/changes'
 import { useTree } from '../lib/TreeContext'
@@ -230,6 +231,9 @@ function ChangeLines({ lines, foldAdded }: { lines: ChangeLine[]; foldAdded?: bo
   )
 }
 
+/** une date ou un nom tel quel ; un long texte mis en forme, son début d'abord */
+const Value = ({ text }: { text: string }) => (text.length > 300 ? <LongText text={text} fold={400} /> : text)
+
 function ChangeFields({ line: l }: { line: ChangeLine }) {
   return (
     <table className="change-fields">
@@ -246,8 +250,8 @@ function ChangeFields({ line: l }: { line: ChangeLine }) {
         {l.fields.map((f) => (
           <tr key={f.label}>
             <th scope="row">{f.label}</th>
-            {l.kind !== 'add' && <td className={f.before ? 'before' : 'before empty'}>{f.before || <em>(vide)</em>}</td>}
-            <td className="after">{f.after || <em>(vide)</em>}</td>
+            {l.kind !== 'add' && <td className={f.before ? 'before' : 'before empty'}>{f.before ? <Value text={f.before} /> : <em>(vide)</em>}</td>}
+            <td className="after">{f.after ? <Value text={f.after} /> : <em>(vide)</em>}</td>
           </tr>
         ))}
       </tbody>

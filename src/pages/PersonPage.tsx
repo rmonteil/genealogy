@@ -4,6 +4,7 @@ import Avatar from '../components/Avatar'
 import { DocumentGrid } from '../components/documents'
 import { REASON_ICONS, useRemarkables } from '../components/highlights'
 import Icon from '../components/Icon'
+import LongText from '../components/LongText'
 import Menu, { type MenuItem } from '../components/Menu'
 import Modal from '../components/Modal'
 import PersonalNotes from '../components/personalNotes'
@@ -51,7 +52,6 @@ export default function PersonPage() {
   const actions = usePersonActions()
   const shortcuts = usePersonShortcuts(personId)
   const [editUnion, setEditUnion] = useState<Union | null>(null)
-  const [storyOpen, setStoryOpen] = useState(false)
   const person = personId ? index.byId.get(personId) : undefined
   const treeUrl = `/arbre/${data.tree.id}`
 
@@ -209,12 +209,7 @@ export default function PersonPage() {
         {person.notes && (
           <section>
             <h3 className="section-title">Son histoire</h3>
-            <p className={storyOpen ? 'prose' : 'prose clamp'}>{person.notes}</p>
-            {person.notes.length > 300 && (
-              <button className="text" onClick={() => setStoryOpen(!storyOpen)}>
-                {storyOpen ? 'Moins' : 'Plus'}
-              </button>
-            )}
+            <LongText key={person.id} text={person.notes} fold={600} />
           </section>
         )}
 

@@ -1,6 +1,6 @@
 # Nouveautés
 
-## Prochaine version
+## 0.15.0
 
 Voir les frères et sœurs dans l'arbre
 - **Afficher ses frères et sœurs** : un interrupteur à gauche de l'arbre les place à côté de la personne, les aînés à gauche et les

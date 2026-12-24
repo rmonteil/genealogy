@@ -5,7 +5,7 @@ import Avatar from '../components/Avatar'
 import Icon from '../components/Icon'
 import { LEAD_HELP, LeadCard, LeadChip, LeadDialog, LeadListDialog, LeadTag, useLeads } from '../components/leads'
 import type { IconName } from '../components/icons'
-import PersonCard, { DatingTag } from '../components/PersonCard'
+import PersonCard, { cardHeight, DatingTag } from '../components/PersonCard'
 import PersonForm, { emptyPerson } from '../components/PersonForm'
 import PersonSearch from '../components/PersonSearch'
 import ProbableLegend from '../components/ProbableLegend'
@@ -15,18 +15,19 @@ import TopAppBar from '../components/TopAppBar'
 import VisitedTrail from '../components/VisitedTrail'
 import { useChangePreview } from '../components/ChangePreview'
 import { birthYears } from '../lib/birthYears'
+import { factsOf, type CardFact } from '../lib/cardFacts'
 import { newId } from '../lib/changes'
 import { fullName, lifeSpan, yearOf } from '../lib/family'
-import { CARD_H, CARD_W, ROW, computeLayout, type LayoutNode, type PlaceholderKind } from '../lib/layout'
+import { CARD_H, CARD_W, V_GAP, computeLayout, heightOfNode, type LayoutNode, type LeadSlot, type PlaceholderKind } from '../lib/layout'
 import { leadsAbout, leadSlots, type Lead } from '../lib/leads'
 import type { CardDetail } from '../components/PersonCard'
 import { trailTo, useTrail } from '../lib/navigation'
 import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import { listTrees } from '../lib/api'
-import { cardZoom, getShowLeads, getTreeArrangement, setShowLeads, setTreeArrangement, type TreeArrangement } from '../lib/preferences'
+import { cardZoom, getShowLeads, getShownFacts, getTreeArrangement, setShowLeads, setShownFacts, setTreeArrangement, type TreeArrangement } from '../lib/preferences'
 import { perTree } from '../lib/perTree'
-import { computeTimeLayout, tickStep, ticks, YEAR_H } from '../lib/timeLayout'
+import { computeTimeLayout, tickStep, ticks } from '../lib/timeLayout'
 import { intersects, offsetX, useZoomPan, visibleRect } from '../lib/useZoomPan'
 import { PROBABLE_HELP } from '../lib/proof'
 import type { Person } from '../lib/types'
@@ -114,6 +115,21 @@ export default function TreePage() {
   /** piste à montrer à l'écran, choisie dans la liste ; ANY : celles de la personne */
   const aimed = params.get('piste') ?? (onlyHers ? ANY : null)
 
+  // lieux et métiers écrits sur les cartes, seulement si on le demande ; calculés une fois par personne
+  const [shownFacts, setFacts] = useState(getShownFacts)
+  const cards = useMemo(() => {
+    if (!shownFacts.places && !shownFacts.trades) return null
+    const done = new Map<string, { facts: CardFact[]; height: number }>()
+    return (p: Person) => {
+      let card = done.get(p.id)
+      if (!card) {
+        const facts = factsOf(index, p, shownFacts)
+        done.set(p.id, (card = { facts, height: cardHeight(p, facts) }))
+      }
+      return card
+    }
+  }, [index, shownFacts])
+
   const layout = useMemo(() => {
     if (!focusId) return null
     const opts = {
@@ -121,16 +137,23 @@ export default function TreePage() {
       descendants: unfoldAll ? Infinity : DESCENDANTS,
       expanded,
       leads: leadSlots(leads, years),
+      heightOf: cards
+        ? (n: { personId?: string; lead?: LeadSlot }) => {
+            const lead = n.lead && leadById.get(n.lead.id)
+            const p = lead ? (n.lead!.flipped ? lead.subject : lead.person) : index.byId.get(n.personId ?? '')
+            return p ? cards(p).height : CARD_H
+          }
+        : undefined,
     }
     return (years && computeTimeLayout(index, focusId, opts, years)) ?? computeLayout(index, focusId, { ...opts, placeholders: canEdit })
-  }, [index, focusId, canEdit, expanded, unfoldAll, years, leads])
+  }, [index, focusId, canEdit, expanded, unfoldAll, years, leads, leadById, cards])
   // une branche dépliée reste sous le doigt : on retient où était sa carte à l'écran
   const keepInPlace = useRef<{ personId: string; sx: number; sy: number } | null>(null)
 
   const { zoom, zoomRef, zoomAt, resetZoom, panHandlers, view } = useZoomPan(scroller, layout?.width, { minZoom: TREE_MIN_ZOOM, baseZoom: cardZoom() })
   const area = useMemo(() => (layout && view.width ? visibleRect(view, zoom, layout.width) : null), [layout, view, zoom])
   const shownNodes = useMemo(
-    () => (layout && area ? layout.nodes.filter((n) => intersects(area, n.x - CARD_W / 2, n.y, CARD_W, CARD_H)) : []),
+    () => (layout && area ? layout.nodes.filter((n) => intersects(area, n.x - CARD_W / 2, n.y, CARD_W, heightOfNode(n))) : []),
     [layout, area],
   )
   // personnes encore repliées (un ancêtre commun à deux branches repliées compte deux fois : ordre de grandeur)
@@ -151,7 +174,7 @@ export default function TreePage() {
   const scale = layout?.scale
   const marks = useMemo(() => {
     if (!layout || !scale) return []
-    const step = tickStep(YEAR_H * zoom)
+    const step = tickStep((scale.yOf(1) - scale.yOf(0)) * zoom)
     return ticks(scale.yearAt(0), scale.yearAt(layout.height), step).map((year) => ({ year, y: scale.yOf(year) * zoom }))
   }, [layout, scale, zoom])
   /** la plus ancienne naissance écrite sur une fiche, parmi les cartes affichées */
@@ -168,7 +191,7 @@ export default function TreePage() {
     const z = zoomRef.current
     el.scrollTo({
       left: n.x * z + offsetX(el.clientWidth, layout.width * z) - el.clientWidth / 2,
-      top: (n.y + CARD_H / 2) * z - el.clientHeight / 2,
+      top: (n.y + heightOfNode(n) / 2) * z - el.clientHeight / 2,
       behavior: 'smooth',
     })
   }
@@ -232,6 +255,21 @@ export default function TreePage() {
     setShowLeads(on)
     setShow(on)
     if (onlyHers) navigate({ search: `?p=${focusId}` }, { replace: true, state: location.state })
+  }
+  /** Lieux ou métiers sur les cartes : elles changent de hauteur, celle du milieu de l'écran ne bouge pas. */
+  const toggleFacts = (change: Partial<typeof shownFacts>) => {
+    const el = scroller.current
+    if (el && layout) {
+      const z = zoomRef.current
+      const cx = (el.scrollLeft + el.clientWidth / 2 - offsetX(el.clientWidth, layout.width * z)) / z
+      const cy = (el.scrollTop + el.clientHeight / 2) / z
+      const away = (n: LayoutNode) => Math.hypot(n.x - cx, n.y + heightOfNode(n) / 2 - cy)
+      const middle = layout.nodes.reduce<LayoutNode | null>((a, n) => (n.personId && (!a || away(n) < away(a)) ? n : a), null)
+      if (middle) hold(middle.personId!)
+    }
+    const next = { ...shownFacts, ...change }
+    setShownFacts(next)
+    setFacts(next)
   }
   const pickLead = (l: Lead) => {
     setListing(false)
@@ -355,6 +393,31 @@ export default function TreePage() {
                 <Icon name="expand-less" />
                 Aller au plus ancien ({yearOf(index.byId.get(oldest.personId!)!.birth_date)})
               </button>
+            )}
+          </div>
+
+          <div className="tree-leads">
+            <label className="switch-row">
+              <span>Afficher les lieux</span>
+              <input type="checkbox" role="switch" className="switch" checked={shownFacts.places} onChange={(e) => toggleFacts({ places: e.target.checked })} />
+            </label>
+            <p className="supporting-text">
+              {shownFacts.places
+                ? '« Enfants » : où ses enfants sont nés, donc où la personne a sans doute vécu.'
+                : 'Naissance, mariage, décès et lieux de vie.'}
+            </p>
+            <label className="switch-row">
+              <span>Afficher les métiers</span>
+              <input type="checkbox" role="switch" className="switch" checked={shownFacts.trades} onChange={(e) => toggleFacts({ trades: e.target.checked })} />
+            </label>
+            {cards && detail !== 'full' && (
+              <>
+                <p className="supporting-text">L’arbre est trop petit pour les lire.</p>
+                <button className="tonal" onClick={() => { resetZoom(); setRecenter((r) => r + 1) }}>
+                  <Icon name="zoom-in" />
+                  Agrandir pour lire
+                </button>
+              </>
             )}
           </div>
 
@@ -490,7 +553,14 @@ export default function TreePage() {
                 </svg>
                 {shownNodes.map((n) =>
                   n.lead ? (
-                    <LeadCard key={n.key} lead={leadById.get(n.lead)!} node={n} detail={detail} onOpen={setOpenedLead} />
+                    <LeadCard
+                      key={n.key}
+                      lead={leadById.get(n.lead)!}
+                      node={n}
+                      detail={detail}
+                      facts={cards?.(n.leadFlipped ? leadById.get(n.lead)!.subject : leadById.get(n.lead)!.person).facts}
+                      onOpen={setOpenedLead}
+                    />
                   ) : n.placeholder ? (
                     detail === 'full' && <AddCard key={n.key} node={n} onAdd={setAdding} />
                   ) : (
@@ -500,6 +570,7 @@ export default function TreePage() {
                       person={index.byId.get(n.personId!)!}
                       probable={probable.has(n.personId!)}
                       detail={detail}
+                      facts={cards?.(index.byId.get(n.personId!)!).facts}
                       onPick={onPick}
                       onUnfold={onUnfold}
                     />
@@ -526,7 +597,7 @@ export default function TreePage() {
   )
 }
 
-const cardStyle = (n: LayoutNode) => ({ left: n.x - CARD_W / 2, top: n.y, width: CARD_W, height: CARD_H })
+const cardStyle = (n: LayoutNode) => ({ left: n.x - CARD_W / 2, top: n.y, width: CARD_W, height: heightOfNode(n) })
 
 /** Une personne de l'arbre avec ses boutons « déplier » : redessinée seulement si elle change, pas à chaque déplacement. */
 const NodeCard = memo(function NodeCard({
@@ -534,6 +605,7 @@ const NodeCard = memo(function NodeCard({
   person: p,
   probable,
   detail,
+  facts,
   onPick,
   onUnfold,
 }: {
@@ -541,13 +613,14 @@ const NodeCard = memo(function NodeCard({
   person: Person
   probable: boolean
   detail: CardDetail
+  facts?: CardFact[]
   onPick: (n: LayoutNode) => void
   onUnfold: (n: LayoutNode) => void
 }) {
   const far = detail !== 'full'
   return (
     <>
-      <PersonCard person={p} focus={n.isFocus} probable={probable} detail={detail} dating={n.dating} style={cardStyle(n)} onClick={() => onPick(n)} />
+      <PersonCard person={p} focus={n.isFocus} probable={probable} detail={detail} dating={n.dating} facts={facts} style={cardStyle(n)} onClick={() => onPick(n)} />
       {n.dating && !far && <DatingTag dating={n.dating} person={p} x={n.x - CARD_W / 2} y={n.y} />}
       {n.moreUp && <UnfoldButton up count={n.moreUp} node={n} far={far} name={fullName(p)} onClick={() => onUnfold(n)} />}
       {n.moreDown && <UnfoldButton count={n.moreDown} node={n} far={far} name={fullName(p)} onClick={() => onUnfold(n)} />}
@@ -586,6 +659,7 @@ function UnfoldButton({
   onClick: () => void
 }) {
   const { x, y } = node
+  const bottom = y + heightOfNode(node)
   const label = up
     ? `Afficher ${count > 1 ? `${count} ancêtres` : 'un ancêtre'} de plus au-dessus de ${name}`
     : `Afficher ${count > 1 ? `${count} descendants` : 'un descendant'} de plus au-dessous de ${name}`
@@ -594,8 +668,8 @@ function UnfoldButton({
       className={`unfold-button ${up ? 'is-up' : 'is-down'}${far ? ' is-far' : ''}`}
       style={
         far
-          ? { left: x - CARD_W / 2, top: up ? y - ROW : y + ROW, width: CARD_W, height: CARD_H }
-          : { left: x - UNFOLD_W / 2, top: up ? y - 58 : y + CARD_H + 10 }
+          ? { left: x - CARD_W / 2, top: up ? y - V_GAP - CARD_H : bottom + V_GAP, width: CARD_W, height: CARD_H }
+          : { left: x - UNFOLD_W / 2, top: up ? y - 58 : bottom + 10 }
       }
       onClick={onClick}
       aria-label={label}

@@ -328,3 +328,17 @@ avec un arbre d'essai, dans les cinq mêmes réglages, avec axe-core : aucune al
 | P1 | Après « Ne rien changer » dans l'aperçu, « Enregistrer » restait grisé dans la fiche | Le bouton redevient actif |
 | P1 | Échap dans une image en grand ou un choix de personne fermait aussi la fenêtre du dessous | Seule la fenêtre du dessus se ferme |
 | P1 | Téléphone et texte « Énorme » : « Ajouter un métier, un nom de jeune fille… » coupé | Le texte passe à la ligne |
+
+# Contrôle avant la 0.12.0
+
+24 décembre 2026. Version limitée à l'écran Arbre : arbre réel (1 640 personnes, 13 pistes), lieux et métiers affichés, en clair,
+sombre, 800 × 600 en « Énorme », téléphone, téléphone sombre en « Énorme », et rangé par dates, avec axe-core. Aucune page ne
+déborde, et aucun texte ne dépasse de sa carte, arbre entièrement déplié (575 cartes) dans trois tailles de texte.
+
+| | Constat | Correction |
+|---|---|---|
+| P1 | De loin, allumer « lieux » agrandissait les cartes sans rien montrer | « L'arbre est trop petit pour les lire » et « Agrandir pour lire » |
+| P1 | Par dates, une carte plus haute aurait décalé un jeune parent (« Dates à vérifier » à tort) | Les années s'écartent avec les cartes |
+| P2 | Point-virgule seul en début de ligne | Espace insécable |
+
+Laissé tel quel : de loin, le nom lu à voix haute n'est pas mot à mot le texte affiché (déjà le cas avant).

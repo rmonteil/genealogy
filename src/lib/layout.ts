@@ -16,6 +16,8 @@ export interface LayoutNode {
   x: number
   /** haut de la carte */
   y: number
+  /** hauteur de la carte, si elle est plus haute que CARD_H (lieux et métiers affichés) */
+  h?: number
   /** génération relative : -1 = parents, 0 = personne centrale, 1 = enfants */
   generation: number
   personId?: string
@@ -92,6 +94,8 @@ export interface LayoutOptions {
   expanded?: ReadonlySet<string>
   /** pistes à montrer en plus, à la place qu'elles auraient (aucune par défaut) */
   leads?: LeadSlot[]
+  /** hauteur de la carte d'une personne ou d'une piste, au moins CARD_H (CARD_H par défaut) */
+  heightOf?: (n: { personId?: string; lead?: LeadSlot }) => number
 }
 
 /** Place d'une piste : `personId` si la personne proposée a déjà sa fiche dans l'arbre. */
@@ -112,6 +116,9 @@ function flip(index: FamilyIndex, l: LeadSlot): LeadSlot {
   const relation = l.relation === 'conjoint' ? 'conjoint' : l.relation !== 'enfant' ? 'enfant' : index.byId.get(l.subjectId)?.sex === 'F' ? 'mere' : 'pere'
   return { ...l, relation, subjectId: l.personId!, personId: l.subjectId, birth: l.subjectBirth, flipped: true }
 }
+
+/** Hauteur d'une carte déjà placée. */
+export const heightOfNode = (n: LayoutNode) => n.h ?? CARD_H
 
 /** générations ajoutées quand on déplie une branche */
 export const UNFOLD_STEP = 3
@@ -296,8 +303,10 @@ export function linkLeads(leads: LeadSlot[], nodes: LayoutNode[], edges: LayoutE
 function join(c: LayoutNode, p: LayoutNode): LayoutEdge['points'] {
   const cx = c.x + SECOND_SHIFT
   const px = p.x - SECOND_SHIFT
-  if (p.y + CARD_H < c.y) return elbow(cx, c.y, px, p.y + CARD_H, c.y - Math.min(V_GAP / 4, (c.y - p.y - CARD_H) / 2))
-  if (c.y + CARD_H < p.y) return elbow(cx, c.y + CARD_H, px, p.y, (c.y + CARD_H + p.y) / 2)
+  const pBottom = p.y + heightOfNode(p)
+  const cBottom = c.y + heightOfNode(c)
+  if (pBottom < c.y) return elbow(cx, c.y, px, pBottom, c.y - Math.min(V_GAP / 4, (c.y - pBottom) / 2))
+  if (cBottom < p.y) return elbow(cx, cBottom, px, p.y, (cBottom + p.y) / 2)
   // à la même hauteur : le trait passe au-dessus des deux cartes
   return elbow(cx, c.y, px, p.y, Math.min(c.y, p.y) - V_GAP / 4)
 }
@@ -342,8 +351,31 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
   const dShift = aRoot.x - dRoot.x
   const nodes: LayoutNode[] = []
   const edges: LayoutEdge[] = []
-  const yOfA = (gen: number) => (aTop - gen) * ROW
-  const yOfD = (gen: number) => (aTop + gen) * ROW
+  // chaque rangée est aussi haute que sa plus haute carte (0 = la personne centrale, -1 = ses parents)
+  const heightOf = (n: ANode | DNode) => (n.placeholder ? CARD_H : opts.heightOf?.(n) ?? CARD_H)
+  const rowHeights = new Map<number, number>()
+  const rowH = (row: number) => rowHeights.get(row) ?? CARD_H
+  const grow = (row: number, n: ANode | DNode) => rowHeights.set(row, Math.max(rowH(row), heightOf(n)))
+  const growA = (n: ANode) => {
+    if (n.gen > 0) grow(-n.gen, n)
+    n.parents.forEach(growA)
+  }
+  const growD = (n: DNode) => {
+    grow(n.gen, n)
+    n.partners.forEach((p) => grow(n.gen, p))
+    n.children.forEach(growD)
+  }
+  growA(aRoot)
+  growD(dRoot)
+  const rowTops = new Map<number, number>()
+  let bottomRow = 0
+  for (let row = -aTop, y = 0; row <= dBottom; row++) {
+    rowTops.set(row, y)
+    bottomRow = y + rowH(row)
+    y = bottomRow + V_GAP
+  }
+  const yOfA = (gen: number) => rowTops.get(-gen)!
+  const yOfD = (gen: number) => rowTops.get(gen)!
 
   const walkA = (n: ANode) => {
     if (n.gen > 0) {
@@ -351,6 +383,7 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
         key: n.key,
         x: n.x + aShift,
         y: yOfA(n.gen),
+        h: heightOf(n),
         generation: -n.gen,
         personId: n.personId,
         placeholder: n.placeholder,
@@ -361,8 +394,8 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
     }
     if (n.parents.length) {
       const childTop = yOfA(n.gen)
-      const parentBottom = yOfA(n.gen + 1) + CARD_H
-      const midY = (childTop + parentBottom) / 2
+      const parentTop = yOfA(n.gen + 1)
+      const midY = (childTop + parentTop + rowH(-n.gen - 1)) / 2
       for (const p of n.parents) {
         edges.push({
           key: `e${p.key}`,
@@ -374,7 +407,7 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
             [n.x + aShift, childTop],
             [n.x + aShift, midY],
             [p.x + aShift, midY],
-            [p.x + aShift, parentBottom],
+            [p.x + aShift, parentTop + heightOf(p)],
           ],
         })
       }
@@ -389,6 +422,7 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
       key: n.key,
       x: n.x + dShift,
       y,
+      h: heightOf(n),
       generation: n.gen,
       personId: n.personId,
       placeholder: n.placeholder,
@@ -398,7 +432,7 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
       moreDown: n.folded && n.personId ? hidden(n.personId, index.childrenOf) : undefined,
     })
     for (const p of n.partners) {
-      nodes.push({ key: p.key, x: p.x + dShift, y, generation: n.gen, personId: p.personId, placeholder: p.placeholder, lead: p.lead?.id, leadFlipped: p.lead?.flipped })
+      nodes.push({ key: p.key, x: p.x + dShift, y, h: heightOf(p), generation: n.gen, personId: p.personId, placeholder: p.placeholder, lead: p.lead?.id, leadFlipped: p.lead?.flipped })
       if (p.personId || p.lead) {
         edges.push({
           key: `u${p.key}`,
@@ -414,9 +448,9 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
       }
     }
     if (n.children.length) {
-      const bottom = y + CARD_H
+      const bottom = y + heightOf(n)
       const childTop = yOfD(n.gen + 1)
-      const midY = (bottom + childTop) / 2
+      const midY = (y + rowH(n.gen) + childTop) / 2
       for (const c of n.children) {
         // le trait part du milieu entre la personne et l'autre parent s'il est affiché
         let fromX = n.x
@@ -454,7 +488,7 @@ export function computeLayout(index: FamilyIndex, focusId: string, opts: LayoutO
     nodes,
     edges,
     width,
-    height: (aTop + dBottom) * ROW + CARD_H + MARGIN * 2,
+    height: bottomRow + MARGIN * 2,
     focusX: focus.x,
     focusY: focus.y,
     persons: nodes.filter((n) => n.personId).length,

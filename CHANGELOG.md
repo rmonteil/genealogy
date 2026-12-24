@@ -1,5 +1,16 @@
 # Nouveautés
 
+## 0.12.0
+
+Les lieux et les métiers dans l'arbre
+- L'écran Arbre a deux nouveaux interrupteurs, éteints au départ et indépendants : **Afficher les lieux** et **Afficher les
+  métiers**. L'application retient votre choix.
+- **Lieux** : naissance, mariage et décès, écrits sur la carte de chaque personne. Un même lieu n'est écrit qu'une fois
+  (« Naissance et décès : Figeac (Lot) »).
+- **Lieux de vie** : la ligne « Enfants » donne les autres lieux où ses enfants sont nés, donc où la personne a sans doute vécu.
+- Les cartes grandissent pour que tout se lise en entier. Rien n'est ajouté quand un lieu ou un métier n'est pas connu.
+- Les lieux s'affichent aussi sur les pistes, et tout fonctionne avec l'arbre rangé par dates.
+
 ## 0.11.1
 
 Fermer une fenêtre en cliquant à côté

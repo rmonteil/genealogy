@@ -1,3 +1,5 @@
+import type { ShownFacts } from './cardFacts'
+
 /** Préférences d'affichage, gardées sur l'appareil. */
 export type Theme = 'light' | 'dark' | 'system'
 
@@ -52,6 +54,16 @@ export function getShowLeads(): boolean {
 
 export function setShowLeads(on: boolean) {
   localStorage.setItem('tree.leads', on ? '1' : '0')
+}
+
+/** Écrits en plus sur les cartes de l'arbre : rien, tant qu'on ne l'a pas demandé. */
+export function getShownFacts(): ShownFacts {
+  return { places: localStorage.getItem('tree.places') === '1', trades: localStorage.getItem('tree.trades') === '1' }
+}
+
+export function setShownFacts(show: ShownFacts) {
+  localStorage.setItem('tree.places', show.places ? '1' : '0')
+  localStorage.setItem('tree.trades', show.trades ? '1' : '0')
 }
 
 export function applyPreferences() {

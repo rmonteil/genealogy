@@ -23,3 +23,9 @@ describe('texte jamais coupé', () => {
     expect(fitText([{ text: 'un nom vraiment beaucoup trop long '.repeat(9) }], frame, measure)).toBeNull()
   })
 })
+
+it('ne coupe pas à une espace insécable, comme le navigateur', () => {
+  const measure = (t: string) => t.length
+  expect(wrap('abc\u00a0; def', 5, 1, false, measure)).toEqual(['abc\u00a0;', 'def'])
+  expect(wrap('abcd ef\u00a0;', 7, 1, false, measure)).toEqual(['abcd', 'ef\u00a0;'])
+})

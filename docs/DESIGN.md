@@ -36,6 +36,9 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
   (commune à la place du hameau) est signalée. Si la recherche change, augmenter `GEOCODE_METHOD`.
 - **Pistes** (`src/components/leads.tsx`) : personnes possibles, jamais dans `TreeData`, donc jamais comptées. Pointillé rond et teinte
   `tertiary` avec l'étiquette « Piste » ; les tirets et l'étiquette « Probable » restent réservés aux personnes de l'arbre.
+- **Lieux et métiers sur les cartes** (`src/lib/cardFacts.ts`) : éteints par défaut, écrits comme sur la fiche, jamais coupés. La carte
+  grandit (`cardHeight`, `LayoutNode.h`) : dans l'arbre à l'écran, utiliser `heightOfNode(n)` et non `CARD_H`. Il n'y a pas de champ
+  « résidence » : la ligne « Enfants » dit où les enfants sont nés, sans affirmer que la personne y habitait.
 - **Raccourcis d'une personne** (clic droit, appui long, touche Menu) : tout élément qui montre une personne de l'arbre porte
   `{...personTarget(id)}` (`src/lib/personShortcuts.ts`) ; `PersonMenuProvider` écoute pour toute l'application. Une nouvelle
   action s'ajoute dans `personShortcuts`, qui sert aussi au menu ⋮ de la fiche : 6 entrées au plus dans `main`, le reste dans

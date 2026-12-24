@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { dismissLead, isSite, loadWorkspace, validateHypothesis } from '../lib/api'
 import { previewDismissLead, previewValidateHypothesis } from '../lib/changes'
 import { familyName, fullName, lifeSpan, partners } from '../lib/family'
-import { CARD_H, CARD_W, type LayoutEdge, type LayoutNode } from '../lib/layout'
+import type { CardFact } from '../lib/cardFacts'
+import { CARD_W, heightOfNode, type LayoutEdge, type LayoutNode } from '../lib/layout'
 import { leadPhrase, openLeads, relationPhrase, type Lead } from '../lib/leads'
 import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
@@ -11,7 +12,7 @@ import type { TreeData, Workspace } from '../lib/types'
 import { useChangePreview } from './ChangePreview'
 import Icon from './Icon'
 import Modal from './Modal'
-import { breakable, DatingTag, nameFit, type CardDetail } from './PersonCard'
+import { breakable, CardFacts, DatingTag, nameFit, type CardDetail } from './PersonCard'
 
 // ---------------------------------------------------------------------
 // Données : lues à part de l'arbre, relues après chaque modification
@@ -64,7 +65,7 @@ export function useLeads(): Lead[] {
 export const LEAD_HELP = 'Piste : personne possible, pas encore prouvée. Elle n’est pas comptée dans l’arbre.'
 
 /** Carte d'une piste : pâle, en pointillés, avec la mention « Piste ». */
-export const LeadCard = memo(function LeadCard({ lead, node: n, detail, onOpen }: { lead: Lead; node: LayoutNode; detail: CardDetail; onOpen: (l: Lead) => void }) {
+export const LeadCard = memo(function LeadCard({ lead, node: n, detail, facts, onOpen }: { lead: Lead; node: LayoutNode; detail: CardDetail; facts?: CardFact[]; onOpen: (l: Lead) => void }) {
   const p = n.leadFlipped ? lead.subject : lead.person
   const far = detail !== 'full'
   const first = p.first_names || 'Sans prénom'
@@ -76,7 +77,7 @@ export const LeadCard = memo(function LeadCard({ lead, node: n, detail, onOpen }
       <button
         {...(known && personTarget(p.id))}
         className={`lead-card${far ? ` is-${detail}` : ''}`}
-        style={{ left: n.x - CARD_W / 2, top: n.y, width: CARD_W, height: CARD_H }}
+        style={{ left: n.x - CARD_W / 2, top: n.y, width: CARD_W, height: heightOfNode(n) }}
         onClick={() => onOpen(lead)}
         aria-label={far ? label : undefined}
         title={`${label}\nTouchez pour voir pourquoi`}
@@ -93,6 +94,7 @@ export const LeadCard = memo(function LeadCard({ lead, node: n, detail, onOpen }
             <LeadTag />
           </span>
         )}
+        {!far && facts && facts.length > 0 && <CardFacts facts={facts} />}
       </button>
       {n.dating && !far && <DatingTag dating={n.dating} person={p} x={n.x - CARD_W / 2} y={n.y} />}
     </>

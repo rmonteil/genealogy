@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon'
 import Menu from '../components/Menu'
+import TextSizePicker from '../components/TextSizePicker'
 import TopAppBar from '../components/TopAppBar'
 import { createTree, importFile, listTrees } from '../lib/api'
 import { JoinTreeDialog } from '../components/GoogleDrive'
@@ -108,6 +109,16 @@ export default function TreesPage() {
             </li>
           ))}
         </ul>
+
+        {trees?.length === 0 && (
+          <>
+            <h2 className="section-title">Cette taille vous convient-elle ?</h2>
+            <div className="settings-block stretch">
+              <TextSizePicker />
+              <p className="supporting-text">Vous pourrez la changer à tout moment dans les réglages.</p>
+            </div>
+          </>
+        )}
 
         <h2 className="section-title">{trees?.length ? 'Créer un autre arbre' : 'Créer votre premier arbre'}</h2>
         <div className="settings-block">

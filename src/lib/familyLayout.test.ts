@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildIndex } from './family'
-import { computeFamily } from './familyLayout'
+import { buildIndex, unclesAndCousins } from './family'
+import { computeCousins, computeFamily, computeWhole } from './familyLayout'
 import { CARD_H, CARD_W, H_GAP, type TreeLayout } from './layout'
 import { person } from './test-helpers'
 import type { Sex, Union } from './types'
@@ -169,5 +169,52 @@ describe('branche entière à imprimer', () => {
     expect(full(l.grouped!)).toEqual(full(l.plain))
     expect(l.plain.generations).toBe(16)
     expect(full(l.plain)).not.toContain('aieul8')
+  })
+})
+
+describe('arbre complet et cousins, à l’écran', () => {
+  const index = family(SEXES, COUPLES)
+  const view = { width: 1000, height: 600 }
+
+  it('dessine tout le monde une fois, en familles reliées par des renvois', () => {
+    const [sexes, couples] = tallTree()
+    const l = computeWhole(family(sexes, couples), 'p1', view)
+    expect(full(l)).toEqual(Object.keys(sexes).sort())
+    expectClean(l)
+    // plus proche de la forme de l'écran que d'un ruban
+    expect(l.width / l.height).toBeLessThan(5)
+    const groups = l.titles!.length
+    expect(l.nodes.flatMap((n) => n.next ?? []).sort((a, b) => a - b)).toEqual(Array.from({ length: groups - 1 }, (_, i) => i + 2))
+  })
+
+  it('garde un petit arbre d’un seul tenant autant que possible', () => {
+    // à part : la famille de la conjointe, et la personne sans aucun lien
+    const l = computeWhole(index, 'moi', view)
+    expect(l.titles!.map((t) => t.personId)).toEqual(['moi', 'conjoint', 'seul'])
+    // et la carte de la conjointe y mène, même si son frère est dessiné avant elle
+    expect(l.nodes.find((n) => n.next)).toMatchObject({ personId: 'conjoint', next: 2 })
+  })
+
+  it('laisse la place des cartes plus hautes', () => {
+    const tall = (id: string) => (id === 'oncle' ? CARD_H + 90 : CARD_H)
+    const l = computeCousins(index, 'moi', tall)
+    expect(at(l, 'oncle').h).toBe(CARD_H + 90)
+    expect(at(l, 'cousin').y).toBeGreaterThan(at(l, 'oncle').y + CARD_H + 90)
+    const line = l.edges.find((e) => e.persons.join('>') === 'oncle>cousin')!
+    expect(line.points[0][1]).toBe(at(l, 'oncle').y + CARD_H + 90)
+  })
+
+  it('ne montre que les oncles, tantes et cousins, avec les parents et grands-parents qui les relient', () => {
+    const big = family(
+      { ...SEXES, tanteAlliee: 'F', epouseCousin: 'F', petitCousin: 'M', epouseGp: 'F', epouseGp2: 'F', demiOncle: 'M', aieul: 'M', grandOncle: 'M' },
+      ['oncle+tanteAlliee>cousin,cousine', ...COUPLES.filter((c) => !c.startsWith('oncle')), 'cousin+epouseCousin>petitCousin', 'gp+epouseGp', 'gp2+epouseGp2>demiOncle', 'aieul>gp,grandOncle'],
+    )
+    const l = computeCousins(big, 'moi')
+    expect(full(l)).toEqual(['cousin', 'cousine', 'demiOncle', 'epouseGp2', 'gm', 'gm2', 'gp', 'gp2', 'mere', 'moi', 'oncle', 'pere', 'tante', 'tanteAlliee'])
+    expectClean(l)
+    const near = unclesAndCousins(big, 'moi')
+    expect(near.uncles.sort()).toEqual(['demiOncle', 'oncle', 'tante', 'tanteAlliee'])
+    expect(near.cousins.sort()).toEqual(['cousin', 'cousine'])
+    expect(unclesAndCousins(big, 'aieul').uncles).toEqual([])
   })
 })

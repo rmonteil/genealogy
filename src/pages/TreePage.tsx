@@ -10,6 +10,7 @@ import PersonForm, { emptyPerson } from '../components/PersonForm'
 import PersonSearch from '../components/PersonSearch'
 import ProbableLegend from '../components/ProbableLegend'
 import { useProbable } from '../components/sources'
+import SidePane, { drawingWidth, isSmallScreen } from '../components/SidePane'
 import TimeAxis, { TimeLines } from '../components/TimeAxis'
 import TopAppBar from '../components/TopAppBar'
 import VisitedTrail from '../components/VisitedTrail'
@@ -17,8 +18,9 @@ import { useChangePreview } from '../components/ChangePreview'
 import { birthYears } from '../lib/birthYears'
 import { factsOf, type CardFact } from '../lib/cardFacts'
 import { newId } from '../lib/changes'
-import { fullName, lifeSpan, yearOf } from '../lib/family'
-import { CARD_H, CARD_W, V_GAP, computeLayout, heightOfNode, type LayoutNode, type LeadSlot, type PlaceholderKind } from '../lib/layout'
+import { familyName, fullName, lifeSpan, unclesAndCousins, yearOf } from '../lib/family'
+import { computeCousins, computeWhole } from '../lib/familyLayout'
+import { CARD_H, CARD_W, ROW, V_GAP, computeLayout, heightOfNode, openingAncestors, type LayoutEdge, type LayoutNode, type LeadSlot, type PlaceholderKind, type TreeLayout } from '../lib/layout'
 import { leadsAbout, leadSlots, type Lead } from '../lib/leads'
 import type { CardDetail } from '../components/PersonCard'
 import { trailTo, useTrail } from '../lib/navigation'
@@ -34,8 +36,7 @@ import type { Person } from '../lib/types'
 
 /** assez petit pour voir d'un coup un arbre de plusieurs milliers de personnes */
 const TREE_MIN_ZOOM = 0.03
-/** générations affichées d'emblée au-dessus et au-dessous de la personne centrale */
-const ANCESTORS = 4
+/** générations affichées d'emblée au-dessous de la personne centrale */
 const DESCENDANTS = 3
 
 /** années de naissance, estimées ou non : gardées tant que l'arbre ne change pas */
@@ -43,6 +44,26 @@ const yearsOf = perTree(birthYears)
 
 /** branches dépliées, gardées le temps d'ouvrir une fiche */
 let unfolded: { treeId: string; expanded: ReadonlySet<string>; all: boolean } = { treeId: '', expanded: new Set(), all: false }
+
+/**
+ * Ce que montre l'arbre (`?vue=`) : les ancêtres et descendants de la personne (par défaut), ses oncles, tantes et
+ * cousins, ou tout le monde. Dans l'arbre complet le dessin ne change jamais : choisir quelqu'un y mène seulement la vue.
+ */
+type TreeView = 'lignee' | 'cousins' | 'complet'
+
+/** dernier arbre complet calculé, et son zoom : gardés le temps d'ouvrir une fiche */
+let lastWhole: { index: object; key: string; layout: TreeLayout } | null = null
+let wholeZoom: { treeId: string; zoom: number } | null = null
+
+/** « 2 oncles, 3 tantes, 1 cousin, 4 cousines » */
+function countRelatives(people: { uncles: Person[]; cousins: Person[] }): string {
+  const some = (list: Person[], him: string, her: string) => {
+    const women = list.filter((p) => p.sex === 'F').length
+    const men = list.length - women
+    return [men > 0 && `${men} ${him}${men > 1 ? 's' : ''}`, women > 0 && `${women} ${her}${women > 1 ? 's' : ''}`]
+  }
+  return [...some(people.uncles, 'oncle', 'tante'), ...some(people.cousins, 'cousin', 'cousine')].filter(Boolean).join(', ')
+}
 
 const ARRANGEMENTS: Array<{ value: TreeArrangement; label: string }> = [
   { value: 'generations', label: 'Générations' },
@@ -99,7 +120,14 @@ export default function TreePage() {
   }, [data.tree.id, expanded, unfoldAll])
   // hauteur des cartes : une rangée par génération, ou l'année de naissance (échelle de temps à gauche)
   const [arrangement, setArrangement] = useState<TreeArrangement>(getTreeArrangement)
-  const byDates = arrangement === 'dates'
+  const near = useMemo(() => {
+    const { uncles, cousins } = focusId ? unclesAndCousins(index, focusId) : { uncles: [], cousins: [] }
+    const people = (ids: string[]) => ids.map((id) => index.byId.get(id)!)
+    return { uncles: people(uncles), cousins: people(cousins) }
+  }, [index, focusId])
+  const asked = params.get('vue')
+  const treeView: TreeView = asked === 'complet' ? 'complet' : asked === 'cousins' && near.uncles.length > 0 ? 'cousins' : 'lignee'
+  const byDates = arrangement === 'dates' && treeView === 'lignee'
   const years = byDates ? yearsOf(index) : null
   // pistes : à part de l'arbre, et seulement si on le demande (pour tout l'arbre, ou pour une seule personne au clic droit)
   const allLeads = useLeads()
@@ -130,10 +158,23 @@ export default function TreePage() {
     }
   }, [index, shownFacts])
 
+  // selon la place à l'ouverture, pour que les parents se voient toujours ; gardé ensuite, l'arbre ne change pas tout seul
+  const [ancestors] = useState(() => openingAncestors(drawingWidth() / cardZoom()))
+  const [stage] = useState(() => ({ width: drawingWidth(), height: innerHeight * (isSmallScreen() ? 0.35 : innerWidth < 900 ? 0.5 : 0.8) }))
+  const anchorId = data.tree.root_person_id && index.byId.has(data.tree.root_person_id) ? data.tree.root_person_id : data.persons[0]?.id
+  const special = useMemo(() => {
+    if (treeView === 'lignee' || !focusId) return null
+    const heightOf = cards ? (id: string) => cards(index.byId.get(id)!).height : undefined
+    if (treeView === 'cousins') return computeCousins(index, focusId, heightOf)
+    const key = JSON.stringify([anchorId, stage, shownFacts])
+    if (lastWhole?.index !== index || lastWhole.key !== key) lastWhole = { index, key, layout: computeWhole(index, anchorId, stage, heightOf, 20 * cardZoom()) }
+    return lastWhole.layout
+  }, [treeView, index, treeView === 'complet' ? anchorId : focusId, stage, cards, shownFacts])
   const layout = useMemo(() => {
     if (!focusId) return null
+    if (special) return focusOn(special, focusId)
     const opts = {
-      ancestors: unfoldAll ? Infinity : ANCESTORS,
+      ancestors: unfoldAll ? Infinity : ancestors,
       descendants: unfoldAll ? Infinity : DESCENDANTS,
       expanded,
       leads: leadSlots(leads, years),
@@ -146,29 +187,34 @@ export default function TreePage() {
         : undefined,
     }
     return (years && computeTimeLayout(index, focusId, opts, years)) ?? computeLayout(index, focusId, { ...opts, placeholders: canEdit })
-  }, [index, focusId, canEdit, expanded, unfoldAll, years, leads, leadById, cards])
+  }, [index, focusId, canEdit, expanded, unfoldAll, ancestors, years, leads, leadById, cards, special])
   // une branche dépliée reste sous le doigt : on retient où était sa carte à l'écran
   const keepInPlace = useRef<{ personId: string; sx: number; sy: number } | null>(null)
 
-  const { zoom, zoomRef, zoomAt, resetZoom, panHandlers, view } = useZoomPan(scroller, layout?.width, { minZoom: TREE_MIN_ZOOM, baseZoom: cardZoom() })
+  const { zoom, zoomRef, zoomAt, zoomTo, resetZoom, panHandlers, view } = useZoomPan(scroller, layout?.width, {
+    minZoom: layout && treeView === 'complet' ? Math.min(TREE_MIN_ZOOM, (0.4 * stage.width) / layout.width, (0.4 * stage.height) / layout.height) : TREE_MIN_ZOOM,
+    baseZoom: cardZoom(),
+  })
   const area = useMemo(() => (layout && view.width ? visibleRect(view, zoom, layout.width) : null), [layout, view, zoom])
-  const shownNodes = useMemo(
-    () => (layout && area ? layout.nodes.filter((n) => intersects(area, n.x - CARD_W / 2, n.y, CARD_W, heightOfNode(n))) : []),
-    [layout, area],
-  )
-  // personnes encore repliées (un ancêtre commun à deux branches repliées compte deux fois : ordre de grandeur)
-  const folded = useMemo(() => (layout ? layout.nodes.reduce((s, n) => s + (n.moreUp ?? 0) + (n.moreDown ?? 0), 0) : 0), [layout])
   // de loin, des cartes simplifiées : moins d'éléments à dessiner, et un nom lisible plus longtemps
   // (sans les cases « Ajouter… » ni leurs traits)
   const detail: CardDetail = zoom >= 0.5 ? 'full' : zoom >= 0.2 ? 'name' : 'dot'
+  /** arbre complet vu de loin : un seul dessin, trop petit pour toucher une carte précise */
+  const asMap = treeView === 'complet' && detail === 'dot'
+  const shownNodes = useMemo(
+    () => (layout && area && !asMap ? layout.nodes.filter((n) => intersects(area, n.x - CARD_W / 2, n.y, CARD_W, heightOfNode(n))) : []),
+    [layout, area, asMap],
+  )
+  // personnes encore repliées (un ancêtre commun à deux branches repliées compte deux fois : ordre de grandeur)
+  const folded = useMemo(() => (layout ? layout.nodes.reduce((s, n) => s + (n.moreUp ?? 0) + (n.moreDown ?? 0), 0) : 0), [layout])
   const shownEdges = useMemo(
     () =>
-      layout && area
+      layout && area && !asMap
         ? layout.edges.filter(
             (e) => (detail === 'full' || e.lead || e.persons.length === 2) && intersects(area, e.box[0], e.box[1], e.box[2], e.box[3]),
           )
         : [],
-    [layout, area, detail],
+    [layout, area, detail, asMap],
   )
 
   const scale = layout?.scale
@@ -196,21 +242,78 @@ export default function TreePage() {
     })
   }
 
+  /** zoom où tout le dessin tient dans la zone */
+  const fitZoom = (el: HTMLElement, l: TreeLayout) => Math.min(1, (el.clientWidth - 16) / l.width, (el.clientHeight - 32) / l.height)
   /** Réduit le dessin pour voir tout l'arbre (ou le plus possible) d'un coup. */
   const showAll = () => {
     const el = scroller.current
     if (!el || !layout) return
-    zoomAt(Math.min(1, (el.clientWidth - 16) / layout.width, (el.clientHeight - 16) / layout.height))
+    zoomTo(fitZoom(el, layout), layout.width / 2, layout.height / 2)
+    overview.current = zoomRef.current
+  }
+  // vue d'ensemble de l'arbre complet : elle le reste quand la zone change de taille (panneau ouvert, téléphone tourné)
+  const overview = useRef(0)
+  useEffect(() => {
+    if (treeView === 'complet' && overview.current === zoomRef.current) showAll()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view.width, view.height, treeView])
+  /** carte où l'on vient d'arriver en suivant un renvoi : entourée un instant */
+  const [arrived, setArrived] = useState<LayoutNode | null>(null)
+  /** Mène à une carte de l'arbre complet, assez près pour lire les noms. */
+  const jumpTo = (n: LayoutNode | undefined) => {
+    if (!n) return
+    setArrived(n)
+    if (zoomRef.current < 0.5) zoomTo(cardZoom(), n.x, n.y + heightOfNode(n) / 2)
+    else goTo(n)
+  }
+  /** carte de tête d'un groupe de l'arbre complet */
+  const headOf = (group: number) => {
+    const t = layout?.titles?.[group - 1]
+    return t && layout.nodes.find((n) => n.personId === t.personId && n.key.startsWith(`${group - 1}-`))
   }
 
+  const shownView = useRef<TreeView | null>(null)
+  /** dernière personne au centre, et dernier appui sur « Recentrer » */
+  const centered = useRef('')
   // recentre la vue sur la personne choisie (ou garde en place la branche qu'on vient de déplier)
   useLayoutEffect(() => {
     const el = scroller.current
     if (!el || !layout) return
     const z = zoomRef.current
+    const before = shownView.current
+    shownView.current = treeView
+    const wanted = `${focusId} ${recenter}`
+    const moved = centered.current !== wanted
+    centered.current = wanted
+    if (before !== treeView && (before || treeView !== 'lignee')) {
+      keepInPlace.current = null
+      const [fx, fy] = [layout.focusX, layout.focusY + CARD_H / 2]
+      const all = fitZoom(el, layout)
+      // au retour d'une fiche, l'arbre complet reprend son zoom, sur la même personne
+      const again = !before && wholeZoom?.treeId === data.tree.id ? wholeZoom.zoom : 0
+      if (treeView === 'complet') {
+        if (again > all * 1.5) zoomTo(again, fx, fy)
+        else {
+          zoomTo(all, layout.width / 2, layout.height / 2)
+          overview.current = zoomRef.current
+        }
+      } else if (treeView === 'cousins') {
+        // tout le monde si les noms restent lisibles ; sinon la personne et son cousin le plus proche, avec ses parents
+        const fit = Math.min(cardZoom(), all)
+        const cousins = new Set(near.cousins.map((p) => p.id))
+        const beside = layout.nodes
+          .filter((n) => (cousins.size ? cousins.has(n.personId!) : near.uncles.some((p) => p.id === n.personId)))
+          .sort((a, b) => Math.abs(a.x - fx) - Math.abs(b.x - fx))[0]
+        const pair = Math.min(cardZoom(), el.clientWidth / (Math.abs(beside.x - fx) + CARD_W + 90), el.clientHeight / (2 * ROW))
+        if (fit >= 0.5) zoomTo(fit, layout.width / 2, layout.height / 2)
+        else if (pair >= 0.25) zoomTo(Math.max(fit, pair), (beside.x + fx) / 2, layout.focusY - V_GAP / 2)
+        else zoomTo(Math.min(cardZoom(), 0.7), fx, fy)
+      } else zoomTo(cardZoom(), fx, fy)
+      return
+    }
     const keep = keepInPlace.current
     keepInPlace.current = null
-    const kept = keep && layout.nodes.find((n) => n.personId === keep.personId)
+    const kept = keep && layout.nodes.find((n) => n.personId === keep.personId && !n.repeat)
     if (keep && kept) {
       const ox = offsetX(el.clientWidth, layout.width * z)
       el.scrollLeft = kept.x * z + ox - keep.sx
@@ -219,6 +322,9 @@ export default function TreePage() {
     }
     let x = layout.focusX
     let y = layout.focusY + CARD_H / 2
+    // choisie de loin (ou dans la recherche) : on s'approche assez pour lire
+    if (treeView !== 'lignee' && !moved) return
+    if (treeView === 'complet' && z < 0.2) return zoomTo(cardZoom(), x, y)
     // on a demandé une piste, ou celles d'une personne : la plus proche doit se voir, avec la personne si les deux tiennent
     if (aimed) {
       const spots = [
@@ -233,14 +339,20 @@ export default function TreePage() {
       }
     }
     el.scrollTo({ left: x * z - el.clientWidth / 2, top: y * z - el.clientHeight / 2, behavior: 'smooth' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layout, recenter, zoomRef, aimed])
+  useEffect(() => {
+    if (treeView === 'complet') wholeZoom = { treeId: data.tree.id, zoom }
+  }, [treeView, zoom, data.tree.id])
 
   const trail = useTrail(index, focusId)
-  const setFocus = (id: string) => trail.visit(id, `?p=${id}`)
+  // dans l'arbre complet on y reste ; depuis les oncles et cousins, on passe à la famille de la personne choisie
+  const setFocus = (id: string) => trail.visit(id, treeView === 'complet' ? `?p=${id}&vue=complet` : `?p=${id}`)
+  const showView = (v: TreeView) => navigate({ search: v === 'lignee' ? `?p=${focusId}` : `?p=${focusId}&vue=${v}` }, { state: location.state })
   /** Garde une carte à sa place à l'écran pendant que le dessin change. */
   const hold = (personId: string) => {
     const el = scroller.current
-    const n = layout?.nodes.find((x) => x.personId === personId)
+    const n = layout?.nodes.find((x) => x.personId === personId && !x.repeat)
     if (!el || !layout || !n) return
     const z = zoomRef.current
     keepInPlace.current = {
@@ -264,7 +376,7 @@ export default function TreePage() {
       const cx = (el.scrollLeft + el.clientWidth / 2 - offsetX(el.clientWidth, layout.width * z)) / z
       const cy = (el.scrollTop + el.clientHeight / 2) / z
       const away = (n: LayoutNode) => Math.hypot(n.x - cx, n.y + heightOfNode(n) / 2 - cy)
-      const middle = layout.nodes.reduce<LayoutNode | null>((a, n) => (n.personId && (!a || away(n) < away(a)) ? n : a), null)
+      const middle = layout.nodes.reduce<LayoutNode | null>((a, n) => (n.personId && !n.repeat && (!a || away(n) < away(a)) ? n : a), null)
       if (middle) hold(middle.personId!)
     }
     const next = { ...shownFacts, ...change }
@@ -284,25 +396,43 @@ export default function TreePage() {
     setExpanded((s) => new Set(s).add(n.personId!))
   }
   // appuis sur les cartes : fonctions stables, pour ne redessiner que les cartes qui changent
-  const actions = { pick: (n: LayoutNode) => (n.isFocus ? navigate(`/arbre/${data.tree.id}/personne/${n.personId}`) : setFocus(n.personId!)), unfold }
+  const pick = (n: LayoutNode) => {
+    if (n.repeat) jumpTo(layout?.nodes.find((x) => x.personId === n.personId && !x.repeat))
+    else if (!n.isFocus) setFocus(n.personId!)
+    else navigate(`/arbre/${data.tree.id}/personne/${n.personId}`)
+  }
+  /** Vue d'ensemble : on touche une famille plus qu'une personne ; la carte la plus proche du doigt est agrandie. */
+  const pickNear = (e: React.MouseEvent) => {
+    if (!layout) return
+    const box = e.currentTarget.getBoundingClientRect()
+    const [x, y] = [(e.clientX - box.left) / zoom, (e.clientY - box.top) / zoom]
+    const away = (n: LayoutNode) => Math.hypot(n.x - x, n.y + heightOfNode(n) / 2 - y)
+    const n = layout.nodes.reduce((a, b) => (away(b) < away(a) ? b : a))
+    if (away(n) * zoom > 60) return
+    if (n.repeat || n.isFocus) jumpTo(n)
+    else setFocus(n.personId!)
+  }
+  const actions = { pick, unfold, follow: (n: LayoutNode) => jumpTo(headOf(n.next!)) }
   const latest = useRef(actions)
   useLayoutEffect(() => {
     latest.current = actions
   })
   const onPick = useCallback((n: LayoutNode) => latest.current.pick(n), [])
+  const onFollow = useCallback((n: LayoutNode) => latest.current.follow(n), [])
   const onUnfold = useCallback((n: LayoutNode) => latest.current.unfold(n), [])
 
   if (!focus || !layout) {
     return <FirstPerson />
   }
 
+  const firstName = focus.first_names.split(' ')[0]
   const docCount = documentsOf(focus.id).length
   const drawnLeads = new Set([...layout.nodes, ...layout.edges].flatMap((x) => x.lead ?? [])).size
 
   return (
     <main className="tree-screen">
       <TopAppBar
-        title={`Arbre : ${data.tree.name}`}
+        title="Arbre"
         actions={
           <>
             <button className="icon-button" onClick={() => zoomAt(zoom / 1.2)} aria-label="Dézoomer" title="Dézoomer (Ctrl + molette)">
@@ -312,11 +442,13 @@ export default function TreePage() {
               <Icon name="zoom-in" />
             </button>
             <span className="zoom-level" aria-live="polite">{Math.round(zoom * 100)} %</span>
-            <button className="icon-button" onClick={showAll} aria-label="Voir tout l’arbre" title="Voir tout l’arbre">
+            <button className="icon-button" onClick={showAll} aria-label="Vue d’ensemble" title="Réduire pour voir tout le dessin">
               <Icon name="fit-screen" />
+              <span className="bar-label-wide">Vue d’ensemble</span>
             </button>
             <button className="icon-button" onClick={() => { resetZoom(); setRecenter((r) => r + 1) }} aria-label="Recentrer" title="Recentrer">
               <Icon name="focus" />
+              <span className="bar-label-wide">Recentrer</span>
             </button>
           </>
         }
@@ -325,7 +457,7 @@ export default function TreePage() {
       </TopAppBar>
 
       <div className="tree-page">
-        <aside className="side-pane">
+        <SidePane options="Affichage" head={<>
           {treeCount > 1 && (
             <Link to="/" className="tree-switch" title="Changer d’arbre">
               <Icon name="tree" size={20} />
@@ -345,6 +477,7 @@ export default function TreePage() {
             Voir sa fiche
             {docCount > 0 && <span className="count">· {docCount} document{docCount > 1 ? 's' : ''}</span>}
           </Link>
+          </>}>
           {canEdit && data.tree.root_person_id !== focus.id && (
             <button
               className="text"
@@ -360,6 +493,32 @@ export default function TreePage() {
           )}
 
           <div className="tree-arrangement">
+            <p className="supporting-text" id="view-label">Montrer</p>
+            <div className="view-choice" role="radiogroup" aria-labelledby="view-label">
+              {([
+                { value: 'lignee', label: 'Ancêtres et descendants' },
+                { value: 'cousins', label: 'Oncles, tantes et cousins', help: near.uncles.length ? countRelatives(near) : 'Aucun connu pour cette personne' },
+                { value: 'complet', label: 'Voir l’arbre complet', help: `${data.persons.length.toLocaleString('fr-FR')} personne${data.persons.length > 1 ? 's' : ''}` },
+              ] as Array<{ value: TreeView; label: string; help?: string }>).map((v) => (
+                <button
+                  key={v.value}
+                  role="radio"
+                  aria-checked={treeView === v.value}
+                  className={treeView === v.value ? 'on' : ''}
+                  disabled={v.value === 'cousins' && near.uncles.length === 0}
+                  onClick={() => treeView !== v.value && showView(v.value)}
+                >
+                  <span className="view-choice-mark">{treeView === v.value && <Icon name="check" size={20} />}</span>
+                  <span>
+                    {v.label}
+                    {v.help && <small>{v.help}</small>}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {treeView === 'lignee' && <div className="tree-arrangement">
             <p className="supporting-text" id="arrangement-label">Ranger l’arbre par</p>
             <div className="segmented" role="radiogroup" aria-labelledby="arrangement-label">
               {ARRANGEMENTS.map((a) => (
@@ -394,7 +553,7 @@ export default function TreePage() {
                 Aller au plus ancien ({yearOf(index.byId.get(oldest.personId!)!.birth_date)})
               </button>
             )}
-          </div>
+          </div>}
 
           <div className="tree-leads">
             <label className="switch-row">
@@ -421,7 +580,7 @@ export default function TreePage() {
             )}
           </div>
 
-          {allLeads.length > 0 && (
+          {allLeads.length > 0 && treeView === 'lignee' && (
             <div className="tree-leads">
               {onlyHers ? (
                 <>
@@ -473,9 +632,12 @@ export default function TreePage() {
             <p className="supporting-text">
               {layout.persons} personne{layout.persons > 1 ? 's' : ''} affichée{layout.persons > 1 ? 's' : ''}, sur{' '}
               {layout.generations} génération{layout.generations > 1 ? 's' : ''}.
+              {treeView === 'cousins' && ' Ses parents et grands-parents montrent le lien entre eux.'}
+              {layout.titles && ` L’arbre est rangé en ${layout.titles.length} familles : « Suite de sa famille » mène de l’une à l’autre.`}
+              {treeView !== 'lignee' && ' Le classement par dates et les pistes sont dans « Ancêtres et descendants ».'}
               {folded > 0 && !unfoldAll && ' Touchez une flèche au bord de l’arbre pour déplier une branche.'}
             </p>
-            {unfoldAll || expanded.size > 0 ? (
+            {treeView === 'lignee' && (unfoldAll || expanded.size > 0) ? (
               <button
                 className="tonal"
                 onClick={() => {
@@ -515,10 +677,30 @@ export default function TreePage() {
             Touchez une personne pour afficher sa famille. Faites glisser pour vous déplacer. Pour zoomer : pincez avec deux
             doigts, ou Ctrl + molette. Clic droit sur une personne, ou appui long avec le doigt : ses raccourcis.
           </p>
-        </aside>
+        </SidePane>
 
         <div className={`tree-stage${scale ? ' has-axis' : ''}`}>
-          <VisitedTrail focusId={focus.id} trail={trail} onHome={setFocus} />
+          <div className="stage-top">
+            {treeView !== 'lignee' && (
+              <div className="view-bar">
+                <p>
+                  <strong>{treeView === 'complet' ? 'Arbre complet' : `Oncles, tantes et cousins de ${firstName || fullName(focus)}`}</strong>
+                  {treeView === 'complet' && detail === 'dot' && <span>Touchez une famille pour l’agrandir.</span>}
+                </p>
+                {treeView === 'complet' && detail === 'dot' && (
+                  <button className="tonal view-bar-go" onClick={() => jumpTo(layout.nodes.find((n) => n.isFocus))}>
+                    <Icon name="focus" />
+                    Aller à {firstName || fullName(focus)}
+                  </button>
+                )}
+                <button className="text" onClick={() => showView('lignee')}>
+                  <Icon name="close" />
+                  <span>Quitter<span className="view-bar-more"> cette vue</span></span>
+                </button>
+              </div>
+            )}
+            <VisitedTrail focusId={focus.id} trail={trail} onHome={setFocus} />
+          </div>
           {scale && <TimeAxis marks={marks} scroller={scroller} />}
           <div
             className="tree-canvas"
@@ -540,9 +722,11 @@ export default function TreePage() {
                   className="tree-lines"
                   width={layout.width}
                   height={layout.height}
-                  style={{ '--line-w': Math.max(2, 1.5 / zoom) } as React.CSSProperties}
+                  style={{ '--line-w': Math.max(2, 1.5 / zoom), pointerEvents: asMap ? 'auto' : undefined } as React.CSSProperties}
+                  onClick={asMap ? pickNear : undefined}
                   aria-hidden
                 >
+                  {asMap && special && <WholeMap layout={special} index={index} />}
                   {shownEdges.map((e) => (
                     <polyline
                       key={e.key}
@@ -551,6 +735,9 @@ export default function TreePage() {
                     />
                   ))}
                 </svg>
+                {layout.titles?.map((t) => (
+                  <GroupTitle key={t.group} title={t} person={index.byId.get(t.personId)!} zoom={zoom} onOpen={() => jumpTo(headOf(t.group))} />
+                ))}
                 {shownNodes.map((n) =>
                   n.lead ? (
                     <LeadCard
@@ -573,8 +760,24 @@ export default function TreePage() {
                       facts={cards?.(index.byId.get(n.personId!)!).facts}
                       onPick={onPick}
                       onUnfold={onUnfold}
+                      onFollow={onFollow}
                     />
                   ),
+                )}
+                {arrived && special && (
+                  <span
+                    key={`${arrived.key}-arrivee`}
+                    className="arrival-ring"
+                    style={cardStyle(arrived)}
+                    onAnimationEnd={() => setArrived(null)}
+                    aria-hidden
+                  />
+                )}
+                {treeView === 'complet' && detail !== 'full' && (
+                  <span className="you-are-here" style={{ left: layout.focusX, top: layout.focusY, '--k': cardZoom() / zoom } as React.CSSProperties} aria-hidden>
+                    <Icon name="place" size={22} />
+                    {firstName || fullName(focus)}
+                  </span>
                 )}
                 {shownEdges.map((e) => e.chip && <LeadChip key={e.key} lead={leadById.get(e.lead!)!} at={e.chip} zoom={zoom} onOpen={setOpenedLead} />)}
               </div>
@@ -597,6 +800,55 @@ export default function TreePage() {
   )
 }
 
+/** Le même dessin, avec une autre personne choisie : seules les deux cartes concernées changent. */
+function focusOn(layout: TreeLayout, id: string): TreeLayout {
+  let focus = layout.nodes.find((n) => n.personId === id && !n.repeat)
+  if (!focus) return layout
+  if (!focus.isFocus) focus = { ...focus, isFocus: true }
+  return {
+    ...layout,
+    nodes: layout.nodes.map((n) => (n.key === focus.key ? focus : n.isFocus ? { ...n, isFocus: undefined } : n)),
+    focusX: focus.x,
+    focusY: focus.y,
+  }
+}
+
+/** L'arbre complet vu de loin, en quelques tracés : des milliers de cartes se redessinent sans attendre à chaque zoom. */
+const WholeMap = memo(function WholeMap({ layout, index }: { layout: TreeLayout; index: { byId: Map<string, Person> } }) {
+  const cards = { M: '', F: '', U: '' }
+  for (const n of layout.nodes) cards[index.byId.get(n.personId!)!.sex] += `M${n.x - CARD_W / 2} ${n.y}h${CARD_W}v${heightOfNode(n)}h${-CARD_W}z`
+  const lines = (kind: LayoutEdge['kind']) =>
+    layout.edges.filter((e) => e.kind === kind).map((e) => `M${e.points.map((p) => p.join(' ')).join('L')}`).join('')
+  return (
+    <>
+      <rect width={layout.width} height={layout.height} fill="transparent" />
+      <path className="line-parent" d={lines('parent')} />
+      <path className="line-parent" d={lines('union')} />
+      {(['M', 'F', 'U'] as const).map((sex) => <path key={sex} className={`map-cards sex-${sex}`} d={cards[sex]} />)}
+    </>
+  )
+})
+
+const TITLE_SIZE = 34
+/**
+ * Titre d'une famille de l'arbre complet. De loin il garde sa taille à l'écran : réduit au nom de famille, puis
+ * masqué, quand il déborderait sur la famille d'à côté.
+ */
+function GroupTitle({ title: t, person: p, zoom, onOpen }: { title: NonNullable<TreeLayout['titles']>[number]; person: Person; zoom: number; onOpen: () => void }) {
+  const full = `Famille de ${fullName(p)}`
+  const size = Math.max(TITLE_SIZE, (15 * cardZoom()) / zoom)
+  const room = Math.max(t.width, CARD_W) + 100
+  const lines = (text: string) => (text.length * size * (text === full ? 0.6 : 0.74)) / room
+  const near = size === TITLE_SIZE
+  const text = lines(full) <= (near ? 4 : 1) ? full : familyName(p)
+  if (!text || lines(text) > (near ? 4 : 1)) return null
+  return (
+    <button className="group-title" style={{ left: t.x, top: near ? t.y - 52 : t.y + 10, maxWidth: room, fontSize: size }} onClick={onOpen} aria-label={full} title={`${full}\nToucher pour l’agrandir`}>
+      {text}
+    </button>
+  )
+}
+
 const cardStyle = (n: LayoutNode) => ({ left: n.x - CARD_W / 2, top: n.y, width: CARD_W, height: heightOfNode(n) })
 
 /** Une personne de l'arbre avec ses boutons « déplier » : redessinée seulement si elle change, pas à chaque déplacement. */
@@ -608,6 +860,7 @@ const NodeCard = memo(function NodeCard({
   facts,
   onPick,
   onUnfold,
+  onFollow,
 }: {
   node: LayoutNode
   person: Person
@@ -616,11 +869,24 @@ const NodeCard = memo(function NodeCard({
   facts?: CardFact[]
   onPick: (n: LayoutNode) => void
   onUnfold: (n: LayoutNode) => void
+  onFollow: (n: LayoutNode) => void
 }) {
   const far = detail !== 'full'
   return (
     <>
-      <PersonCard person={p} focus={n.isFocus} probable={probable} detail={detail} dating={n.dating} facts={facts} style={cardStyle(n)} onClick={() => onPick(n)} />
+      <PersonCard person={p} focus={n.isFocus} probable={probable} detail={detail} dating={n.dating} facts={facts} repeat={n.repeat} style={cardStyle(n)} onClick={() => onPick(n)} />
+      {n.repeat && !far && <span className="dating-tag" style={{ left: n.x - CARD_W / 2 + 8, top: n.y - 12 }}>Aussi ailleurs : y aller</span>}
+      {n.next && detail !== 'dot' && (
+        <button
+          className={`unfold-button follow-button${far ? ' is-far' : ''}`}
+          style={{ left: n.x - CARD_W / 2, top: n.nextBelow ? n.y + heightOfNode(n) + 8 : n.y - 68, width: CARD_W, height: 60 }}
+          onClick={() => onFollow(n)}
+          aria-label={`Suite de la famille de ${fullName(p)}`}
+        >
+          <Icon name="route" size={far ? 40 : 22} />
+          {far ? 'Suite' : 'Suite de sa famille'}
+        </button>
+      )}
       {n.dating && !far && <DatingTag dating={n.dating} person={p} x={n.x - CARD_W / 2} y={n.y} />}
       {n.moreUp && <UnfoldButton up count={n.moreUp} node={n} far={far} name={fullName(p)} onClick={() => onUnfold(n)} />}
       {n.moreDown && <UnfoldButton count={n.moreDown} node={n} far={far} name={fullName(p)} onClick={() => onUnfold(n)} />}

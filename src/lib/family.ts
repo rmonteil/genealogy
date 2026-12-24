@@ -128,6 +128,16 @@ export function siblings(index: FamilyIndex, id: string): string[] {
   return [...result].sort(byBirth(index))
 }
 
+/** Oncles et tantes (frères et sœurs des parents, et leurs conjoints) et cousins germains. */
+export function unclesAndCousins(index: FamilyIndex, id: string): { uncles: string[]; cousins: string[] } {
+  const parents = index.parentsOf.get(id) ?? []
+  const near = new Set([id, ...parents, ...siblings(index, id)])
+  const blood = new Set(parents.flatMap((p) => siblings(index, p)).filter((u) => !near.has(u)))
+  const uncles = new Set([...blood].flatMap((u) => [u, ...partners(index, u)]).filter((u) => !near.has(u)))
+  const cousins = new Set([...blood].flatMap((u) => index.childrenOf.get(u) ?? []).filter((c) => !near.has(c) && !uncles.has(c)))
+  return { uncles: [...uncles], cousins: [...cousins] }
+}
+
 export function unionBetween(index: FamilyIndex, a: string, b: string): Union | undefined {
   return (index.unionsOf.get(a) ?? []).find(
     (u) => (u.person1_id === a && u.person2_id === b) || (u.person1_id === b && u.person2_id === a),

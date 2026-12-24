@@ -7,12 +7,13 @@ import PersonPicker from '../components/PersonPicker'
 import PersonSearch from '../components/PersonSearch'
 import ProbableLegend from '../components/ProbableLegend'
 import { useProbable } from '../components/sources'
+import SidePane, { isSmallScreen } from '../components/SidePane'
 import TopAppBar from '../components/TopAppBar'
 import VisitedTrail from '../components/VisitedTrail'
 import { BOX_H, BOX_W, computeChart, computeFan, computeFullFan, fanBounds, polar, sectorPath, type ChartLayout, type FanSlot } from '../lib/chartLayout'
 import { familyName, fullName, lifeSpan, partners, yearOf, type FamilyIndex } from '../lib/family'
 import { completeness, generationName, implexes, sosaList, sosaRelation, sosaSide, type SosaEntry } from '../lib/sosa'
-import { cardZoom, getTextSize, TEXT_SIZES } from '../lib/preferences'
+import { cardZoom } from '../lib/preferences'
 import { PROBABLE_HELP } from '../lib/proof'
 import { fitText, SAFETY, wrap, type Block } from '../lib/textFit'
 import { useTrail } from '../lib/navigation'
@@ -42,7 +43,7 @@ export default function LineagePage() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const view = (VIEWS.find((v) => v.id === params.get('v'))?.id ?? 'eventail') as View
-  const [fanGens, setFanGens] = useState(() => num('gen.fan', 4))
+  const [fanGens, setFanGens] = useState(() => num('gen.fan', isSmallScreen() ? 3 : 4))
   const [hgUp, setHgUp] = useState(() => num('gen.hg.up', 4))
   const [hgDown, setHgDown] = useState(() => num('gen.hg.down', 2))
   const [descGens, setDescGens] = useState(() => num('gen.desc', 10))
@@ -102,7 +103,7 @@ export default function LineagePage() {
         onSearch={(id) => go({ p: id })}
         top={<VisitedTrail focusId={focus.id} trail={trail} onHome={(id) => go({ p: id })} />}
       >
-        <aside className="side-pane">
+        <SidePane options="Vues" head={<>
           <div className="focus-summary" {...personTarget(focus.id)}>
             <Avatar person={focus} size={72} />
             <h2>{fullName(focus)}</h2>
@@ -113,6 +114,7 @@ export default function LineagePage() {
             <Icon name="swap" />
             Changer de personne
           </button>
+          </>}>
           <div className="lineage-views" role="tablist" aria-label="Choix de la vue">
             {VIEWS.map((v) => (
               <button
@@ -162,7 +164,7 @@ export default function LineagePage() {
               Clic droit sur une personne, ou appui long avec le doigt : ses raccourcis.
             </p>
           )}
-        </aside>
+        </SidePane>
 
       </Drawing>
       {picking && (
@@ -262,11 +264,12 @@ function Drawing({
     if (!el || !size) return
     // l'éventail tient toujours en entier, le sablier autant que possible sans devenir illisible ;
     // la descendance garde le zoom choisi (100 % avec « Recentrer »)
-    // texte « Très grand » : c'est le dessin qu'on agrandit, comme dans l'arbre
+    // grande taille : c'est le dessin qu'on agrandit, comme dans l'arbre
     const base = cardZoom()
-    const fit = Math.min(base, (el.clientWidth - 16) / size.width, (el.clientHeight - 16) / size.height)
-    if (fan) zoomAt(fit)
-    else if (view === 'sablier') zoomAt(Math.max(0.6 * base, fit))
+    const whole = Math.min((el.clientWidth - 16) / size.width, (el.clientHeight - 16) / size.height)
+    // sur un grand écran, l'éventail profite de la place
+    if (fan) zoomAt(Math.min(1.5 * base, whole))
+    else if (view === 'sablier') zoomAt(Math.max(0.6 * base, Math.min(base, whole)))
     else if (recenter !== lastRecenter.current) zoomAt(base)
     lastRecenter.current = recenter
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -306,6 +309,7 @@ function Drawing({
                 title="Recentrer"
               >
                 <Icon name="focus" />
+                <span className="bar-label-wide">Recentrer</span>
               </button>
             </>
           )
@@ -484,9 +488,8 @@ function FanSector({ slot, scale, person, probable, onPick }: { slot: FanSlot; s
 
 /** Noms de l'étiquette et de ses conjoints, écrits en entier : taille du texte qui les fait tenir (marges et ligne des dates déduites). */
 function boxFit(name: string, spouses: string) {
-  const from = Math.min(16, Math.round(TEXT_SIZES[getTextSize()].px * 0.875))
   const blocks: Block[] = [{ text: name, bold: true }, { text: spouses, scale: SPOUSE_SCALE }]
-  return fitText(blocks, { width: BOX_W - 30, height: BOX_H - 12 - 4 - 20 - 4, from, to: 10, lineHeight: 1.2 })
+  return fitText(blocks, { width: BOX_W - 30, height: BOX_H - 12 - 4 - 20 - 4, from: 16, to: 10, lineHeight: 1.2 })
 }
 const SPOUSE_SCALE = 0.9
 

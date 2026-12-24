@@ -11,6 +11,7 @@ import { siteBundle } from './lib/site'
 import { useBrowserNavigation } from './lib/navigation'
 import { TreeProvider } from './lib/TreeContext'
 import { UpdateProvider } from './lib/updates'
+import SizeShortcuts from './components/SizeShortcuts'
 import UpdateBanner from './components/UpdateBanner'
 import { ChangePreviewProvider } from './components/ChangePreview'
 import PersonMenuProvider from './components/PersonMenu'
@@ -57,6 +58,7 @@ export default function App() {
   }
   return (
     <UiProvider>
+      <SizeShortcuts />
       <UpdateProvider>
         <BrowserRouter>
           <AppRoutes />

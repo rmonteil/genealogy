@@ -2,8 +2,9 @@ import { childrenSorted, orderedParents, partners, type FamilyIndex } from './fa
 import { CARD_H, CARD_W, H_GAP, MARGIN, V_GAP, normalize, type LayoutEdge, type LayoutNode, type TreeLayout } from './layout'
 
 /**
- * Dessin d'une branche entière, pour l'impression : les ancêtres d'une personne et, au choix, leurs autres
- * descendants (oncles, cousins…). L'écran Arbre se déplie branche par branche ; sur le papier tout doit y être.
+ * Dessin d'une branche entière : les ancêtres d'une personne et, au choix, leurs autres descendants (oncles,
+ * cousins…). Sert à l'impression, où tout doit y être, et à l'écran Arbre pour « L'arbre complet » (`computeWhole`)
+ * et « Oncles, tantes et cousins » (`computeCousins`).
  *
  * Une rangée par génération. Quelqu'un qui a sa place à deux endroits (cousins mariés, ancêtre commun) n'est
  * dessiné en entier qu'une fois ; ailleurs, une carte de rappel (`repeat`) garde le lien visible.
@@ -18,7 +19,12 @@ export interface FamilyLayoutOptions {
   collaterals: boolean
   /** ajouter les conjoints (toujours vrai avec `collaterals`) */
   partners: boolean
+  /** oncles, tantes et cousins germains seulement : ni frères et sœurs, ni conjoints ou enfants des cousins */
+  cousins?: boolean
 }
+
+/** Hauteur de la carte d'une personne, quand des lieux ou des métiers y sont écrits (CARD_H sinon). */
+export type HeightOf = (personId: string) => number
 
 const SLOT = CARD_W + H_GAP
 const HALF = CARD_W / 2
@@ -71,9 +77,12 @@ class Block {
   cards: Card[] = []
   contour: Contour = new Map()
   readonly main: Card
+  /** personne dont part tout le groupe (`main` peut être son frère aîné, à gauche de la rangée) */
+  head: Card
 
   constructor(main: Card) {
     this.main = main
+    this.head = main
     this.add(main)
   }
   add(c: Card) {
@@ -155,7 +164,9 @@ class Drawing {
     node.repeat = repeat
     const own = this.descend(id, 0, this.opts.descendants, repeat)
     own.main.focus = !repeat
-    return this.withParents(node, own, 'middle')
+    const block = this.withParents(node, own, 'middle')
+    block.head = own.main
+    return block
   }
 
   /** Il reste quelqu'un à dessiner parmi `ids`. */
@@ -189,10 +200,13 @@ class Drawing {
   /** Cartes des conjoints. Pour une personne déjà dessinée, seulement ceux qui ne le sont pas. */
   private mates(id: string, gen: number, except: Set<string>, onlyNew = false): Card[] {
     if (!this.opts.partners && !this.opts.collaterals) return []
+    if (this.opts.cousins && gen >= 0) return []
     const out: Card[] = []
     for (const pid of partners(this.index, id)) {
       const known = this.drawn.has(pid)
       if (except.has(pid) || (known && onlyNew)) continue
+      // la seconde épouse d'un grand-père n'a sa place que si l'on montre leurs enfants
+      if (this.opts.cousins && gen === -2 && !this.index.childrenOf.get(id)?.some((c) => this.index.parentsOf.get(c)!.includes(pid))) continue
       this.drawn.add(pid)
       out.push(this.card(pid, gen, known))
     }
@@ -249,7 +263,7 @@ class Drawing {
     const block = new Block(main)
     if (n.repeat) return { block, main, mates: [] }
     // les autres mariages d'un ancêtre ne viennent qu'avec le reste de la famille
-    const mates = this.opts.collaterals ? this.mates(n.id, n.gen, new Set(spouse ? [spouse] : [])) : []
+    const mates = this.opts.collaterals && !(this.opts.cousins && n.gen > -2) ? this.mates(n.id, n.gen, new Set(spouse ? [spouse] : [])) : []
     mates.forEach((m, i) => {
       m.x = (side === 'left' ? -1 : 1) * (i + 1) * SLOT
       block.add(m)
@@ -268,7 +282,7 @@ class Drawing {
     const mother = m && this.climb(m, 'right', f?.id)
     // les enfants du père d'un autre mariage à gauche, ceux de la mère à droite, les frères et sœurs au milieu
     const kids: Array<[string, string[]]> = []
-    if (this.opts.collaterals) {
+    if (this.opts.collaterals && !(this.opts.cousins && n.gen === 0)) {
       const of = (p: ANode | null) => (p && !p.repeat ? childrenSorted(this.index, p.id) : [])
       const [ofF, ofM] = [of(f), of(m)]
       for (const c of ofF) if (!ofM.includes(c) && c !== n.id) kids.push([c, [f!.id]])
@@ -278,7 +292,7 @@ class Drawing {
       for (const c of ofM) if (!ofF.includes(c) && c !== n.id) kids.push([c, [m!.id]])
     } else kids.push([n.id, []])
     for (const p of [f, m]) if (p && !p.repeat) this.links.add(`${p.id}>${n.id}`)
-    const row = this.row(kids, n.gen, Infinity, { id: n.id, block: own, place })!
+    const row = this.row(kids, n.gen, this.opts.cousins ? -n.gen : Infinity, { id: n.id, block: own, place })!
     const xs = row.kids.map((k) => k.x)
     row.block.shift(-(Math.min(...xs) + Math.max(...xs)) / 2)
 
@@ -347,6 +361,8 @@ interface Piece {
   lane: Map<Bus, number>
   count: Map<number, number>
   rowY: Map<number, number>
+  /** hauteur de chaque rangée : sa plus haute carte */
+  rowH: Map<number, number>
   left: number
   width: number
   height: number
@@ -355,7 +371,7 @@ interface Piece {
   y: number
 }
 
-function measure(blocks: Block[], d: Drawing): Piece[] {
+function measure(blocks: Block[], d: Drawing, heightOf: HeightOf = () => CARD_H): Piece[] {
   const blockOf = new Map<Card, number>()
   blocks.forEach((b, i) => b.cards.forEach((c) => blockOf.set(c, i)))
   const buses: Bus[][] = blocks.map(() => [])
@@ -372,24 +388,26 @@ function measure(blocks: Block[], d: Drawing): Piece[] {
     const gens = [...block.contour.keys()]
     const [first, last] = [Math.min(...gens), Math.max(...gens)]
     const rowY = new Map<number, number>()
+    const rowH = new Map<number, number>()
+    for (const c of block.cards) rowH.set(c.gen, Math.max(rowH.get(c.gen) ?? CARD_H, heightOf(c.id)))
     let y = 0
     for (let g = first; g <= last; g++) {
       rowY.set(g, y)
-      y += CARD_H + (g < last ? Math.max(V_GAP, ((count.get(g) ?? 0) + 1) * LANE) : 0)
+      y += (rowH.get(g) ?? CARD_H) + (g < last ? Math.max(V_GAP, ((count.get(g) ?? 0) + 1) * LANE) : 0)
     }
     const edges = [...block.contour.values()]
     const left = Math.min(...edges.map((e) => e[0]))
     const right = Math.max(...edges.map((e) => e[1]))
     return {
-      block, buses: buses[i], unions: unions[i], lane, count, rowY, left,
+      block, buses: buses[i], unions: unions[i], lane, count, rowY, rowH, left,
       width: right - left, height: y, generations: last - first + 1, x: 0, y: 0,
     }
   })
 }
 
 /** Range les morceaux en rangées d'au plus `max` de large : le premier en tête, puis du plus haut au plus bas. */
-function shelve(pieces: Piece[], max: number): { pieces: Piece[]; width: number; height: number } {
-  const title = pieces.length > 1 ? TITLE_H : 0
+function shelve(pieces: Piece[], max: number, titleH = TITLE_H): { pieces: Piece[]; width: number; height: number } {
+  const title = pieces.length > 1 ? titleH : 0
   const [head, ...others] = pieces
   const shelves: Array<{ width: number; height: number; pieces: Piece[] }> = []
   for (const p of [head, ...others.sort((a, b) => b.height - a.height)]) {
@@ -428,8 +446,8 @@ function bestShelf(pieces: Piece[]) {
   }
 }
 
-function assemble(all: Piece[], max: number): TreeLayout {
-  const { pieces, height } = shelve(all, max)
+function assemble(all: Piece[], max: number, titleH = TITLE_H, heightOf: HeightOf = () => CARD_H): TreeLayout {
+  const { pieces, height } = shelve(all, max, titleH)
   const nodes: LayoutNode[] = []
   const edges: LayoutEdge[] = []
   const titles: NonNullable<TreeLayout['titles']> = []
@@ -446,20 +464,22 @@ function assemble(all: Piece[], max: number): TreeLayout {
         key: `${i}-${k}`, x: c.x + dx, y: top(c), generation: c.gen, personId: c.id,
         isFocus: c.focus || undefined, repeat: c.repeat || undefined,
       }
+      const h = heightOf(c.id)
+      if (h !== CARD_H) node.h = h
       nodes.push(node)
       if (!c.repeat) home.set(c.id, { group: i + 1, node })
     }
     for (const bus of p.buses) {
       const from = busX(bus) + dx
-      const start = top(bus.parent) + (bus.other ? CARD_H / 2 : CARD_H)
-      const bottom = top(bus.parent) + CARD_H
+      const start = top(bus.parent) + (bus.other ? CARD_H / 2 : heightOf(bus.parent.id))
+      const bottom = top(bus.parent) + p.rowH.get(bus.parent.gen)!
       const gap = top(bus.kids[0]) - bottom
       const elbow = bottom + (gap * (p.lane.get(bus)! + 1)) / (p.count.get(bus.parent.gen)! + 1)
       if (bus.under) {
         const [l, r] = [bus.parent.x + dx, bus.other!.x + dx]
         edges.push({
           key: `e${edges.length}`, kind: 'parent', persons: [bus.parent.id, bus.other!.id], box,
-          points: [[l, bottom], [l, elbow], [r, elbow], [r, bottom]],
+          points: [[l, top(bus.parent) + heightOf(bus.parent.id)], [l, elbow], [r, elbow], [r, top(bus.other!) + heightOf(bus.other!.id)]],
         })
         for (const k of bus.kids) {
           const x = k.x + dx
@@ -482,16 +502,20 @@ function assemble(all: Piece[], max: number): TreeLayout {
       const s = Math.sign(b.x - a.x)
       edges.push({ key: `u${edges.length}`, kind: 'union', persons: [a.id, b.id], box, points: [[a.x + dx + s * HALF, y], [b.x + dx - s * HALF, y]] })
     }
-    if (several) titles.push({ x: p.x, y: p.y - 24, width: p.width, group: i + 1, personId: p.block.main.id })
+    if (several) titles.push({ x: p.x, y: p.y - 24, width: p.width, group: i + 1, personId: p.block.head.id })
   }
   // d'un groupe à l'autre : « suite : groupe 12 » d'un côté, « vient du groupe 3 » de l'autre
   if (several) {
     let k = 0
     for (const [i, p] of pieces.entries()) {
-      const main = nodes[k + p.block.cards.indexOf(p.block.main)]
+      const main = nodes[k + p.block.cards.indexOf(p.block.head)]
       k += p.block.cards.length
       const from = main.repeat && home.get(main.personId!)
-      if (from) from.node.next = i + 1
+      if (from) {
+        const { node } = from
+        node.next = i + 1
+        node.nextBelow = edges.some((e) => e.kind === 'parent' && e.persons[1] === node.personId && e.points[e.points.length - 1][1] === node.y) || undefined
+      }
     }
     for (const n of nodes) if (n.repeat) n.from = home.get(n.personId!)?.group
   }
@@ -542,7 +566,7 @@ function branchPieces(index: FamilyIndex, focusId: string, opts: FamilyLayoutOpt
  * Tout l'arbre : la famille de la personne, puis celle des conjoints, puis les personnes sans lien.
  * Chaque morceau ajouté part d'une carte de rappel, pour savoir où il se raccroche.
  */
-function wholePieces(index: FamilyIndex, focusId: string, step: number): Piece[] {
+function wholePieces(index: FamilyIndex, focusId: string, step: number, heightOf?: HeightOf): Piece[] {
   const d = new Drawing(index, EVERYONE)
   const blocks = [d.start(focusId, step)]
   const queue = blocks[0].cards.map((c) => c.id)
@@ -556,9 +580,9 @@ function wholePieces(index: FamilyIndex, focusId: string, step: number): Piece[]
       block = d.start(id, step, true)
     } else {
       while (next < everyone.length && d.drawn.has(everyone[next])) next++
-      if (next === everyone.length) return measure(blocks, d)
+      if (next === everyone.length) return measure(blocks, d, heightOf)
       block = d.start(everyone[next], step)
-      block.main.focus = false
+      block.head.focus = false
     }
     blocks.push(block)
     for (const c of block.cards) queue.push(c.id)
@@ -590,4 +614,44 @@ export function computeFamily(index: FamilyIndex, focusId: string, opts: FamilyL
     plain: assemble(plain.pieces, plain.max),
     grouped: cut && price(cut) < price(plain) * 0.8 ? assemble(cut.pieces, cut.max) : undefined,
   }
+}
+
+/** hauteur d'un titre de groupe à l'écran : au moins de quoi le lire de près, sans jamais prendre plus de place que les familles */
+const SCREEN_TITLE: [number, number] = [220, 1500]
+/** un arbre qui se voit d'un coup à cette échelle n'a pas besoin d'être coupé (les noms s'y lisent encore) */
+const EASY_ZOOM = 0.2
+
+/**
+ * Tout l'arbre pour l'écran, aux proportions de la zone (`view`), afin qu'il s'y voie en entier le plus grand possible.
+ * D'un seul tenant, 1 600 personnes feraient un ruban cent fois plus large que haut : un grand arbre est coupé en
+ * groupes, un titre pour chacun. Le dessin part toujours de la même personne (`anchorId`) : rien ne bouge d'une fois à l'autre.
+ */
+export function computeWhole(index: FamilyIndex, anchorId: string, view: { width: number; height: number }, heightOf?: HeightOf, titlePx = 20): TreeLayout {
+  let best: { pieces: Piece[]; max: number; zoom: number; score: number; titleH: number } | null = null
+  for (const step of [Infinity, 6, 5, 4]) {
+    const pieces = wholePieces(index, anchorId, step, heightOf)
+    const widest = Math.max(...pieces.map((p) => p.width))
+    const total = pieces.reduce((s, p) => s + p.width + BLOCK_GAP, 0)
+    for (let max = widest; ; max *= 1.1) {
+      // les titres gardent leur taille à l'écran (`titlePx`) : plus le dessin est réduit, plus il leur faut de place
+      const at = (titleH: number) => {
+        const { width, height } = shelve([...pieces], max, titleH)
+        return Math.min(view.width / width, view.height / height)
+      }
+      const titleH = Math.min(SCREEN_TITLE[1], Math.max(SCREEN_TITLE[0], titlePx / at(SCREEN_TITLE[0])))
+      const zoom = at(titleH)
+      // chaque coupure complique la lecture : cent groupes de plus doivent faire gagner un dixième de la taille
+      const score = zoom * (1 - pieces.length / 1000)
+      if (!best || score > best.score) best = { pieces, max, zoom, score, titleH }
+      if (max >= total) break
+    }
+    if (best.zoom >= EASY_ZOOM) break
+  }
+  return assemble(best!.pieces, best!.max, best!.titleH, heightOf)
+}
+
+/** La personne, ses parents et grands-parents, et de chaque côté les oncles, les tantes et leurs enfants. */
+export function computeCousins(index: FamilyIndex, focusId: string, heightOf?: HeightOf): TreeLayout {
+  const d = new Drawing(index, { ancestors: 2, descendants: 0, collaterals: true, partners: true, cousins: true })
+  return assemble(measure([d.start(focusId, 2)], d, heightOf), Infinity, TITLE_H, heightOf)
 }

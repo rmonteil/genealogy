@@ -1,5 +1,5 @@
 import type { MenuItem } from '../components/Menu'
-import { fullName, orderedParents, type FamilyIndex } from './family'
+import { fullName, orderedParents, unclesAndCousins, type FamilyIndex } from './family'
 import { worthSearching } from './insee'
 import type { PlaceholderKind } from './layout'
 import type { Person } from './types'
@@ -38,6 +38,10 @@ export interface ShortcutContext {
   center: (path: string) => void
   /** arbre centré sur la personne, avec ses pistes et seulement les siennes */
   showLeads?: () => void
+  /** arbre réduit à ses oncles, tantes et cousins ; absent s'il est déjà affiché */
+  showCousins?: () => void
+  /** l'arbre ouvert montre tout le monde, ou les oncles et cousins : la vue habituelle reste à proposer */
+  otherView?: boolean
   edit: () => void
   addDocuments: () => void
   addRelative: (kind: PlaceholderKind) => void
@@ -64,33 +68,39 @@ export function personShortcuts(c: ShortcutContext): { main: MenuItem[]; more: M
   const [father, mother] = orderedParents(c.index, p.id)
   const missing = RELATIVES.filter((r) => !(r.kind === 'father' && father) && !(r.kind === 'mother' && mother))
 
-  // six entrées au plus : « Voir ses pistes » prend la place des documents, qui passent dans « Plus d'actions »
+  // six entrées au plus : ses pistes et ses cousins prennent la place des documents puis des lignées,
+  // qui passent dans « Plus d'actions »
+  const near = c.showCousins && unclesAndCousins(c.index, p.id)
+  const cousins = !!near && near.uncles.length > 0
   const leads = c.leads && c.showLeads ? c.leads : 0
   const documents = c.canEdit && { label: 'Ajouter des documents', icon: 'upload', onSelect: c.addDocuments } as const
+  const itsLineages = !(c.pathname === lineages && c.centerId === p.id) && {
+    label: c.pathname === lineages ? 'Mettre au centre des lignées' : 'Voir ses lignées',
+    icon: 'fan',
+    onSelect: () => c.center(lineages),
+  } as const
 
   const main: Array<MenuItem | false> = [
     c.pathname !== sheet && { label: 'Voir sa fiche', icon: 'person', onSelect: () => c.go(sheet) },
-    !(c.pathname === treeUrl && c.centerId === p.id) && {
-      label: c.pathname === treeUrl ? 'Mettre au centre de l’arbre' : 'Voir dans l’arbre',
+    (c.otherView || !(c.pathname === treeUrl && c.centerId === p.id)) && {
+      label: c.otherView ? 'Voir ses ancêtres et descendants' : c.pathname === treeUrl ? 'Mettre au centre de l’arbre' : 'Voir dans l’arbre',
       icon: 'tree',
       onSelect: () => c.center(treeUrl),
     },
-    !(c.pathname === lineages && c.centerId === p.id) && {
-      label: c.pathname === lineages ? 'Mettre au centre des lignées' : 'Voir ses lignées',
-      icon: 'fan',
-      onSelect: () => c.center(lineages),
-    },
+    cousins && { label: 'Voir ses oncles, tantes et cousins', icon: 'group', onSelect: c.showCousins },
+    !(cousins && leads) && itsLineages,
     leads > 0 && { label: leads > 1 ? `Voir ses pistes (${leads})` : 'Voir sa piste', icon: 'lightbulb', onSelect: c.showLeads },
     c.canEdit && {
       label: 'Ajouter un proche',
       icon: 'person-add',
       items: missing.map((r) => ({ label: r.label, icon: 'add', onSelect: () => c.addRelative(r.kind) })),
     },
-    !leads && documents,
+    !leads && !cousins && documents,
     c.canEdit && { label: 'Modifier', icon: 'edit', onSelect: c.edit },
   ]
   const more: Array<MenuItem | false> = [
-    leads > 0 && documents,
+    cousins && leads > 0 && itsLineages,
+    (cousins || leads > 0) && documents,
     { label: 'Lien de parenté avec…', icon: 'kinship', onSelect: () => c.go(`${treeUrl}/parente?a=${p.id}`) },
     { label: 'Statistiques de sa branche', icon: 'chart', onSelect: () => c.go(`${treeUrl}/statistiques?p=${p.id}`) },
     c.canEdit && { label: 'Imprimer sa branche…', icon: 'print', onSelect: () => c.go(`${treeUrl}/impression?p=${p.id}`) },

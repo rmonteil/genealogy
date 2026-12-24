@@ -109,6 +109,44 @@
   }
 }
 
+/* « Contraste renforcé » (Réglages) : textes secondaires presque aussi foncés que le reste, contours visibles. */
+:root[data-contrast='fort'] {
+  --md-primary: #1d3f6e;
+  --md-on-surface: #000000;
+  --md-on-surface-variant: #22262c;
+  --md-on-secondary-container: #161f2e;
+  --md-on-primary-container: #0a2a55;
+  --md-on-tertiary-container: #33203b;
+  --md-outline: #3f434a;
+  --md-outline-variant: #74777f;
+}
+
+:root[data-contrast='fort'][data-theme='dark'] {
+  --md-primary: #d3e3ff;
+  --md-on-primary: #001c3b;
+  --md-on-surface: #ffffff;
+  --md-on-surface-variant: #eceef5;
+  --md-on-secondary-container: #ffffff;
+  --md-on-primary-container: #ffffff;
+  --md-on-tertiary-container: #ffffff;
+  --md-outline: #c4c6cf;
+  --md-outline-variant: #8e9199;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-contrast='fort']:not([data-theme='light']) {
+    --md-primary: #d3e3ff;
+    --md-on-primary: #001c3b;
+    --md-on-surface: #ffffff;
+    --md-on-surface-variant: #eceef5;
+    --md-on-secondary-container: #ffffff;
+    --md-on-primary-container: #ffffff;
+    --md-on-tertiary-container: #ffffff;
+    --md-outline: #c4c6cf;
+    --md-outline-variant: #8e9199;
+  }
+}
+
 /* Typographie, formes, mouvement, mise en page. */
 :root {
   --md-font: Roboto, 'Roboto Flex', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -148,9 +186,15 @@
   --inset-bottom: env(safe-area-inset-bottom, 0px);
   --inset-left: env(safe-area-inset-left, 0px);
   --inset-right: env(safe-area-inset-right, 0px);
-  --navbar-h: 80px;
-  --appbar-h: 64px;
-  --gutter: 16px;
+  /*
+   * Unités de l'interface : « 48 * var(--u) » vaut 48 px à la taille « Moyen » (18 px) et suit le réglage de taille.
+   * --u : boutons, champs, icônes, largeurs ; --s : espaces (marges, écarts). Voir src/lib/preferences.ts.
+   */
+  --u: calc(1rem / 18);
+  --s: calc(1rem / 18);
+  --navbar-h: calc(80 * var(--u));
+  --appbar-h: calc(64 * var(--u));
+  --gutter: calc(16 * var(--s));
 
   /* Anciens noms, gardés pour compatibilité : préférer les --md-*. */
   --bg: var(--md-surface);
@@ -166,6 +210,20 @@
   -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Au doigt, une cible ne descend jamais sous sa taille de base, même en « Petit ». */
+@media (pointer: coarse) {
+  :root {
+    --u: max(1px, calc(1rem / 18));
+  }
+}
+
+/* Sur téléphone, la place va au texte : les espaces ne grandissent pas avec lui. */
+@media (max-width: 599px) {
+  :root {
+    --s: min(1px, calc(1rem / 18));
+  }
 }
 
 * {
@@ -287,12 +345,12 @@ button,
   background: transparent;
   border: 1px solid var(--md-outline);
   border-radius: var(--md-shape-full);
-  min-height: 40px;
-  padding: 0 24px;
+  min-height: calc(40 * var(--u));
+  padding: 0 calc(24 * var(--s));
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: calc(8 * var(--s));
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
@@ -320,7 +378,7 @@ button.tonal,
 button.text,
 .button.text {
   border-color: transparent;
-  padding: 0 12px;
+  padding: 0 calc(12 * var(--s));
 }
 
 button.danger,
@@ -335,17 +393,17 @@ button.primary.danger {
 
 button .icon,
 .button .icon {
-  margin-left: -8px;
+  margin-left: calc(-8 * var(--s));
 }
 
 /* Bouton icône : cible de 48 px, cercle de 40 px. */
 button.icon-button {
   border: none;
   padding: 0;
-  width: 40px;
-  height: 40px;
+  width: calc(40 * var(--u));
+  height: calc(40 * var(--u));
   min-height: 0;
-  margin: 4px;
+  margin: calc(4 * var(--s));
   color: var(--md-on-surface-variant);
   flex: none;
 }
@@ -368,21 +426,21 @@ textarea {
   background: transparent;
   border: 1px solid var(--md-outline);
   border-radius: var(--md-shape-xs);
-  min-height: 56px;
-  padding: 0 16px;
+  min-height: calc(56 * var(--u));
+  padding: 0 calc(16 * var(--s));
   width: 100%;
   caret-color: var(--md-primary);
   transition: border-color var(--md-dur-short) linear;
 }
 
 textarea {
-  padding: 16px;
+  padding: calc(16 * var(--s));
   resize: vertical;
 }
 
 select {
   width: auto;
-  padding-right: 8px;
+  padding-right: calc(8 * var(--s));
 }
 
 input::placeholder,
@@ -402,7 +460,7 @@ textarea:focus {
 /* Champ avec libellé : <label class="field"><span>Libellé</span><input /></label> */
 .field {
   display: grid;
-  gap: 4px;
+  gap: calc(4 * var(--s));
   font: var(--md-body-small);
   color: var(--md-on-surface-variant);
 }
@@ -417,13 +475,13 @@ textarea:focus {
 .search-bar {
   flex: 1;
   min-width: 0;
-  height: 56px;
+  height: calc(56 * var(--u));
   /* La rangée a 16 px de marge à gauche, 4 px à droite : on ramène les deux côtés à 12 px. */
-  margin: 0 8px 0 -4px;
+  margin: 0 calc(8 * var(--s)) 0 calc(-4 * var(--s));
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding-left: 16px;
+  gap: calc(4 * var(--s));
+  padding-left: calc(16 * var(--s));
   border-radius: var(--md-shape-full);
   background: var(--md-surface-container-high);
   color: var(--md-on-surface-variant);
@@ -435,7 +493,7 @@ textarea:focus {
   min-height: 0;
   height: 100%;
   border: none;
-  padding: 0 16px 0 8px;
+  padding: 0 calc(16 * var(--s)) 0 calc(8 * var(--s));
   background: none;
   box-shadow: none;
 }
@@ -451,13 +509,13 @@ textarea:focus {
 
 .chip {
   font: var(--md-label-large);
-  min-height: 32px;
-  padding: 0 16px;
+  min-height: calc(32 * var(--u));
+  padding: 0 calc(16 * var(--s));
   border-radius: var(--md-shape-sm);
   border: 1px solid var(--md-outline-variant);
   color: var(--md-on-surface-variant);
   background: transparent;
-  gap: 8px;
+  gap: calc(8 * var(--s));
 }
 
 .chip.on {
@@ -478,10 +536,10 @@ textarea:focus {
   flex: 1;
   min-width: 0;
   border-radius: 0;
-  padding: 0 12px;
+  padding: 0 calc(12 * var(--s));
   color: var(--md-on-surface);
   border-color: var(--md-outline);
-  gap: 8px;
+  gap: calc(8 * var(--s));
 }
 
 .segmented button + button {
@@ -513,9 +571,9 @@ textarea:focus {
 .list-item {
   display: flex;
   align-items: center;
-  gap: 16px;
-  min-height: 56px;
-  padding: 8px var(--gutter);
+  gap: calc(16 * var(--s));
+  min-height: calc(56 * var(--u));
+  padding: calc(8 * var(--s)) var(--gutter);
   color: inherit;
   text-decoration: none;
   width: 100%;
@@ -555,7 +613,7 @@ textarea:focus {
 .section-title {
   font: var(--md-title-small);
   color: var(--md-primary);
-  padding: 16px var(--gutter) 8px;
+  padding: calc(16 * var(--s)) var(--gutter) calc(8 * var(--s));
 }
 
 .supporting-text {
@@ -570,9 +628,9 @@ textarea:focus {
 
 /* Réglages : bloc sous un en-tête de section (texte d'aide, boutons), texte d'introduction. */
 .settings-block {
-  padding: 0 var(--gutter) 16px;
+  padding: 0 var(--gutter) calc(16 * var(--s));
   display: grid;
-  gap: 12px;
+  gap: calc(12 * var(--s));
   justify-items: start;
 }
 .settings-block p {
@@ -580,12 +638,12 @@ textarea:focus {
 }
 .settings-intro {
   margin: 0;
-  padding: 0 var(--gutter) 8px;
+  padding: 0 var(--gutter) calc(8 * var(--s));
 }
 .settings-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: calc(8 * var(--s));
 }
 
 /* Contenu pleine page avec marges latérales. */
@@ -596,8 +654,8 @@ textarea:focus {
 /* ---------- Icônes ---------- */
 
 .icon {
-  width: 24px;
-  height: 24px;
+  width: calc(24 * var(--u));
+  height: calc(24 * var(--u));
   flex: none;
   fill: currentColor;
 }
@@ -618,9 +676,9 @@ textarea:focus {
   appearance: none;
   flex: none;
   position: relative;
-  width: 52px;
-  height: 32px;
-  margin: 8px 0;
+  width: calc(52 * var(--u));
+  height: calc(32 * var(--u));
+  margin: calc(8 * var(--s)) 0;
   border-radius: var(--md-shape-full);
   border: 2px solid var(--md-outline);
   background: var(--md-surface-container-highest);
@@ -633,8 +691,8 @@ textarea:focus {
   position: absolute;
   top: 50%;
   left: 6px;
-  width: 16px;
-  height: 16px;
+  width: calc(16 * var(--u));
+  height: calc(16 * var(--u));
   border-radius: 50%;
   background: var(--md-outline);
   transform: translateY(-50%);
@@ -651,12 +709,12 @@ textarea:focus {
 
 .switch:checked::before {
   left: 22px;
-  width: 24px;
-  height: 24px;
+  width: calc(24 * var(--u));
+  height: calc(24 * var(--u));
   background: var(--md-on-primary);
 }
 
 .switch:active::before {
-  width: 28px;
-  height: 28px;
+  width: calc(28 * var(--u));
+  height: calc(28 * var(--u));
 }

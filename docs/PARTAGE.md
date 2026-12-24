@@ -32,7 +32,7 @@ hébergement de pages statiques si on veut une adresse web (c'est alors à l'uti
   `#` (HashRouter), les documents sont lus dans `documents/`, et liens, Wikipédia et documents s'ouvrent dans un
   nouvel onglet.
 - Écrans du site : Arbre, fiche, frise, histoire, Lignées, Découvrir (parenté, livre de famille, statistiques,
-  personnes remarquables), Documents et Sources, Carte, Affichage (taille du texte, thème, « À propos de ce site »). Pas
+  personnes remarquables), Documents et Sources, Carte, Affichage (taille, couleurs, contraste, « À propos de ce site »). Pas
   de Recherches, Vérifier, Fusionner, Historique, Sauvegarde ni « Imprimer l'arbre » (PDF fait par le cœur Rust).
 - Carte : seulement les lieux déjà placés dans l'application (table `places`) ; le site ne cherche rien lui-même.
   L'écran de partage signale les lieux pas encore placés.

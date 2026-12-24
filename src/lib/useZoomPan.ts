@@ -4,7 +4,9 @@ export const MIN_ZOOM = 0.25
 export const MAX_ZOOM = 2
 
 export function clampZoom(z: number, min = MIN_ZOOM, max = MAX_ZOOM) {
-  return Math.min(max, Math.max(min, Math.round(z * 1000) / 1000))
+  // un millième suffit, sauf pour un très grand dessin vu de très loin (1 à 5 %)
+  const steps = z < 0.1 ? 1e5 : 1e3
+  return Math.min(max, Math.max(min, Math.round(z * steps) / steps))
 }
 
 /** Décalage horizontal du contenu quand il est plus étroit que la zone (il est alors centré). */
@@ -52,7 +54,7 @@ const DRAG_THRESHOLD = 6
 interface Options {
   /** zoom minimal (par défaut 25 %) : plus bas pour voir tout un grand arbre */
   minZoom?: number
-  /** zoom de départ, et de retour (Ctrl + 0) : plus de 1 quand le texte est réglé très grand */
+  /** zoom de départ, et de retour (Ctrl + 0) : suit la taille choisie dans les réglages */
   baseZoom?: number
 }
 
@@ -72,6 +74,7 @@ interface Options {
 export function useZoomPan(scroller: RefObject<HTMLElement | null>, contentWidth: number | undefined, options: Options = {}) {
   const minZoom = options.minZoom ?? MIN_ZOOM
   const baseZoom = options.baseZoom ?? 1
+  const maxZoom = MAX_ZOOM * Math.max(1, baseZoom)
   const [zoom, setZoom] = useState(baseZoom)
   const zoomRef = useRef(baseZoom)
   const anchor = useRef<{ cx: number; cy: number; mx: number; my: number } | null>(null)
@@ -108,7 +111,7 @@ export function useZoomPan(scroller: RefObject<HTMLElement | null>, contentWidth
   const show = (next: number, cx: number, cy: number, mx: number, my: number) => {
     const el = scroller.current
     if (!el || contentWidth === undefined) return
-    const target = clampZoom(next, minZoom)
+    const target = clampZoom(next, minZoom, maxZoom)
     anchor.current = { cx, cy, mx, my }
     if (target === zoomRef.current) applyAnchor(el, target)
     else {
@@ -121,11 +124,17 @@ export function useZoomPan(scroller: RefObject<HTMLElement | null>, contentWidth
   const zoomAt = (next: number, mx?: number, my?: number) => {
     const el = scroller.current
     if (!el || contentWidth === undefined) return
-    if (clampZoom(next, minZoom) === zoomRef.current) return
+    if (clampZoom(next, minZoom, maxZoom) === zoomRef.current) return
     mx ??= el.clientWidth / 2
     my ??= el.clientHeight / 2
     const { cx, cy } = pointAt(el, mx, my)
     show(next, cx, cy, mx, my)
+  }
+
+  /** Met le zoom à `next` et place le point (cx, cy) du dessin au milieu de la zone. */
+  const zoomTo = (next: number, cx: number, cy: number) => {
+    const el = scroller.current
+    if (el) show(next, cx, cy, el.clientWidth / 2, el.clientHeight / 2)
   }
 
   /** Revient au zoom de départ sans ancrage (à combiner avec un recentrage). */
@@ -288,5 +297,5 @@ export function useZoomPan(scroller: RefObject<HTMLElement | null>, contentWidth
     },
   }
 
-  return { zoom, zoomRef, zoomAt, show, resetZoom, panHandlers, view, minZoom }
+  return { zoom, zoomRef, zoomAt, zoomTo, show, resetZoom, panHandlers, view, minZoom }
 }

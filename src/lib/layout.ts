@@ -31,6 +31,8 @@ export interface LayoutNode {
   repeat?: boolean
   /** grand arbre coupé en groupes : numéro du groupe où la famille de cette personne continue */
   next?: number
+  /** ses parents sont déjà dessinés au-dessus : le renvoi vers la suite se met au-dessous de la carte */
+  nextBelow?: boolean
   /** carte de rappel : numéro du groupe où la personne est dessinée en entier */
   from?: number
   /** ancêtres connus mais repliés au-dessus de cette carte (bouton « déplier ») */
@@ -115,6 +117,17 @@ export interface LeadSlot {
 function flip(index: FamilyIndex, l: LeadSlot): LeadSlot {
   const relation = l.relation === 'conjoint' ? 'conjoint' : l.relation !== 'enfant' ? 'enfant' : index.byId.get(l.subjectId)?.sex === 'F' ? 'mere' : 'pere'
   return { ...l, relation, subjectId: l.personId!, personId: l.subjectId, birth: l.subjectBirth, flipped: true }
+}
+
+/**
+ * Générations d'ancêtres à montrer d'emblée : autant que possible, à condition de voir en entier les deux parents
+ * sans rien déplacer (chaque génération de plus les écarte du centre). Le reste se déplie d'un appui.
+ */
+export function openingAncestors(width: number): number {
+  let shown = 1
+  // avec n générations, le père et la mère sont à SLOT × 2^(n-2) du centre
+  while (shown < 4 && 2 * (SLOT * 2 ** (shown - 1) + CARD_W / 2) <= width) shown++
+  return shown
 }
 
 /** Hauteur d'une carte déjà placée. */

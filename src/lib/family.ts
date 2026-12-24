@@ -128,6 +128,36 @@ export function siblings(index: FamilyIndex, id: string): string[] {
   return [...result].sort(byBirth(index))
 }
 
+/** Un seul parent en commun ; faux tant qu'un parent manque sur l'une des deux fiches : rien ne le dit alors. */
+export function isHalfSibling(index: FamilyIndex, a: string, b: string): boolean {
+  const [pa, pb] = [index.parentsOf.get(a) ?? [], index.parentsOf.get(b) ?? []]
+  return pa.length >= 2 && pb.length >= 2 && pa.some((p) => pb.includes(p)) && pa.some((p) => !pb.includes(p))
+}
+
+export const halfSiblingText = (p: Person) => (p.sex === 'F' ? 'Demi-sœur' : p.sex === 'M' ? 'Demi-frère' : 'Demi-frère ou sœur')
+
+/**
+ * Frères et sœurs à dessiner autour d'une personne, du plus âgé au plus jeune : `older` et `younger` ont les mêmes
+ * parents qu'elle, `ofFather` et `ofMother` ne sont reliés qu'à l'un des deux.
+ */
+export function siblingGroups(index: FamilyIndex, id: string) {
+  const [father, mother] = orderedParents(index, id)
+  const own = [id]
+  const ofFather: string[] = []
+  const ofMother: string[] = []
+  for (const s of siblings(index, id)) {
+    const parents = index.parentsOf.get(s)!
+    const his = !!father && parents.includes(father)
+    const hers = !!mother && parents.includes(mother)
+    if ((his || !father) && (hers || !mother)) own.push(s)
+    else if (his) ofFather.push(s)
+    else if (hers) ofMother.push(s)
+  }
+  own.sort(byBirth(index))
+  const at = own.indexOf(id)
+  return { older: own.slice(0, at), younger: own.slice(at + 1), ofFather, ofMother }
+}
+
 /** Oncles et tantes (frères et sœurs des parents, et leurs conjoints) et cousins germains. */
 export function unclesAndCousins(index: FamilyIndex, id: string): { uncles: string[]; cousins: string[] } {
   const parents = index.parentsOf.get(id) ?? []

@@ -6,7 +6,7 @@ import type { BirthYear } from './birthYears'
 import type { FamilyIndex } from './family'
 import type { Person } from './types'
 import {
-  CARD_H, CARD_W, H_GAP, MARGIN, V_GAP, buildLineage, generationsOf, heightOfNode, linkDrawnTwice, linkLeads, normalize,
+  CARD_H, CARD_W, H_GAP, MARGIN, V_GAP, buildLineage, generationsOf, heightOfNode, linkDrawnTwice, linkLeads, normalize, siblingEdge, siblingParents,
   type ANode, type DNode, type Dating, type LayoutEdge, type LayoutNode, type LayoutOptions, type TreeLayout,
 } from './layout'
 
@@ -79,13 +79,14 @@ export function computeTimeLayout(
 ): TreeLayout | null {
   const origin = years.get(focusId)?.year
   if (origin === undefined) return null
-  const { aRoot, dRoot, hidden, foldedUp, foldedDown, drawnLeads } = buildLineage(index, focusId, { ...opts, placeholders: false })
+  const { aRoot, dRoot, siblings, hidden, foldedUp, foldedDown, drawnLeads } = buildLineage(index, focusId, { ...opts, placeholders: false })
 
   const heightOf = (n: ANode | DNode) => opts.heightOf?.(n) ?? CARD_H
+  const beside = [...siblings.left, ...siblings.right]
   // cartes plus hautes (lieux, métiers) : les années s'écartent d'autant, sinon un jeune parent serait décalé à tort
   const tallestA = (n: ANode): number => n.parents.reduce((h, p) => Math.max(h, tallestA(p)), heightOf(n))
   const tallestD = (n: DNode): number => Math.max(heightOf(n), ...n.partners.map(heightOf), ...n.children.map(tallestD))
-  const yearH = (YEAR_H * (Math.max(tallestA(aRoot), tallestD(dRoot)) + LINE_ROOM)) / (CARD_H + LINE_ROOM)
+  const yearH = (YEAR_H * (Math.max(tallestA(aRoot), tallestD(dRoot), ...beside.map(heightOf)) + LINE_ROOM)) / (CARD_H + LINE_ROOM)
 
   // hauteurs, à partir de l'année de naissance de la personne centrale (0)
   /** naissance d'une personne, ou d'une piste (toujours donnée quand la personne centrale est datée) */
@@ -108,6 +109,26 @@ export function computeTimeLayout(
     }
   }
   placeD(dRoot, 0)
+  const lowestOf = (parents: ANode[]) => Math.max(...parents.map((p) => top.get(p)! + heightOf(p)))
+  for (const s of beside) top.set(s, Math.max(wanted(s), lowestOf(siblingParents(index, aRoot, s)) + LINE_ROOM))
+  /** hauteur du trait au-dessus de plusieurs enfants, sous leurs parents */
+  const lineOver = (kids: Array<ANode | DNode>, parents: ANode[]) => {
+    const low = lowestOf(parents)
+    // le trait des cadets passe au-dessus d'un conjoint plus âgé, sauf s'il a presque l'âge des parents
+    const mates = siblings.right.length ? dRoot.partners.filter((p) => top.get(p)! >= low + LINE_ROOM) : []
+    const first = Math.min(...[...kids, ...mates].map((k) => top.get(k)!))
+    return first - Math.min(ELBOW, (first - low) / 2)
+  }
+  const own = beside.filter((s) => !s.only)
+  const bus = own.length ? lineOver([aRoot, ...own], aRoot.parents) : undefined
+  // un demi-frère a son propre trait, au-dessus de tous ceux qu'il longe, jamais confondu avec le trait commun
+  const laneOf = (s: DNode) => {
+    if (!s.only) return bus!
+    const row = (s.only === 'father' ? siblings.left : siblings.right).filter((o) => !o.only || o.only === s.only)
+    const y = lineOver([aRoot, ...row], siblingParents(index, aRoot, s))
+    const common = bus ?? elbowA(aRoot)
+    return aRoot.parents.length > 1 && Math.abs(y - common) < 8 ? common - 8 : y
+  }
 
   const nodes: LayoutNode[] = []
   const edges: LayoutEdge[] = []
@@ -129,6 +150,7 @@ export function computeTimeLayout(
   /** place des parents par rapport à leur enfant */
   const offset = new Map<ANode | DNode, number>()
   const elbowA = (n: ANode) => {
+    if (n === aRoot && bus !== undefined) return bus
     const y = top.get(n)!
     const lowest = Math.max(...n.parents.map((p) => top.get(p)! + heightOf(p)))
     return y - Math.min(ELBOW, (y - lowest) / 2)
@@ -216,7 +238,7 @@ export function computeTimeLayout(
     }
     return all
   }
-  spreadD(dRoot, 0, above)
+  const around = spreadD(dRoot, 0, above)
 
   const walkD = (n: DNode, x: number) => {
     const y = top.get(n)!
@@ -246,6 +268,22 @@ export function computeTimeLayout(
     }
   }
   walkD(dRoot, 0)
+
+  // ---------- Frères et sœurs : de part et d'autre, là où rien n'est dessiné entre leur carte et leur trait ----------
+  for (const [side, row] of [[-1, siblings.left], [1, siblings.right]] as const) {
+    let last = 0
+    for (const s of row) {
+      const y = top.get(s)!
+      const lane = laneOf(s)
+      const [l, r] = around.extent(lane, y + heightOf(s) + PAD)
+      last = side < 0 ? Math.min(last - CARD_W - H_GAP, l - H_GAP - HALF) : Math.max(last + CARD_W + H_GAP, r + H_GAP + HALF)
+      s.x = last
+      nodes.push({ key: s.key, x: last, y, h: heightOf(s), generation: 0, personId: s.personId, dating: dating(s, y) })
+      for (const p of siblingParents(index, aRoot, s)) {
+        edges.push(siblingEdge(s, { ...p, x: offset.get(p)! }, y, lane, top.get(p)! + heightOf(p)))
+      }
+    }
+  }
   linkDrawnTwice(index, nodes, edges)
   linkLeads(drawnLeads, nodes, edges)
 

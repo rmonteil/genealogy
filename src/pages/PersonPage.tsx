@@ -18,7 +18,7 @@ import { useChangePreview } from '../components/ChangePreview'
 import { openLink, openWikipedia } from '../lib/api'
 import { isPrivate } from '../lib/site'
 import type { Op } from '../lib/changes'
-import { childrenSorted, fullName, lifeSpan, orderedParents, partners, siblings, unionBetween, usageName } from '../lib/family'
+import { childrenSorted, fullName, halfSiblingText, isHalfSibling, lifeSpan, orderedParents, partners, siblings, unionBetween, usageName } from '../lib/family'
 import type { PlaceholderKind } from '../lib/layout'
 import { worthSearching } from '../lib/insee'
 import { searchLinks } from '../lib/searchLinks'
@@ -292,7 +292,12 @@ export default function PersonPage() {
           {sibs.length > 0 && (
             <div>
               <h3 className="section-title">Frères et sœurs</h3>
-              <ul className="list">{sibs.map((id) => relative(index.byId.get(id)!))}</ul>
+              <ul className="list">
+                {sibs.map((id) => {
+                  const p = index.byId.get(id)!
+                  return relative(p, undefined, isHalfSibling(index, person.id, id) ? <span className="supporting">{halfSiblingText(p)}</span> : null)
+                })}
+              </ul>
             </div>
           )}
         </section>

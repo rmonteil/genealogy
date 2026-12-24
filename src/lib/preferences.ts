@@ -89,6 +89,23 @@ export function setShowLeads(on: boolean) {
   localStorage.setItem('tree.leads', on ? '1' : '0')
 }
 
+/** Frères et sœurs de la personne centrale, dans l'arbre : non, tant qu'on ne l'a pas demandé. */
+export function getShowSiblings(): boolean {
+  return localStorage.getItem('tree.siblings') === '1'
+}
+
+const siblingListeners = new Set<() => void>()
+/** L'interrupteur se change aussi au clic droit, sans passer par l'écran Arbre. */
+export function onShowSiblings(listener: () => void): () => void {
+  siblingListeners.add(listener)
+  return () => void siblingListeners.delete(listener)
+}
+
+export function setShowSiblings(on: boolean) {
+  localStorage.setItem('tree.siblings', on ? '1' : '0')
+  siblingListeners.forEach((f) => f())
+}
+
 /** Écrits en plus sur les cartes de l'arbre : rien, tant qu'on ne l'a pas demandé. */
 export function getShownFacts(): ShownFacts {
   return { places: localStorage.getItem('tree.places') === '1', trades: localStorage.getItem('tree.trades') === '1' }

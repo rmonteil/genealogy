@@ -19,8 +19,10 @@ export interface FamilyLayoutOptions {
   collaterals: boolean
   /** ajouter les conjoints (toujours vrai avec `collaterals`) */
   partners: boolean
-  /** oncles, tantes et cousins germains seulement : ni frères et sœurs, ni conjoints ou enfants des cousins */
+  /** oncles, tantes et cousins germains seulement : ni conjoints ni enfants des cousins */
   cousins?: boolean
+  /** avec `cousins` : ajouter les frères et sœurs de la personne */
+  siblings?: boolean
 }
 
 /** Hauteur de la carte d'une personne, quand des lieux ou des métiers y sont écrits (CARD_H sinon). */
@@ -282,7 +284,7 @@ class Drawing {
     const mother = m && this.climb(m, 'right', f?.id)
     // les enfants du père d'un autre mariage à gauche, ceux de la mère à droite, les frères et sœurs au milieu
     const kids: Array<[string, string[]]> = []
-    if (this.opts.collaterals && !(this.opts.cousins && n.gen === 0)) {
+    if (this.opts.collaterals && !(this.opts.cousins && !this.opts.siblings && n.gen === 0)) {
       const of = (p: ANode | null) => (p && !p.repeat ? childrenSorted(this.index, p.id) : [])
       const [ofF, ofM] = [of(f), of(m)]
       for (const c of ofF) if (!ofM.includes(c) && c !== n.id) kids.push([c, [f!.id]])
@@ -650,8 +652,8 @@ export function computeWhole(index: FamilyIndex, anchorId: string, view: { width
   return assemble(best!.pieces, best!.max, best!.titleH, heightOf)
 }
 
-/** La personne, ses parents et grands-parents, et de chaque côté les oncles, les tantes et leurs enfants. */
-export function computeCousins(index: FamilyIndex, focusId: string, heightOf?: HeightOf): TreeLayout {
-  const d = new Drawing(index, { ancestors: 2, descendants: 0, collaterals: true, partners: true, cousins: true })
+/** La personne, ses parents et grands-parents, et de chaque côté les oncles, les tantes et leurs enfants. `siblings` : avec ses frères et sœurs. */
+export function computeCousins(index: FamilyIndex, focusId: string, heightOf?: HeightOf, siblings = false): TreeLayout {
+  const d = new Drawing(index, { ancestors: 2, descendants: 0, collaterals: true, partners: true, cousins: true, siblings })
   return assemble(measure([d.start(focusId, 2)], d, heightOf), Infinity, TITLE_H, heightOf)
 }

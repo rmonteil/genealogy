@@ -5,6 +5,7 @@ import { isMobile } from '../lib/api'
 import { fullName, lifeSpan } from '../lib/family'
 import type { PlaceholderKind } from '../lib/layout'
 import { leadsAbout } from '../lib/leads'
+import { getShowSiblings, setShowSiblings } from '../lib/preferences'
 import { trailStep, trailTo } from '../lib/navigation'
 import { maybeLiving } from '../lib/research'
 import { researchAvailable } from '../lib/ResearchContext'
@@ -99,6 +100,14 @@ export function usePersonShortcuts(personId: string | undefined): { main: MenuIt
         : () => {
             closeDialogs()
             navigate(`${treeUrl}?p=${person.id}&vue=cousins`, { state: fromTree })
+          },
+    showSiblings:
+      pathname === treeUrl && centerId === person.id && view !== 'complet' && getShowSiblings()
+        ? undefined
+        : () => {
+            closeDialogs()
+            setShowSiblings(true)
+            navigate(`${treeUrl}?p=${person.id}&fratrie=1`, { state: fromTree })
           },
     otherView: view !== null,
     go: (to) => {

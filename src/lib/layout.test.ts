@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildIndex, lifeSpan, orderedParents, partners, yearOf } from './family'
-import { CARD_H, computeLayout } from './layout'
+import { CARD_H, computeLayout, openingAncestors } from './layout'
 import type { ParentLink, Person, Sex, Union } from './types'
 
 const T = 't1'
@@ -202,5 +202,14 @@ describe('branches repliées', () => {
   it('garde la place du bouton « déplier » au-dessus d’une branche repliée', () => {
     const l = computeLayout(big, 's1', opts)
     for (const n of l.nodes.filter((m) => m.moreUp)) expect(n.y).toBeGreaterThanOrEqual(208)
+  })
+})
+
+describe('générations montrées à l’ouverture', () => {
+  it('toujours assez peu pour voir les deux parents en entier', () => {
+    expect(openingAncestors(340)).toBe(1)
+    expect(openingAncestors(940)).toBe(2)
+    expect(openingAncestors(1480)).toBe(3)
+    expect(openingAncestors(2400)).toBe(4)
   })
 })

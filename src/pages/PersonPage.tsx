@@ -131,8 +131,9 @@ export default function PersonPage() {
         actions={
           <>
             {canEdit && (
-              <button className="icon-button" onClick={() => actions.edit(person.id)} aria-label="Modifier" title="Modifier">
+              <button className="tonal" onClick={() => actions.edit(person.id)} title="Modifier">
                 <Icon name="edit" />
+                <span className="wide-label">Modifier</span>
               </button>
             )}
             <Menu label="Plus d’actions" items={[...shortcuts.main.filter((i) => !SHOWN_ON_PAGE.has(i.label)), ...shortcuts.more]} />

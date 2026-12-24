@@ -1,5 +1,18 @@
 # Nouveautés
 
+## Prochaine version
+
+Une interface à votre taille
+- **Taille d'affichage** : cinq choix, de « Petit » à « Maximum », dans Réglages › Affichage. Textes, boutons, icônes, espaces et
+  arbre changent ensemble (avant, seul le texte grandissait). Votre réglage actuel est gardé : « Grand » s'appelle maintenant
+  « Moyen ». Au clavier : Ctrl et « + », Ctrl et « − ».
+- **Contraste renforcé** : textes et contours plus marqués, en clair comme en sombre.
+- **L'arbre s'ouvre avec les deux parents visibles**. Le nombre de générations affichées suit la place ; les flèches et
+  « Tout déplier » montrent les autres.
+- **Téléphone** : l'arbre et les lignées prennent presque tout l'écran, les réglages s'ouvrent avec « Affichage » ou « Vues ».
+  Téléphone couché, les onglets ne sont plus coupés.
+- « Modifier », « Tout voir » et « Recentrer » ont leur nom écrit à côté de l'icône quand il y a la place.
+
 ## 0.12.0
 
 Les lieux et les métiers dans l'arbre

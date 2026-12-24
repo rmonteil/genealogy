@@ -2,8 +2,8 @@
 .person-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
+  gap: calc(8 * var(--s));
+  margin-top: calc(12 * var(--s));
 }
 
 .person-actions .wiki-button {
@@ -15,8 +15,8 @@
 .timeline-head {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 8px var(--gutter) 16px;
+  gap: calc(16 * var(--s));
+  padding: calc(8 * var(--s)) var(--gutter) calc(16 * var(--s));
 }
 
 .timeline-head-text {
@@ -33,10 +33,10 @@
 
 .timeline-note {
   display: flex;
-  gap: 8px;
+  gap: calc(8 * var(--s));
   align-items: flex-start;
   margin: 0;
-  padding: 0 var(--gutter) 16px;
+  padding: 0 var(--gutter) calc(16 * var(--s));
 }
 
 .timeline-note .icon {
@@ -46,7 +46,7 @@
 .timeline {
   list-style: none;
   margin: 0;
-  padding: 0 var(--gutter) 32px;
+  padding: 0 var(--gutter) calc(32 * var(--s));
   position: relative;
 }
 
@@ -65,7 +65,7 @@
   grid-template-columns: 5.5rem 1fr;
   gap: 2rem;
   align-items: start;
-  padding: 6px 0;
+  padding: calc(6 * var(--s)) 0;
 }
 
 .timeline-year {
@@ -74,7 +74,7 @@
   text-align: right;
   font: var(--md-title-large);
   color: var(--md-on-surface);
-  padding-top: 10px;
+  padding-top: calc(10 * var(--s));
 }
 
 .timeline-year small {
@@ -89,11 +89,11 @@
 .timeline-card {
   position: relative;
   display: flex;
-  gap: 12px;
+  gap: calc(12 * var(--s));
   align-items: flex-start;
   width: 100%;
   justify-content: flex-start;
-  padding: 12px 16px;
+  padding: calc(12 * var(--s)) calc(16 * var(--s));
   border: none;
   border-radius: var(--md-shape-md);
   background: var(--md-surface-container-low);
@@ -114,8 +114,8 @@ button.timeline-card:hover {
   flex: none;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: calc(36 * var(--u));
+  height: calc(36 * var(--u));
   border-radius: 50%;
   background: var(--md-primary-container);
   color: var(--md-on-primary-container);

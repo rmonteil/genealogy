@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import Icon from '../components/Icon'
+import TextSizePicker from '../components/TextSizePicker'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
 import { appInfo, isMobile, isSite, openDataFolder } from '../lib/api'
 import { siteBundle } from '../lib/site'
 import { useUpdates } from '../lib/updates'
-import { getTextSize, getTheme, setTextSize, setTheme, TEXT_SIZES, type Theme } from '../lib/preferences'
+import { getStrongContrast, getTheme, setStrongContrast, setTheme, type Theme } from '../lib/preferences'
 
 const THEMES: Array<{ value: Theme; label: string }> = [
   { value: 'light', label: 'Clair' },
@@ -31,13 +32,39 @@ export default function SettingsPage() {
   useEffect(() => {
     if (!isSite) appInfo().then(setInfo).catch(() => {})
   }, [])
-  const [size, setSize] = useState(getTextSize)
+  const [contrast, setContrast] = useState(getStrongContrast)
   const [theme, setThemeState] = useState(getTheme)
 
   return (
     <>
       <TopAppBar title={isSite ? 'Affichage' : 'Réglages'} backTo={treeId ? undefined : '/'} />
       <main className="page narrow">
+        <h2 className="section-title">Affichage</h2>
+        <div className="settings-block stretch">
+          <p>Taille</p>
+          <TextSizePicker />
+          <p className="supporting-text">
+            Textes, boutons, icônes et arbre changent ensemble.
+            {!isMobile && !isSite && ' Au clavier : Ctrl et «\u00a0+\u00a0», ou Ctrl et «\u00a0−\u00a0».'}
+          </p>
+          <p>Couleurs</p>
+          <div className="segmented" role="radiogroup" aria-label="Couleurs">
+            {THEMES.map((t) => (
+              <button key={t.value} role="radio" aria-checked={theme === t.value} className={theme === t.value ? 'on' : ''} onClick={() => { setTheme(t.value); setThemeState(t.value) }}>
+                {theme === t.value && <Icon name="check" size={18} />}
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <label className="switch-row">
+            <span>
+              Contraste renforcé
+              <span className="supporting-text switch-help">Textes et contours plus marqués</span>
+            </span>
+            <input type="checkbox" role="switch" className="switch" checked={contrast} onChange={(e) => { setStrongContrast(e.target.checked); setContrast(e.target.checked) }} />
+          </label>
+        </div>
+
         {treeId && !isSite && (
           <>
             <h2 className="section-title">Cet arbre</h2>
@@ -65,28 +92,6 @@ export default function SettingsPage() {
             </ul>
           </>
         )}
-        <h2 className="section-title">Affichage</h2>
-        <div className="settings-block">
-          <p className="supporting-text">Taille du texte</p>
-          <div className="segmented" role="radiogroup" aria-label="Taille du texte">
-            {TEXT_SIZES.map((s, i) => (
-              <button key={s.px} role="radio" aria-checked={size === i} className={size === i ? 'on' : ''} onClick={() => { setTextSize(i); setSize(i) }}>
-                {size === i && <Icon name="check" size={18} />}
-                {s.label}
-              </button>
-            ))}
-          </div>
-          <p className="supporting-text">Thème</p>
-          <div className="segmented" role="radiogroup" aria-label="Thème">
-            {THEMES.map((t) => (
-              <button key={t.value} role="radio" aria-checked={theme === t.value} className={theme === t.value ? 'on' : ''} onClick={() => { setTheme(t.value); setThemeState(t.value) }}>
-                {theme === t.value && <Icon name="check" size={18} />}
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
         {isSite ? (
           <SiteAbout />
         ) : (

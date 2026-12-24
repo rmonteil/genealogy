@@ -3,26 +3,59 @@ import type { ShownFacts } from './cardFacts'
 /** Préférences d'affichage, gardées sur l'appareil. */
 export type Theme = 'light' | 'dark' | 'system'
 
-/** Tailles de texte proposées (taille de base en px ; toute l'échelle M3 est en rem). */
+/**
+ * Tailles d'affichage proposées : taille du texte de base en px. Tout suit : textes (en rem), boutons, icônes et
+ * espaces (`--u` et `--s`, src/styles/m3.css), cartes de l'arbre (`cardZoom`). Le rang est enregistré : ajouter à la fin.
+ */
 export const TEXT_SIZES = [
-  { px: 16, label: 'Normal' },
-  { px: 18, label: 'Grand' },
-  { px: 20, label: 'Très grand' },
-  { px: 23, label: 'Énorme' },
+  { px: 16, label: 'Petit' },
+  { px: 18, label: 'Moyen' },
+  { px: 20, label: 'Grand' },
+  { px: 23, label: 'Très grand' },
+  { px: 28, label: 'Maximum' },
 ] as const
+/** Sur un téléphone étroit, le texte s'arrête à cette part de la largeur : au-delà, les mots ne tiennent plus. */
+const WIDTH_SHARE = 6.38
+/** Une taille que l'écran ne peut pas donner (plus grande que la limite déjà atteinte par la précédente) n'est pas proposée. */
+export const sizeFits = (i: number) => i === 0 || TEXT_SIZES[i - 1].px < (innerWidth * WIDTH_SHARE) / 100
+/** Taille de départ, et celle pour laquelle les dimensions des écrans et des cartes sont écrites. */
+const DEFAULT_SIZE = 1
+/** Texte des cartes de l'arbre, avant agrandissement du dessin. */
+export const CARD_TEXT = TEXT_SIZES[DEFAULT_SIZE].px
 
-export function getTextSize(): number {
-  const i = Number(localStorage.getItem('text.size') ?? 1)
-  return Number.isInteger(i) && i >= 0 && i < TEXT_SIZES.length ? i : 1
+/** Une dimension écrite pour la taille « Moyen », qui suit la taille choisie (fixe dans les dessins, voir .tree-inner). */
+export const scaled = (px: number) => `calc(${px} * var(--u))`
+
+/** Averti quand la taille change au clavier, pour que l'écran Réglages et les dessins suivent. */
+const listeners = new Set<() => void>()
+export function onTextSizeChange(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => void listeners.delete(listener)
 }
 
-/** Les cartes de l'arbre sont dessinées pour le texte « Grand » (18 px) : au-delà, c'est l'arbre qu'on agrandit. */
+export function getTextSize(): number {
+  const i = Number(localStorage.getItem('text.size') ?? DEFAULT_SIZE)
+  return Number.isInteger(i) && i >= 0 && i < TEXT_SIZES.length ? i : DEFAULT_SIZE
+}
+
+/** Les cartes de l'arbre ont une taille fixe : c'est le dessin entier qu'on agrandit ou réduit. */
 export function cardZoom(): number {
-  return Math.max(1, TEXT_SIZES[getTextSize()].px / 18)
+  return TEXT_SIZES[getTextSize()].px / CARD_TEXT
 }
 
 export function setTextSize(i: number) {
   localStorage.setItem('text.size', String(i))
+  applyPreferences()
+  listeners.forEach((f) => f())
+}
+
+/** Contraste renforcé : textes secondaires plus foncés, contours plus nets. */
+export function getStrongContrast(): boolean {
+  return localStorage.getItem('contrast') === 'fort'
+}
+
+export function setStrongContrast(on: boolean) {
+  localStorage.setItem('contrast', on ? 'fort' : 'normal')
   applyPreferences()
 }
 
@@ -68,7 +101,9 @@ export function setShownFacts(show: ShownFacts) {
 
 export function applyPreferences() {
   const root = document.documentElement
-  root.style.fontSize = `${TEXT_SIZES[getTextSize()].px}px`
+  root.style.fontSize = `min(${TEXT_SIZES[getTextSize()].px}px, ${WIDTH_SHARE}vw)`
+  if (getStrongContrast()) root.dataset.contrast = 'fort'
+  else delete root.dataset.contrast
   const t = getTheme()
   if (t === 'system') delete root.dataset.theme
   else root.dataset.theme = t

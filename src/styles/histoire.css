@@ -6,7 +6,7 @@
 }
 
 .story p {
-  margin: 0 0 12px;
+  margin: 0 0 calc(12 * var(--s));
   font: var(--md-body-large);
   line-height: 1.7;
   color: var(--md-on-surface);
@@ -15,5 +15,5 @@
 }
 
 .story-note {
-  margin: 24px var(--gutter);
+  margin: calc(24 * var(--s)) var(--gutter);
 }

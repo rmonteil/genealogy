@@ -9,15 +9,15 @@
 .stats-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  gap: 12px;
-  padding: 8px var(--gutter) 16px;
+  gap: calc(12 * var(--s));
+  padding: calc(8 * var(--s)) var(--gutter) calc(16 * var(--s));
 }
 
 .stat-tile {
   display: grid;
   align-content: start;
-  gap: 4px;
-  padding: 16px;
+  gap: calc(4 * var(--s));
+  padding: calc(16 * var(--s));
   border: none;
   border-radius: var(--md-shape-lg);
   background: var(--md-primary-container);
@@ -45,8 +45,8 @@ button.stat-tile {
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
-  gap: 16px;
-  padding: 0 var(--gutter) 32px;
+  gap: calc(16 * var(--s));
+  padding: 0 var(--gutter) calc(32 * var(--s));
 }
 
 .stats-card.wide {
@@ -59,27 +59,27 @@ button.stat-tile {
 
 .bars {
   list-style: none;
-  margin: 0 0 8px;
+  margin: 0 0 calc(8 * var(--s));
   padding: 0;
   display: grid;
-  gap: 8px;
+  gap: calc(8 * var(--s));
 }
 
 .bar-row {
   display: grid;
   grid-template-columns: minmax(7rem, 11rem) 1fr auto;
   align-items: center;
-  gap: 12px;
+  gap: calc(12 * var(--s));
   font: var(--md-body-large);
   color: var(--md-on-surface);
 }
 
 button.bar-row {
   width: 100%;
-  min-height: 48px;
+  min-height: calc(48 * var(--u));
   height: auto;
   padding: 0;
-  grid-template-columns: minmax(7rem, 11rem) 1fr auto 22px;
+  grid-template-columns: minmax(7rem, 11rem) 1fr auto calc(22 * var(--u));
   border: none;
   border-radius: var(--md-shape-sm);
   background: transparent;
@@ -93,8 +93,8 @@ button.bar-row .bar-label {
 
 .bar-forms {
   list-style: none;
-  margin: 0 0 8px;
-  padding: 8px 16px;
+  margin: 0 0 calc(8 * var(--s));
+  padding: calc(8 * var(--s)) calc(16 * var(--s));
   border-radius: var(--md-shape-sm);
   background: var(--md-surface-container-high);
   color: var(--md-on-surface);
@@ -104,8 +104,8 @@ button.bar-row .bar-label {
 .bar-forms li {
   display: flex;
   justify-content: space-between;
-  gap: 16px;
-  padding: 4px 0;
+  gap: calc(16 * var(--s));
+  padding: calc(4 * var(--s)) 0;
 }
 
 .generations .bar-row {
@@ -123,7 +123,7 @@ button.bar-row .bar-label {
 }
 
 .bar-track {
-  height: 16px;
+  height: calc(16 * var(--u));
   border-radius: 4px;
   background: var(--md-surface-container-highest);
   overflow: hidden;
@@ -148,7 +148,7 @@ button.bar-row .bar-label {
 .date-heatmap {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: calc(12 * var(--s));
 }
 
 .date-heatmap > p {
@@ -165,7 +165,7 @@ button.bar-row .bar-label {
 
 .heatmap {
   display: grid;
-  grid-template-columns: 4rem repeat(31, minmax(18px, 1fr)) 3.5rem;
+  grid-template-columns: 4rem repeat(31, minmax(calc(18 * var(--u)), 1fr)) 3.5rem;
   gap: 3px;
   align-items: center;
   min-width: 46rem;
@@ -202,7 +202,7 @@ button.bar-row .bar-label {
   aspect-ratio: 1;
   width: 100%;
   min-height: 0;
-  max-height: 34px;
+  max-height: calc(34 * var(--u));
 }
 
 .heatmap-cell {
@@ -240,44 +240,44 @@ button.bar-row .bar-label {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px;
+  gap: calc(4 * var(--s));
   font: var(--md-label-large);
   color: var(--md-on-surface-variant);
 }
 
 .heatmap-legend .heatmap-cell {
-  width: 20px;
-  height: 20px;
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
   cursor: default;
 }
 
 .heatmap-legend span:first-child {
-  margin-right: 4px;
+  margin-right: calc(4 * var(--s));
 }
 
 .heatmap-legend span:last-child {
-  margin-left: 4px;
+  margin-left: calc(4 * var(--s));
 }
 
 .heatmap-summary {
   margin: 0;
   padding-left: 1.25rem;
   display: grid;
-  gap: 4px;
+  gap: calc(4 * var(--s));
   font: var(--md-body-large);
   color: var(--md-on-surface);
 }
 
 .heatmap-detail .title {
-  margin: 0 0 4px;
+  margin: 0 0 calc(4 * var(--s));
 }
 
 /* Tout l'arbre, ou la branche d'une personne */
 .stats-scope {
   display: grid;
   justify-items: start;
-  gap: 16px;
-  margin: 8px var(--gutter) 8px;
+  gap: calc(16 * var(--s));
+  margin: calc(8 * var(--s)) var(--gutter) calc(8 * var(--s));
 }
 
 .stats-scope p {
@@ -288,7 +288,7 @@ button.bar-row .bar-label {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 16px;
+  gap: calc(12 * var(--s)) calc(16 * var(--s));
 }
 
 .stats-branch .text {

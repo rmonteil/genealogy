@@ -52,7 +52,7 @@ const DRAG_THRESHOLD = 6
 interface Options {
   /** zoom minimal (par défaut 25 %) : plus bas pour voir tout un grand arbre */
   minZoom?: number
-  /** zoom de départ, et de retour (Ctrl + 0) : plus de 1 quand le texte est réglé très grand */
+  /** zoom de départ, et de retour (Ctrl + 0) : suit la taille choisie dans les réglages */
   baseZoom?: number
 }
 
@@ -72,6 +72,7 @@ interface Options {
 export function useZoomPan(scroller: RefObject<HTMLElement | null>, contentWidth: number | undefined, options: Options = {}) {
   const minZoom = options.minZoom ?? MIN_ZOOM
   const baseZoom = options.baseZoom ?? 1
+  const maxZoom = MAX_ZOOM * Math.max(1, baseZoom)
   const [zoom, setZoom] = useState(baseZoom)
   const zoomRef = useRef(baseZoom)
   const anchor = useRef<{ cx: number; cy: number; mx: number; my: number } | null>(null)
@@ -108,7 +109,7 @@ export function useZoomPan(scroller: RefObject<HTMLElement | null>, contentWidth
   const show = (next: number, cx: number, cy: number, mx: number, my: number) => {
     const el = scroller.current
     if (!el || contentWidth === undefined) return
-    const target = clampZoom(next, minZoom)
+    const target = clampZoom(next, minZoom, maxZoom)
     anchor.current = { cx, cy, mx, my }
     if (target === zoomRef.current) applyAnchor(el, target)
     else {
@@ -121,7 +122,7 @@ export function useZoomPan(scroller: RefObject<HTMLElement | null>, contentWidth
   const zoomAt = (next: number, mx?: number, my?: number) => {
     const el = scroller.current
     if (!el || contentWidth === undefined) return
-    if (clampZoom(next, minZoom) === zoomRef.current) return
+    if (clampZoom(next, minZoom, maxZoom) === zoomRef.current) return
     mx ??= el.clientWidth / 2
     my ??= el.clientHeight / 2
     const { cx, cy } = pointAt(el, mx, my)

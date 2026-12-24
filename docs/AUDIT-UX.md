@@ -342,3 +342,35 @@ déborde, et aucun texte ne dépasse de sa carte, arbre entièrement déplié (5
 | P2 | Point-virgule seul en début de ligne | Espace insécable |
 
 Laissé tel quel : de loin, le nom lu à voix haute n'est pas mot à mot le texte affiché (déjà le cas avant).
+
+# Audit de lisibilité, toutes tailles et tous publics (après la 0.12.0)
+
+24 décembre 2026, à la demande de Robin : très lisible et simple pour des retraités qui voient mal, sans infantiliser un
+utilisateur jeune. Mené avec les personnes de `docs/PERSONAS.md`, sur l'arbre réel (1 642 personnes), interface dans Chromium et
+cœur Rust simulé. 27 vues ; huit écrans : téléphone debout (360 × 740) et couché (740 × 360), tablette debout, fenêtre minimale
+(800 × 600), portable (1366 × 768), 1920 × 1080, 2560 × 1440 ; de la plus petite à la plus grande taille ; clair, sombre, contraste
+renforcé ; axe-core. Tous les croisements n'ont pas été faits : les extrêmes d'abord.
+
+| | Constat | Pour qui | Correction |
+|---|---|---|---|
+| P0 | Le réglage de taille n'agrandissait que le texte : à « Énorme », icônes, boutons, champs et espaces restaient petits ; à « Normal », ils restaient gros | Tous | Toutes les dimensions suivent la taille (`--u`, `--s`) ; cinq tailles, de 16 à 28 px |
+| P0 | L'arbre s'ouvrait sans montrer les parents : quatre générations les rejetaient à plus d'un écran du centre | Tous | Autant de générations que la place en permet avec les deux parents visibles (`openingAncestors`) ; le reste se déplie |
+| P0 | Téléphone : le panneau prenait la moitié de l'écran, une seule carte visible | Léa, Karim | Panneau replié sous le dessin : la personne, « Voir sa fiche », « Affichage » |
+| P0 | Téléphone couché : barre d'onglets coupée après « Carte », dessin de 150 px de haut | Karim | Quatre onglets et « Plus », panneau sur une ligne |
+| P1 | Grande taille et fenêtre basse : derniers onglets hors de l'écran, sans indice | Monique | Les onglets se resserrent, les huit restent visibles |
+| P1 | « Modifier », « Voir tout l'arbre », « Recentrer » : des icônes seules | Monique | Le nom est écrit dès qu'il y a la place |
+| P1 | Taille du texte en bas des réglages, noms qui jugent (« Énorme ») | Tous | « Affichage » en premier, noms neutres, un « Aa » par taille ; proposé aussi au tout premier lancement |
+| P1 | Pas de contraste renforcé | Monique, Gérard | Réglage « Contraste renforcé », en clair et en sombre |
+| P1 | Téléphone : le choix actif ne se voyait qu'à une teinte pâle | Monique | Contour épais et gras |
+| P1 | Titres coupés sur téléphone (« Casimir Prosp… », « Arbre : Fa… ») | Tous | Deux lignes ; « Arbre » |
+| P2 | Pas de raccourci pour la taille | Léa | Ctrl et « + », Ctrl et « − » (devant un dessin, ils zooment dessus) |
+| P2 | Éventail minuscule sur téléphone, et perdu sur un grand écran | Tous | Trois générations au départ sur petit écran, dessin agrandi sur grand écran |
+
+Laissés tels quels :
+
+- l'éventail vu en entier sur téléphone garde des noms de 9 à 10 px (7 à 8 avant) : il faut pincer pour lire ;
+- au téléphone, le texte s'arrête à 6,4 % de la largeur : « Maximum » n'est proposé que si l'écran peut le donner ;
+- les cases du calendrier des dates (19 px sur téléphone) ;
+- fiche d'un document et lecture des actes : traitées à part.
+
+Pas vérifié : un vrai téléphone Android, Windows et macOS.

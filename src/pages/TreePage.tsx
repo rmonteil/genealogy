@@ -10,6 +10,7 @@ import PersonForm, { emptyPerson } from '../components/PersonForm'
 import PersonSearch from '../components/PersonSearch'
 import ProbableLegend from '../components/ProbableLegend'
 import { useProbable } from '../components/sources'
+import SidePane, { drawingWidth } from '../components/SidePane'
 import TimeAxis, { TimeLines } from '../components/TimeAxis'
 import TopAppBar from '../components/TopAppBar'
 import VisitedTrail from '../components/VisitedTrail'
@@ -18,7 +19,7 @@ import { birthYears } from '../lib/birthYears'
 import { factsOf, type CardFact } from '../lib/cardFacts'
 import { newId } from '../lib/changes'
 import { fullName, lifeSpan, yearOf } from '../lib/family'
-import { CARD_H, CARD_W, V_GAP, computeLayout, heightOfNode, type LayoutNode, type LeadSlot, type PlaceholderKind } from '../lib/layout'
+import { CARD_H, CARD_W, V_GAP, computeLayout, heightOfNode, openingAncestors, type LayoutNode, type LeadSlot, type PlaceholderKind } from '../lib/layout'
 import { leadsAbout, leadSlots, type Lead } from '../lib/leads'
 import type { CardDetail } from '../components/PersonCard'
 import { trailTo, useTrail } from '../lib/navigation'
@@ -34,8 +35,7 @@ import type { Person } from '../lib/types'
 
 /** assez petit pour voir d'un coup un arbre de plusieurs milliers de personnes */
 const TREE_MIN_ZOOM = 0.03
-/** générations affichées d'emblée au-dessus et au-dessous de la personne centrale */
-const ANCESTORS = 4
+/** générations affichées d'emblée au-dessous de la personne centrale */
 const DESCENDANTS = 3
 
 /** années de naissance, estimées ou non : gardées tant que l'arbre ne change pas */
@@ -130,10 +130,12 @@ export default function TreePage() {
     }
   }, [index, shownFacts])
 
+  // selon la place à l'ouverture, pour que les parents se voient toujours ; gardé ensuite, l'arbre ne change pas tout seul
+  const [ancestors] = useState(() => openingAncestors(drawingWidth() / cardZoom()))
   const layout = useMemo(() => {
     if (!focusId) return null
     const opts = {
-      ancestors: unfoldAll ? Infinity : ANCESTORS,
+      ancestors: unfoldAll ? Infinity : ancestors,
       descendants: unfoldAll ? Infinity : DESCENDANTS,
       expanded,
       leads: leadSlots(leads, years),
@@ -146,7 +148,7 @@ export default function TreePage() {
         : undefined,
     }
     return (years && computeTimeLayout(index, focusId, opts, years)) ?? computeLayout(index, focusId, { ...opts, placeholders: canEdit })
-  }, [index, focusId, canEdit, expanded, unfoldAll, years, leads, leadById, cards])
+  }, [index, focusId, canEdit, expanded, unfoldAll, ancestors, years, leads, leadById, cards])
   // une branche dépliée reste sous le doigt : on retient où était sa carte à l'écran
   const keepInPlace = useRef<{ personId: string; sx: number; sy: number } | null>(null)
 
@@ -302,7 +304,7 @@ export default function TreePage() {
   return (
     <main className="tree-screen">
       <TopAppBar
-        title={`Arbre : ${data.tree.name}`}
+        title="Arbre"
         actions={
           <>
             <button className="icon-button" onClick={() => zoomAt(zoom / 1.2)} aria-label="Dézoomer" title="Dézoomer (Ctrl + molette)">
@@ -314,9 +316,11 @@ export default function TreePage() {
             <span className="zoom-level" aria-live="polite">{Math.round(zoom * 100)} %</span>
             <button className="icon-button" onClick={showAll} aria-label="Voir tout l’arbre" title="Voir tout l’arbre">
               <Icon name="fit-screen" />
+              <span className="bar-label-wide">Tout voir</span>
             </button>
             <button className="icon-button" onClick={() => { resetZoom(); setRecenter((r) => r + 1) }} aria-label="Recentrer" title="Recentrer">
               <Icon name="focus" />
+              <span className="bar-label-wide">Recentrer</span>
             </button>
           </>
         }
@@ -325,7 +329,7 @@ export default function TreePage() {
       </TopAppBar>
 
       <div className="tree-page">
-        <aside className="side-pane">
+        <SidePane options="Affichage" head={<>
           {treeCount > 1 && (
             <Link to="/" className="tree-switch" title="Changer d’arbre">
               <Icon name="tree" size={20} />
@@ -345,6 +349,7 @@ export default function TreePage() {
             Voir sa fiche
             {docCount > 0 && <span className="count">· {docCount} document{docCount > 1 ? 's' : ''}</span>}
           </Link>
+          </>}>
           {canEdit && data.tree.root_person_id !== focus.id && (
             <button
               className="text"
@@ -515,7 +520,7 @@ export default function TreePage() {
             Touchez une personne pour afficher sa famille. Faites glisser pour vous déplacer. Pour zoomer : pincez avec deux
             doigts, ou Ctrl + molette. Clic droit sur une personne, ou appui long avec le doigt : ses raccourcis.
           </p>
-        </aside>
+        </SidePane>
 
         <div className={`tree-stage${scale ? ' has-axis' : ''}`}>
           <VisitedTrail focusId={focus.id} trail={trail} onHome={setFocus} />

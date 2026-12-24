@@ -51,11 +51,20 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
 - **Images** : `thumbnailUrl` dans les listes et les cartes, l'original seulement dans la visionneuse.
 - **Choix exclusif** : `.segmented` ; filtres : `.chip` ; listes : `.list` > `.list-item`.
 
-## Écarts assumés par rapport à Robliv (public âgé)
+## Écarts assumés par rapport à Robliv (tous les âges)
 
-- Taille du texte réglable (Réglages › Affichage : Normal 16 px, **Grand 18 px par défaut**, Très grand, Énorme) ;
-  toute l'échelle typographique M3 est en `rem`, elle suit ce réglage.
-- Boutons et boutons icônes de 48 px de haut (au lieu de 40 px) pour viser plus facilement à la souris.
+Pour qui l'on dessine, et comment concilier : `docs/PERSONAS.md`.
+
+- **Taille d'affichage** réglable (Réglages › Affichage, `src/lib/preferences.ts`) : Petit 16 px, **Moyen 18 px par défaut**, Grand 20,
+  Très grand 23, Maximum 28. Elle change tout, pas seulement le texte. Les dimensions s'écrivent pour la taille « Moyen » :
+  `calc(48 * var(--u))` pour un bouton, un champ, une icône, une largeur ; `calc(16 * var(--s))` pour une marge ou un écart
+  (`--s` ne grandit pas sur téléphone). En TypeScript : `scaled(48)`. Jamais de `px` seuls au-delà de 3 px, sauf dans un dessin.
+- **Dessins** (`.tree-inner`) : dimensions fixes à l'intérieur, c'est tout le dessin qui est agrandi (`cardZoom`).
+- **Contraste renforcé** : `data-contrast="fort"` ne change que des jetons ; ne pas coder de couleur à part.
+- **Bouton de la barre d'app** : nom écrit à côté de l'icône dès qu'il y a la place (`wide-label` dès 600 px, `bar-label-wide` dès 1200 px).
+- **Petit écran** : à côté d'un dessin, utiliser `<SidePane>`, qui se replie et laisse la place au dessin.
+- Boutons et boutons icônes de 48 px de haut en « Moyen » (au lieu de 40 px) ; au doigt, jamais moins, même en « Petit ».
+- Un choix actif ne se voit jamais à la couleur seule : coche, contour ou gras.
 - Une fenêtre se ferme par un clic à côté. S'il y a une saisie ou un aperçu pas encore enregistré, elle demande d'abord :
   « Rester ici » ou « Fermer sans enregistrer ». Toute nouvelle fenêtre de saisie doit donc passer `unsaved` à `<Modal>`
   (avec `useChanged`, `src/lib/dialogs.ts`), et `busy` pendant un envoi. Un clic à côté ne valide jamais rien.
@@ -75,4 +84,4 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
 Aucun texte sous 14 px à l'écran, y compris dans les dessins (éventail, sablier, frise). Audit complet et règles
 qui en découlent : `docs/AUDIT-UX.md`.
 
-Captures en clair et en sombre à 1280 px et à 360 px (téléphone), plus un passage en texte « Énorme » et dans la fenêtre minimale (800 × 600) ; `npm test`, `npm run build` et `cargo test` (dans `src-tauri`) passent.
+Captures en clair et en sombre à 1280 px et à 360 px (téléphone), plus un passage en taille « Maximum », en « Petit », téléphone couché (740 × 360) et dans la fenêtre minimale (800 × 600) ; `npm test`, `npm run build` et `cargo test` (dans `src-tauri`) passent.

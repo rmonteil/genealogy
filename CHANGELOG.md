@@ -1,5 +1,14 @@
 # Nouveautés
 
+## Prochaine version
+
+Des longs textes faciles à lire
+- **Son histoire**, les descriptions de documents, les notes des sources, les pistes et vos notes personnelles ne s'affichent plus
+  d'un seul bloc : paragraphes courts, listes, lignes moins larges, transcriptions d'actes à part.
+- Un très long texte montre son début, puis **la liste de ses parties** : ouvrez celles qui vous intéressent, ou **Tout ouvrir**.
+- Les adresses sont remplacées par un **lien court** (« archives.lot.fr ») qui s'ouvre dans votre navigateur.
+- Vos textes ne sont pas modifiés : seule leur présentation change, à l'écran et dans les rapports.
+
 ## 0.14.0
 
 Exporter sans données privées

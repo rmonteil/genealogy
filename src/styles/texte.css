@@ -1,0 +1,195 @@
+/* Longs textes (src/components/LongText.tsx) : une ligne ne dépasse pas une largeur facile à suivre des yeux. */
+.longtext {
+  max-width: 68ch;
+  font: var(--md-body-large);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.longtext p,
+.longtext figure,
+.longtext ul {
+  margin: 0 0 calc(12 * var(--s));
+}
+.longtext p {
+  white-space: pre-wrap;
+}
+.longtext > :last-child,
+.longtext li > :last-child,
+.longtext details > :last-child {
+  margin-bottom: 0;
+}
+.longtext strong {
+  font-weight: 600;
+}
+.longtext ul {
+  padding: 0;
+  list-style: none;
+}
+.longtext li {
+  position: relative;
+  padding-left: calc(22 * var(--u));
+}
+.longtext li + li {
+  margin-top: calc(8 * var(--s));
+}
+.longtext li:not(.marked)::before {
+  content: '';
+  position: absolute;
+  left: calc(6 * var(--u));
+  top: calc(0.82em - 3 * var(--u));
+  width: calc(6 * var(--u));
+  height: calc(6 * var(--u));
+  border-radius: var(--md-shape-full);
+  background: var(--md-outline);
+}
+.longtext li.marked {
+  padding-left: calc(36 * var(--u));
+}
+.longtext-mark {
+  position: absolute;
+  left: 0;
+  font-weight: 600;
+}
+
+/* source, statut, autres orthographes : à consulter, pas à lire en premier */
+.longtext .longtext-meta {
+  color: var(--md-on-surface-variant);
+  font: var(--md-body-medium);
+  line-height: 1.55;
+}
+.longtext .longtext-heading {
+  margin-top: calc(20 * var(--s));
+  font: var(--md-title-medium);
+}
+
+.longtext figure {
+  padding: calc(4 * var(--s)) 0 calc(4 * var(--s)) calc(16 * var(--s));
+  border-left: 3px solid var(--md-primary);
+}
+.longtext figcaption {
+  margin-bottom: calc(4 * var(--s));
+  color: var(--md-on-surface-variant);
+  font: var(--md-label-large);
+}
+.longtext blockquote {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.longtext a {
+  color: var(--md-primary);
+  text-underline-offset: 0.2em;
+}
+.longtext a .icon {
+  margin-left: 0.2em;
+  vertical-align: -0.15em;
+}
+.longtext-check {
+  padding: 0 calc(8 * var(--s));
+  border: 1px solid var(--md-outline);
+  border-radius: var(--md-shape-xs);
+  color: var(--md-on-surface-variant);
+  font: var(--md-body-medium);
+  white-space: nowrap;
+}
+.longtext .longtext-note {
+  margin-top: calc(12 * var(--s));
+  color: var(--md-on-surface-variant);
+  font: var(--md-body-medium);
+}
+
+.longtext-more {
+  margin: 0 0 calc(12 * var(--s)) calc(-12 * var(--s));
+}
+
+/* parties d'un très long texte : on voit tous les titres, on ouvre ce qu'on veut lire */
+.longtext-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 calc(12 * var(--s));
+  margin-top: calc(8 * var(--s));
+  color: var(--md-on-surface-variant);
+  font: var(--md-label-large);
+}
+.longtext-sections {
+  border-top: 1px solid var(--md-outline-variant);
+}
+.longtext-sections details {
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+.longtext-sections details[open] {
+  padding-bottom: calc(16 * var(--s));
+}
+.longtext-sections summary {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--s));
+  min-height: calc(48 * var(--u));
+  padding-block: calc(8 * var(--s));
+  list-style: none;
+  cursor: pointer;
+  font: var(--md-title-small);
+}
+.longtext-sections summary::-webkit-details-marker {
+  display: none;
+}
+.longtext-sections summary:hover .longtext-title {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.longtext-sections summary > .icon {
+  flex: none;
+  color: var(--md-on-surface-variant);
+}
+.longtext-sections details[open] > summary > .icon {
+  transform: rotate(90deg);
+}
+.longtext-title {
+  flex: 1;
+  min-width: 0;
+}
+.longtext-time {
+  flex: none;
+  color: var(--md-on-surface-variant);
+  font: var(--md-body-medium);
+}
+
+/* où il est posé */
+.person-page > section > .longtext {
+  margin-inline: var(--gutter);
+}
+.change-fields .longtext {
+  font: inherit;
+  line-height: 1.5;
+}
+
+/* imprimé dans un rapport : l'encre et les tailles du papier */
+.longtext.paper {
+  max-width: none;
+  font: inherit;
+  line-height: 1.4;
+}
+.longtext.paper :is(p, figure, ul, .longtext-meta, .longtext-note) {
+  margin: 0 0 4pt;
+  color: inherit;
+  font: inherit;
+}
+.longtext.paper :is(figcaption, .longtext-heading) {
+  margin: 0 0 2pt;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+}
+.longtext.paper figure {
+  padding: 0 0 0 8pt;
+  border-left: 1pt solid var(--paper-muted);
+}
+.longtext.paper .longtext-check {
+  padding: 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-style: italic;
+}

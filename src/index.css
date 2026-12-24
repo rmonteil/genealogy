@@ -29,20 +29,6 @@ h3 {
   gap: calc(16 * var(--s));
 }
 
-.prose {
-  margin: 0 0 calc(8 * var(--s));
-  padding: 0 var(--gutter);
-  white-space: pre-wrap;
-  font: var(--md-body-large);
-}
-
-.prose.clamp {
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
 /* Pour un public âgé : boutons et champs un peu plus hauts que la valeur M3 de base (40 px → 48 px). */
 button,
 .button {
@@ -1768,10 +1754,6 @@ dialog[open] {
   gap: calc(12 * var(--s));
 }
 
-.viewer-info .prose {
-  padding: 0;
-}
-
 @media (max-width: 899px) {
   .viewer {
     grid-template-columns: 1fr;
@@ -1836,12 +1818,6 @@ dialog[open] {
 .ws-card.closed {
   background: var(--md-surface-container-lowest);
   border: 1px solid var(--md-outline-variant);
-}
-
-.ws-card .prose,
-.ws-candidates .prose {
-  padding: 0;
-  margin: 0;
 }
 
 .ws-card .facts {
@@ -1945,11 +1921,11 @@ dialog[open] {
 }
 
 /* un texte long prend toute la largeur : les boutons passent dessous */
-.ws-candidates li:has(.prose) .ws-candidate-text {
+.ws-candidates li:has(.longtext) .ws-candidate-text {
   flex-basis: 100%;
 }
 
-.ws-candidates li:has(.prose) .ws-candidate-actions {
+.ws-candidates li:has(.longtext) .ws-candidate-actions {
   margin-left: auto;
   justify-content: flex-end;
 }
@@ -1961,10 +1937,6 @@ dialog[open] {
 /* une adresse internet longue ne doit pas élargir la carte sur téléphone */
 .ws-card {
   min-width: 0;
-}
-
-.ws-card .prose {
-  overflow-wrap: anywhere;
 }
 
 .ws-candidate-text {
@@ -4014,11 +3986,6 @@ main.page:has(~ button.fab) {
 .lead-sheet p,
 .lead-sheet .facts {
   margin: 0;
-}
-
-.lead-sheet .prose {
-  padding: 0;
-  overflow-wrap: anywhere;
 }
 
 .lead-sheet h3 {

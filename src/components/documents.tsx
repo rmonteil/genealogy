@@ -1,3 +1,4 @@
+import LongText from './LongText'
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import {
   claudeStatus,
@@ -216,7 +217,7 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
                   </>
                 )}
               </dl>
-              {doc.description && <p className="prose">{doc.description}</p>}
+              {doc.description && <LongText key={doc.id} text={doc.description} fold={1200} />}
             </>
           )}
 

@@ -91,7 +91,8 @@ export default function BackupPage() {
                 <span className="headline">{busy === 'zip' ? 'Sauvegarde en cours…' : 'Sauvegarde complète'}</span>
                 <span className="supporting">
                   Toutes les personnes, photos et documents dans un seul fichier .zip. Il pourra être ouvert sur un autre
-                  ordinateur avec « Importer » sur l’écran des arbres.
+                  ordinateur avec « Importer » sur l’écran des arbres. Vos notes personnelles y sont aussi : pour l’envoyer à
+                  quelqu’un sans elles, choisissez « Envoyer une branche » ou le site familial.
                 </span>
               </span>
             </button>

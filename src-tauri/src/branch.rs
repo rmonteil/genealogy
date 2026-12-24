@@ -5,7 +5,8 @@
 //! on ne garde que la branche. Un document qui concerne aussi une personne vivante restée hors de
 //! la branche ne part donc pas non plus.
 //!
-//! L'espace de travail (trouvailles, hypothèses) ne part jamais avec une branche.
+//! L'espace de travail (trouvailles, hypothèses) et les notes personnelles ne partent jamais avec
+//! une branche.
 
 use crate::archive;
 use crate::db::{self, Person, Res, TreeData};
@@ -201,7 +202,7 @@ pub fn export(conn: &Connection, docs_dir: &Path, tree_id: &str, dest: &Path, op
         Format::Zip => {
             let kept: HashSet<&str> = site.tree.persons.iter().map(|p| p.id.as_str()).collect();
             let known = identity::load(conn, tree_id)?.into_iter().filter(|i| kept.contains(i.person_id.as_str())).collect();
-            archive::write_zip(docs_dir, site.tree, Workspace::default(), site.sources, site.readings, known, dest)?
+            archive::write_zip(docs_dir, site.tree, Workspace::default(), site.sources, site.readings, known, vec![], dest)?
         }
         Format::Gedcom => archive::write_gedcom(&site.tree, &site.sources, dest)?,
     }

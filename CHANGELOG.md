@@ -1,5 +1,12 @@
 # Nouveautés
 
+## Prochaine version
+
+Des notes pour vous seul
+- **Notes personnelles**, sur la fiche de chaque personne. Elles ne partent ni dans le fichier GEDCOM (Geneanet…), ni dans le site
+  familial, ni avec une branche envoyée, ni à l'impression, ni vers vos autres ordinateurs synchronisés.
+- Seule la **sauvegarde complète** les contient. « Mettre à jour cet arbre » les complète sans jamais les effacer.
+
 ## 0.13.0
 
 Lire les actes écrits à la main

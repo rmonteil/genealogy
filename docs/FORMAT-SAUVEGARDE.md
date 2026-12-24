@@ -118,6 +118,11 @@ Tous les champs sont facultatifs sauf `id` ; un champ absent vaut sa valeur vide
   `hidden` à `true` = ne pas montrer, même si l’application repère cette personne ; `text` vide = la phrase trouvée sur la fiche.
   Les personnes repérées automatiquement n’y sont pas. Mise à jour d’un arbre : un choix déjà fait dans l’arbre est gardé.
 
+- `personal_notes` (facultatif, à côté de `data`, depuis la 0.14.0) : notes personnelles de l’utilisateur,
+  `[{ "person_id": "p1", "text": "…" }]`. Seulement dans `arbre.json` de la sauvegarde complète : jamais dans `arbre.ged`, ni dans la
+  sauvegarde `.zip` d’une branche. Mise à jour d’un arbre : les lignes qui manquent sont ajoutées à la suite ; rien n’est effacé ni remplacé,
+  même en demandant les valeurs de la sauvegarde.
+
 ### Espace de travail (`workspace`, facultatif)
 
 L’écran *Recherches* : ce qui n’est pas encore rangé dans l’arbre. Absent des anciennes sauvegardes (il est alors vide).

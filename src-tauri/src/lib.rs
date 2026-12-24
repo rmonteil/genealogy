@@ -22,6 +22,7 @@ mod history;
 mod placement;
 mod places;
 mod merge;
+mod personal_notes;
 #[cfg(test)]
 mod links_tests;
 mod share;
@@ -475,6 +476,12 @@ async fn preview_merge_documents(state: S<'_>, tree_id: String) -> Res<Vec<histo
 #[tauri::command(rename_all = "snake_case")]
 async fn merge_documents(state: S<'_>, tree_id: String) -> Res<usize> {
     rec(&state, "Documents en double réunis", |c| doc_merge::merge_all(c, &state.docs_dir, &tree_id))
+}
+
+// ---------- Notes personnelles (jamais dans load_tree : voir personal_notes.rs) ----------
+#[tauri::command(rename_all = "snake_case")]
+fn personal_note(state: S, person_id: String) -> Res<String> {
+    personal_notes::get(&*state.db()?, &person_id)
 }
 
 // ---------- Sources structurées ----------
@@ -994,6 +1001,7 @@ pub fn run() {
             duplicate_documents,
             preview_merge_documents,
             merge_documents,
+            personal_note,
             load_sources,
             preview_source_ops,
             apply_source_ops,

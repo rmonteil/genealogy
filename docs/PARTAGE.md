@@ -3,6 +3,11 @@
 L'application reste 100 % locale : rien n'est envoyé sur un serveur. Pour partager, elle produit des fichiers
 que l'on transmet soi-même (clé USB, e-mail, dossier Dropbox, Google Drive…).
 
+**Notes personnelles** (fiche d'une personne, `src-tauri/src/personal_notes.rs`) : elles ne sortent que par la sauvegarde complète
+(`arbre.json`). Ni GEDCOM, ni site familial, ni branche envoyée (même en `.zip`), ni impression ou rapport, ni synchronisation (dossier
+partagé ou Google Drive) : chaque ordinateur garde les siennes. Elles ne sont pas dans `TreeData`, dont partent toutes ces
+sorties ; ne pas les y ajouter. Un test par sortie le vérifie.
+
 ## Site familial en lecture seule
 
 Écran **Sauvegarde et partage › Partager avec la famille** (commande Rust `export_site`, module `src-tauri/src/site.rs`).

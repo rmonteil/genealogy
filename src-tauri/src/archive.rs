@@ -8,6 +8,7 @@
 use crate::db::{self, err, new_id, now, Document, DocumentPerson, ParentLink, Person, Res, Tree, TreeData, Union};
 use crate::gedcom;
 use crate::identity::{self, Identity};
+use crate::personal_notes::{self, PersonalNote};
 use crate::storage;
 use crate::sources::{self, Sources};
 use crate::workspace::{self, Workspace};
@@ -39,6 +40,9 @@ pub(crate) struct Manifest {
     /// identifiants des sauvegardes précédentes et anciennes fiches ; absents des anciennes sauvegardes
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub identities: Vec<Identity>,
+    /// notes personnelles : seulement dans la sauvegarde complète, jamais dans une branche envoyée
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub personal_notes: Vec<PersonalNote>,
 }
 
 /// Lit `arbre.json` dans une archive ouverte ; None si l'archive n'en contient pas.
@@ -58,10 +62,11 @@ pub fn export_zip(conn: &Connection, docs_dir: &Path, tree_id: &str, dest: &Path
     let ws = workspace::load(conn, tree_id)?;
     let src = sources::load(conn, tree_id)?;
     let readings = crate::reading::load_all(conn, tree_id)?;
-    write_zip(docs_dir, data, ws, src, readings, identity::load(conn, tree_id)?, dest)
+    write_zip(docs_dir, data, ws, src, readings, identity::load(conn, tree_id)?, personal_notes::load_all(conn, tree_id)?, dest)
 }
 
 /// Écrit une sauvegarde à partir de données déjà chargées (arbre entier ou branche).
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn write_zip(
     docs_dir: &Path,
     data: TreeData,
@@ -69,6 +74,7 @@ pub(crate) fn write_zip(
     src: Sources,
     readings: Vec<crate::reading::Reading>,
     identities: Vec<Identity>,
+    personal_notes: Vec<PersonalNote>,
     dest: &Path,
 ) -> Res<()> {
     let tmp = dest.with_extension("zip.partiel");
@@ -96,6 +102,7 @@ pub(crate) fn write_zip(
             sources: src,
             readings,
             identities,
+            personal_notes,
         };
         zip.start_file("arbre.json", opts).map_err(err)?;
         zip.write_all(serde_json::to_string_pretty(&manifest).map_err(err)?.as_bytes())
@@ -220,6 +227,7 @@ fn import_zip(conn: &mut Connection, docs_dir: &Path, path: &Path) -> Res<Tree> 
     let src = manifest.sources;
     let readings = manifest.readings;
     let identities = manifest.identities;
+    let notes = manifest.personal_notes;
 
     // Nouveaux identifiants partout : on peut importer deux fois la même sauvegarde.
     let tx = conn.transaction().map_err(err)?;
@@ -307,6 +315,7 @@ fn import_zip(conn: &mut Connection, docs_dir: &Path, path: &Path) -> Res<Tree> 
         }
         crate::highlights::import_into(&tx, &tree.id, &data.highlights, &pid)?;
         identity::import_into(&tx, &tree.id, &identities, &pid)?;
+        personal_notes::import_into(&tx, &tree.id, &notes, &pid)?;
         workspace::import_into(&tx, &tree.id, &ws, &pid, &did)?;
         sources::import_into(&tx, &tree.id, &src, &pid, &did)?;
         crate::reading::import_into(&tx, &tree.id, &readings, &did)?;

@@ -22,6 +22,7 @@
 use crate::db::{self, err, new_id, now, Document, Person, Res, TreeData, Union};
 use crate::doc_merge::{self, Print};
 use crate::identity::{self, Former, Identity};
+use crate::personal_notes::{self, PersonalNote};
 use crate::reading::{self, Reading};
 use crate::sources::{self, Citation, Source, Sources};
 use crate::workspace::Workspace;
@@ -40,6 +41,7 @@ struct Incoming {
     sources: Sources,
     readings: Vec<Reading>,
     identities: Vec<Identity>,
+    personal_notes: Vec<PersonalNote>,
     workspace: Workspace,
     /// archive d'où lire les fichiers des documents (None pour un GEDCOM)
     zip: Option<zip::ZipArchive<File>>,
@@ -83,6 +85,8 @@ pub struct Summary {
     pub readings: usize,
     /// personnes remarquables choisies à la main
     pub highlights: usize,
+    /// personnes dont les notes personnelles sont complétées
+    pub personal_notes: usize,
     /// pistes à vérifier (leads.rs)
     pub leads: usize,
     /// informations qui diffèrent (gardées ou remplacées selon `replace`)
@@ -114,6 +118,7 @@ fn read_incoming(path: &Path) -> Res<Incoming> {
             sources: Sources { sources: g.sources, citations: g.citations },
             readings: vec![],
             identities: vec![],
+            personal_notes: vec![],
             workspace: Workspace::default(),
             zip: None,
         })
@@ -127,7 +132,7 @@ fn read_incoming(path: &Path) -> Res<Incoming> {
             let mut zip = zip::ZipArchive::new(File::open(path).map_err(err)?)
                 .map_err(|_| "Ce fichier n’est pas une archive .zip lisible.".to_string())?;
             match archive::read_manifest(&mut zip)? {
-                Some(m) => Ok(Incoming { data: m.data, sources: m.sources, readings: m.readings, identities: m.identities, workspace: m.workspace, zip: Some(zip) }),
+                Some(m) => Ok(Incoming { data: m.data, sources: m.sources, readings: m.readings, identities: m.identities, personal_notes: m.personal_notes, workspace: m.workspace, zip: Some(zip) }),
                 None => {
                     let names: Vec<String> = zip.file_names().filter_map(|n| n.ok()).map(|n| n.to_string()).collect();
                     let ged = names.iter().find(|n| n.to_lowercase().ends_with(".ged")).ok_or("Cette archive ne contient pas d’arbre.")?;
@@ -1029,6 +1034,9 @@ fn apply(
     // choix faits à la main parmi les personnes remarquables (ceux de l'arbre l'emportent)
     s.highlights = crate::highlights::import_into(conn, tree_id, &inc.data.highlights, &pid)?;
 
+    // notes personnelles : complétées, jamais remplacées, même avec `replace`
+    s.personal_notes = personal_notes::import_into(conn, tree_id, &inc.personal_notes, &pid)?;
+
     // hypothèses et pistes : en dernier parmi les personnes, elles les désignent
     s.leads = crate::leads::update_into(conn, tree_id, &inc.workspace, &pid, replace, &mut s.differences)?;
 
@@ -1387,7 +1395,7 @@ mod tests {
         fn zip(&self) -> PathBuf {
             let out = self.dir.path().join("sauvegarde.zip");
             let data = db::load_tree(&self.c, &self.there).unwrap();
-            archive::write_zip(&self.docs(), data, Default::default(), Default::default(), vec![], self.identities.clone(), &out).unwrap();
+            archive::write_zip(&self.docs(), data, Default::default(), Default::default(), vec![], self.identities.clone(), vec![], &out).unwrap();
             out
         }
 

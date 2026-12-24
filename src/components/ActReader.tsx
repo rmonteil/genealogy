@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react'
-import { claudeStatus, correctReading, isSite, listDocumentReadings, readDocumentWithClaude, setReadingStatus, type DocumentReading, type Zone } from '../lib/api'
-import { correctedLayout, lineShape, parseDescription, parseLayout, parseReading, proposals, replaceInReading, replaceWord, wordSpan, type Line, type Word } from '../lib/actText'
+import { claudeStatus, correctReading, isSite, listDocumentReadings, readDocumentWithClaude, setReadingStatus, translateWithClaude, type DocumentReading, type Zone } from '../lib/api'
+import { correctedLayout, lineShape, parseDescription, parseLayout, parseReading, proposals, replaceInReading, translateReading, withTranslation, wordSpan, type Line, type Word } from '../lib/actText'
 import { formatWhen } from '../lib/changes'
 import { explain } from '../lib/glossary'
+import { inLanguage } from '../lib/language'
 import { useTree } from '../lib/TreeContext'
 import type { DocumentRow } from '../lib/types'
 import { offsetX, useZoomPan } from '../lib/useZoomPan'
@@ -65,7 +66,14 @@ const same = (a: Spot | null, b: Spot | null) => a?.line === b?.line && a?.word 
  * Lire un acte : l'image d'un côté, le texte de l'autre. Le mot survolé, touché ou choisi au clavier est montré
  * des deux côtés ; quand sa place exacte n'est pas sûre, seule sa ligne l'est (voir docs/LECTURE-ACTES.md).
  */
-export default function ActReader({ doc, src, canEdit, onClose }: { doc: DocumentRow; src: string; canEdit: boolean; onClose: () => void }) {
+export default function ActReader({ doc, src, canEdit, translated = false, onClose }: {
+  doc: DocumentRow
+  src: string
+  canEdit: boolean
+  /** s'ouvre sur la traduction (ou le français courant) */
+  translated?: boolean
+  onClose: () => void
+}) {
   const { snackbar } = useUi()
   const { change } = useChangePreview()
   const { reload } = useTree()
@@ -73,10 +81,12 @@ export default function ActReader({ doc, src, canEdit, onClose }: { doc: Documen
   // ---------- textes disponibles ----------
   const [readings, setReadings] = useState<DocumentReading[] | null>(null)
   const [claude, setClaude] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<'lecture' | 'traduction' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [picked, setPicked] = useState<string | null>(null)
-  const [tab, setTab] = useState<'acte' | 'francais'>('acte')
+  const [tab, setTab] = useState<'acte' | 'francais'>(translated ? 'francais' : 'acte')
+  /** traduction de la fiche, pas encore enregistrée */
+  const [fresh, setFresh] = useState('')
   useEffect(() => {
     let live = true
     claudeStatus().then((c) => live && setClaude(!!c))
@@ -96,6 +106,10 @@ export default function ActReader({ doc, src, canEdit, onClose }: { doc: Documen
   const hasCard = card.passages.length > 0
   const reading = picked === 'fiche' ? null : ((readings ?? []).find((r) => r.id === picked) ?? readings?.[0] ?? null)
   const text = useMemo(() => (reading ? parseReading(reading.text) : card), [reading, card])
+  const foreign = text.language
+  // une lecture sans traduction : celle de la fiche vaut mieux que rien
+  const fromCard = !!reading && !text.modern && !!foreign && !!card.modern
+  const modern = text.modern || (fromCard ? card.modern : reading ? '' : fresh)
   const lines = useMemo(() => text.passages.flatMap((p) => p.lines), [text])
   const layout = useMemo(() => parseLayout(reading?.layout, lines), [reading, lines])
   const placed = layout.some(Boolean)
@@ -268,7 +282,7 @@ export default function ActReader({ doc, src, canEdit, onClose }: { doc: Documen
   }
 
   async function read(zone?: Zone) {
-    setBusy(true)
+    setBusy('lecture')
     setError(null)
     try {
       const r = await readDocumentWithClaude(doc.id, zone)
@@ -278,7 +292,40 @@ export default function ActReader({ doc, src, canEdit, onClose }: { doc: Documen
     } catch (e) {
       setError((e as Error).message)
     } finally {
-      setBusy(false)
+      setBusy(null)
+    }
+  }
+
+  /** Garde la traduction dans la fiche du document, par l'aperçu habituel. */
+  const keepTranslation = async (translation: string) => {
+    const done = await change(
+      `Traduction de « ${doc.title || 'Sans titre'} »`,
+      [{ op: 'update_document', id: doc.id, values: { description: withTranslation(doc.description, translation) } }],
+      { intro: 'La traduction est ajoutée à la fiche du document, à vérifier. La transcription ne change pas.', doneText: 'Traduction ajoutée.' },
+    )
+    if (done) setFresh('')
+  }
+
+  async function translate() {
+    setBusy('traduction')
+    setError(null)
+    try {
+      const original = text.passages.map((p) => [p.label && `${p.label} :`, ...p.lines.map((l) => (reading?.text ?? doc.description).slice(l.start, l.end))].filter(Boolean).join('\n')).join('\n\n')
+      const translation = await translateWithClaude(doc.title, original)
+      if (reading) {
+        const next = translateReading(reading.text, translation)
+        await correctReading(reading.id, reading.text, next, reading.layout ?? '', `Traduction par Claude de « ${doc.title || 'Sans titre'} »`)
+        setReadings((l) => l && l.map((r) => (r.id === reading.id ? { ...r, text: next } : r)))
+        await reload()
+      } else {
+        setFresh(translation)
+        setBusy(null)
+        await keepTranslation(translation)
+      }
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(null)
     }
   }
 
@@ -295,7 +342,7 @@ export default function ActReader({ doc, src, canEdit, onClose }: { doc: Documen
         snackbar('Mot enregistré. Vous pouvez revenir en arrière depuis l’historique.')
       } else {
         // la transcription est dans la fiche du document : même chemin que toute modification de l'arbre
-        await change(label, [{ op: 'update_document', id: doc.id, values: { description: replaceWord(doc.description, w, by) } }], { doneText: 'Mot enregistré.' })
+        await change(label, [{ op: 'update_document', id: doc.id, values: { description: replaceInReading(doc.description, w, by) } }], { doneText: 'Mot enregistré.' })
       }
     } catch (e) {
       snackbar((e as Error).message)
@@ -325,7 +372,7 @@ export default function ActReader({ doc, src, canEdit, onClose }: { doc: Documen
 
   const copy = () =>
     navigator.clipboard
-      .writeText(reading ? reading.text : lines.map((l) => doc.description.slice(l.start, l.end)).join('\n'))
+      .writeText(tab === 'francais' ? [modern, text.clear].filter(Boolean).join('\n\n') : reading ? reading.text : lines.map((l) => doc.description.slice(l.start, l.end)).join('\n'))
       .then(() => snackbar('Texte copié.'))
       .catch(() => snackbar('Copie impossible.'))
 
@@ -343,7 +390,7 @@ export default function ActReader({ doc, src, canEdit, onClose }: { doc: Documen
 
   let n = -1 // rang de la ligne dans tout l'acte
   return (
-    <Modal title={doc.title || 'Acte'} onClose={onClose} full unsaved={draft !== ''} busy={busy}>
+    <Modal title={doc.title || 'Acte'} onClose={onClose} full unsaved={draft !== '' || (!!fresh && !reading)} busy={!!busy}>
       <div className="act">
         <section className="act-image" aria-label="Image de l’acte">
           <div className="act-bar">
@@ -435,23 +482,27 @@ export default function ActReader({ doc, src, canEdit, onClose }: { doc: Documen
 
         <section className="act-side" aria-label="Texte de l’acte">
           <div className="segmented" role="group" aria-label="Texte affiché">
-            <button className={tab === 'acte' ? 'on' : ''} aria-pressed={tab === 'acte'} onClick={() => setTab('acte')}>Texte de l’acte</button>
-            <button className={tab === 'francais' ? 'on' : ''} aria-pressed={tab === 'francais'} onClick={() => setTab('francais')}>Français courant</button>
+            <button className={tab === 'acte' ? 'on' : ''} aria-pressed={tab === 'acte'} onClick={() => setTab('acte')}>{foreign ? 'Transcription' : 'Texte de l’acte'}</button>
+            <button className={tab === 'francais' ? 'on' : ''} aria-pressed={tab === 'francais'} onClick={() => setTab('francais')}>{foreign ? 'Traduction' : 'Français courant'}</button>
           </div>
 
           <div className="act-scroll" ref={pane}>
             {busy && (
               <p className="reading-wait" role="status">
                 <span className="spinner" aria-hidden="true" />
-                Claude lit l’acte et repère chaque ligne… cela peut prendre quelques minutes.
+                {busy === 'traduction' ? 'Claude traduit la transcription… cela peut prendre une minute.' : 'Claude lit l’acte et repère chaque ligne… cela peut prendre quelques minutes.'}
               </p>
             )}
             {error && <p className="error-text" role="alert">{error}</p>}
             {readings && (reading || hasCard) && (
               <p className="reading-meta">
-                {(reading || /à vérifier/i.test(doc.description)) && (
-                  <span className={reading?.status === 'verifiee' ? 'reading-badge ok' : 'reading-badge'}>{reading?.status === 'verifiee' ? 'Relu sur l’original' : 'À vérifier'}</span>
+                {(reading || /à vérifier/i.test(doc.description)) && !(tab === 'francais' && foreign && !modern) && (
+                  /* relire l'original ne dit rien de la traduction */
+                  <span className={reading?.status === 'verifiee' && !(tab === 'francais' && foreign) ? 'reading-badge ok' : 'reading-badge'}>
+                    {reading?.status === 'verifiee' && !(tab === 'francais' && foreign) ? 'Relu sur l’original' : 'À vérifier'}
+                  </span>
                 )}
+                {foreign && <span>Acte {inLanguage(foreign)}</span>}
                 {readings.length + (hasCard ? 1 : 0) > 1 ? (
                   <label className="reading-pick">
                     <span className="visually-hidden">Texte affiché</span>
@@ -497,24 +548,47 @@ export default function ActReader({ doc, src, canEdit, onClose }: { doc: Documen
                         : 'Ce texte n’est pas relié à l’image : les lignes ne peuvent pas être montrées des deux côtés.'}
                   </p>
                 )}
+                {lines.length === 0 && claude && canEdit && readings && !busy && (
+                  <p className="supporting-text">Claude transcrit l’acte mot à mot, puis le réécrit en français d’aujourd’hui. S’il est dans une autre langue, il le traduit.</p>
+                )}
               </>
-            ) : text.modern || text.clear ? (
+            ) : modern || (text.clear && !foreign) ? (
               <div className="act-modern">
-                {text.modern && <p>{text.modern}</p>}
+                {modern && <p>{modern}</p>}
                 {text.clear && <><h3>En résumé</h3><p>{text.clear}</p></>}
-                <p className="supporting-text">Écrit par Claude d’après sa lecture : en cas de doute, c’est l’acte qui compte.</p>
+                <p className="supporting-text">
+                  {foreign ? `Traduit par Claude d’après la transcription${fromCard ? ' de la fiche' : ''}` : 'Écrit par Claude d’après sa lecture'} : en cas de doute, c’est l’acte qui compte.
+                </p>
               </div>
             ) : (
               readings && !busy && (
                 <p className="supporting-text">
-                  {claude && canEdit ? 'Pas encore de version en français courant. Claude l’écrit en même temps qu’il lit l’acte, et traduit le latin et l’italien.' : 'Pas de version en français courant pour ce document.'}
+                  {foreign
+                    ? claude && canEdit
+                      ? 'Pas encore de traduction. Claude peut traduire la transcription, sans relire l’image et sans changer la transcription.'
+                      : isSite ? 'Pas de traduction pour ce document.' : 'Pas encore de traduction. Sur un ordinateur où Claude Code est installé, l’application peut en proposer une.'
+                    : claude && canEdit
+                      ? 'Pas encore de version en français courant. Claude l’écrit en même temps qu’il lit l’acte, et traduit les actes en latin, en italien ou dans une autre langue.'
+                      : 'Pas de version en français courant pour ce document.'}
                 </p>
               )
+            )}
+            {tab === 'francais' && text.clear && foreign && !modern && (
+              <div className="act-modern"><h3>En résumé</h3><p>{text.clear}</p></div>
+            )}
+            {foreign && !busy && readings && claude && canEdit && !text.modern && !fromCard && (
+              <div className="act-actions">
+                {fresh && !reading ? (
+                  <button className="primary" onClick={() => keepTranslation(fresh)}><Icon name="save" />Ajouter la traduction à la fiche</button>
+                ) : (
+                  <button className="primary" onClick={() => { setTab('francais'); void translate() }}><Icon name="translate" />Traduire en français avec Claude</button>
+                )}
+              </div>
             )}
 
             {claude && canEdit && !busy && readings && (
               <div className="act-actions">
-                <button className={reading?.layout ? 'text' : 'primary'} onClick={() => read()}>
+                <button className={reading?.layout || foreign ? 'text' : 'primary'} onClick={() => read()}>
                   <Icon name="book" />
                   {reading ? 'Relire avec Claude' : 'Lire l’acte avec Claude'}
                 </button>
@@ -524,7 +598,7 @@ export default function ActReader({ doc, src, canEdit, onClose }: { doc: Documen
                 </button>
               </div>
             )}
-            {!busy && (reading || hasCard) && (
+            {!busy && (reading || hasCard) && (tab === 'acte' || modern || text.clear) && (
               <div className="act-actions">
                 <button className="text" onClick={copy}><Icon name="copy" />Copier</button>
                 {reading && canEdit && <button className="text" onClick={keep}><Icon name="save" />Ajouter à la description</button>}

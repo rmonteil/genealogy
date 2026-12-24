@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { correctedLayout, parseDescription, parseLayout, parseReading, proposals, replaceInReading, replaceWord, wordsOf, wordSpan, type Layout } from './actText'
+import { correctedLayout, parseDescription, parseLayout, parseReading, proposals, replaceInReading, replaceWord, translateReading, withTranslation, wordsOf, wordSpan, type Layout } from './actText'
 
 const words = (t: string) => wordsOf(t, 0, t.length)
 
@@ -82,5 +82,35 @@ describe('transcription dans la fiche', () => {
   })
   it('rien à lire sans transcription', () => {
     expect(parseDescription('Le surnom « Sanois ». Signatures : « Jean ».').passages).toEqual([])
+  })
+})
+
+describe('acte dans une autre langue', () => {
+  const act = 'Merlo Joseph filius Michaelis et Mariæ Bianco natus die vigesima aprilis et die sequenti baptizatus'
+  it('la traduction de la fiche se lit à part, la transcription ne change pas', () => {
+    const d = `Registre latin. Transcription : « ${act} ». Lu par Claude, à vérifier.`
+    expect(parseDescription(d)).toMatchObject({ modern: '', language: 'latin' })
+    const next = withTranslation(d, ' Merlo Joseph, dit « Besso », est né le 20 avril.\nBaptisé le lendemain. ')
+    expect(next.startsWith(d)).toBe(true)
+    expect(parseDescription(next).passages).toEqual(parseDescription(d).passages)
+    expect(parseDescription(next).modern).toBe('Merlo Joseph, dit “Besso”, est né le 20 avril.\nBaptisé le lendemain.')
+  })
+  it('lit aussi une traduction sans guillemets, et des guillemets dans l’acte', () => {
+    const p = parseDescription(`Transcription (latin) : « Gallo [sous « Gallo », Ronciet ?] ${act} ».\nTraduction : né le 20 avril.\nEn marge : rien.`)
+    expect(p.modern).toBe('né le 20 avril.')
+    expect(p.passages.map((x) => x.label)).toEqual(['Transcription (latin)'])
+    expect(p.passages[0].lines[0].words.slice(0, 3).map((w) => w.text)).toEqual(['Gallo', '[sous « Gallo », Ronciet ?]', 'Merlo'])
+  })
+  it('complète une ancienne lecture', () => {
+    const old = `TRANSCRIPTION\n${act}\nEN CLAIR\nUn baptême.`
+    const next = translateReading(old, 'Merlo Joseph…')
+    expect(next).toBe(`TRANSCRIPTION\n${act}\nFRANÇAIS COURANT\nMerlo Joseph…\nEN CLAIR\nUn baptême.`)
+    expect(parseReading(next).passages).toEqual(parseReading(old).passages)
+    expect(parseReading(translateReading(act, 'Traduit'))).toMatchObject({ modern: 'Traduit', language: 'latin' })
+  })
+  it('un nom confirmé dans la fiche l’est aussi dans la traduction', () => {
+    const d = withTranslation(`Transcription (latin) : « ${act} Rastoldo [?] ».`, 'fils de Rastoldo [?].')
+    const w = parseDescription(d).passages[0].lines[0].words.at(-1)!
+    expect(replaceInReading(d, w, 'Rastoldo')).toBe(d.replaceAll('Rastoldo [?]', 'Rastoldo'))
   })
 })

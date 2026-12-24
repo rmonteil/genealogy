@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { claudeStatus, isSite, listDocumentReadings, readDocumentWithClaude, setReadingStatus, type DocumentReading } from '../lib/api'
+import { parseReading } from '../lib/actText'
 import { formatWhen } from '../lib/changes'
 import { useTree } from '../lib/TreeContext'
 import type { DocumentRow } from '../lib/types'
@@ -94,7 +95,7 @@ export default function ReadingDialog({ doc, canEdit, onClose }: { doc: Document
         </p>
       ) : (
       <p className="supporting-text">
-        Claude Code, installé sur cet ordinateur avec votre abonnement Claude, lit le document. Chaque lecture est gardée avec le
+        Claude Code, installé sur cet ordinateur avec votre abonnement Claude, transcrit le document et le traduit s’il n’est pas en français. Chaque lecture est gardée avec le
         document : vous la retrouvez ici sans la redemander. C’est une aide : relisez toujours avec l’original, surtout les noms et
         les dates.
       </p>
@@ -130,7 +131,7 @@ export default function ReadingDialog({ doc, canEdit, onClose }: { doc: Document
               </>
             )}
           </p>
-          <pre className="reading-text">{current.text}</pre>
+          <pre className="reading-text">{parseReading(current.text).language ? current.text.replace(/^FRANÇAIS COURANT[ :]*$/m, 'TRADUCTION') : current.text}</pre>
         </>
       )}
       {!busy && (

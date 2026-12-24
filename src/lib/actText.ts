@@ -1,5 +1,6 @@
 // Texte d'un acte lu : découpé en lignes et en mots, avec leur place sur l'image quand elle est connue.
 // Chaque mot garde sa position dans le texte d'origine : corriger un mot ne touche à rien d'autre.
+import { foreignLanguage } from './language'
 
 /** Place d'une ligne, en fractions de l'image (0 à 1). Écrite par src-tauri/src/placement.rs. */
 export interface PlacedLine {
@@ -40,6 +41,8 @@ export interface ActText {
   modern: string
   /** résumé */
   clear: string
+  /** langue de l'acte s'il n'est pas en français (« latin », « italien »…, « autre ») */
+  language: string | null
 }
 
 const doubtOf = (t: string): Word['doubt'] => (/\[[^\]]*illisible[^\]]*\]/i.test(t) ? 'illisible' : /\[[^\]]*\?[^\]]*\]/.test(t) ? 'incertain' : null)
@@ -94,23 +97,73 @@ export function parseReading(text: string): ActText {
     return p ? text.slice(...p).trim() : ''
   }
   const lines = linesOf(text, ...original)
-  return { passages: lines.length ? [{ label: '', lines }] : [], modern: read('FRANÇAIS COURANT'), clear: read('EN CLAIR') }
+  return {
+    passages: lines.length ? [{ label: '', lines }] : [],
+    modern: read('FRANÇAIS COURANT'),
+    clear: read('EN CLAIR'),
+    language: foreignLanguage(text.slice(...original)),
+  }
 }
 
 const LABEL = /(?:^|[.;:)»\n]\s*|\s)((?:Transcription|Extraits?|Mentions? (?:en marge|marginales?)|En marge|Marge|Signatures?|Tampon en marge)[^«».;\n]{0,80}?)\s*:?\s*$/
 
+/** « Traduction (faite par Claude, à vérifier) : « … » », ou « Traduction : … » jusqu'au bout de la ligne. */
+const TRANSLATED = /(?:^|[.;)»\n]\s*)(Traduction\b[^«».;:\n]{0,80}?)\s*:?\s*$/
+const TRANSLATED_LINE = /^Traduction\b[^«»:\n]{0,80}:[ \t]*(?!«)(\S.*)$/m
+
+/** Textes entre guillemets, début et fin sans les guillemets ; « … « … » … » n'en fait qu'un. */
+function quoted(text: string): Array<[number, number]> {
+  const out: Array<[number, number]> = []
+  const open: number[] = []
+  for (const m of text.matchAll(/[«»]/g)) {
+    if (m[0] === '«') open.push(m.index)
+    else if (open.length) {
+      const start = open.pop()!
+      // ceux qu'il contient sont dedans
+      while (out.length && out[out.length - 1][0] > start) out.pop()
+      out.push([start + 1, m.index])
+    }
+  }
+  return out
+}
+
 /** Passages entre guillemets de la description d'un document : « Transcription : « … » ». Le reste n'est pas l'acte. */
 export function parseDescription(text: string): ActText {
   const passages: Passage[] = []
-  for (const m of text.matchAll(/«([^«»]*)»/g)) {
-    const label = LABEL.exec(text.slice(0, m.index))?.[1]
+  let modern = ''
+  for (const [start, end] of quoted(text)) {
+    const before = text.slice(0, start - 1)
+    if (TRANSLATED.test(before)) {
+      modern = [modern, text.slice(start, end).trim()].filter(Boolean).join('\n\n')
+      continue
+    }
+    const label = LABEL.exec(before)?.[1]
     if (!label) continue
-    const lines = linesOf(text, m.index + 1, m.index + 1 + m[1].length)
+    const lines = linesOf(text, start, end)
     if (lines.length) passages.push({ label: label.trim(), lines })
   }
   // une signature seule n'est pas une transcription à lire face à l'image
-  const main = passages.some((p) => /^(Transcription|Extrait)/.test(p.label))
-  return { passages: main ? passages : [], modern: '', clear: '' }
+  const main = passages.filter((p) => /^(Transcription|Extrait)/.test(p.label))
+  if (!main.length) return { passages: [], modern: '', clear: '', language: null }
+  const act = main.map((p) => text.slice(p.lines[0].start, p.lines[p.lines.length - 1].end)).join('\n')
+  const language = foreignLanguage(act, main[0].label)
+  return { passages, modern: modern || (TRANSLATED_LINE.exec(text)?.[1].trim() ?? ''), clear: '', language }
+}
+
+const TRANSLATION_LABEL = 'Traduction (faite par Claude, à vérifier)'
+/** des guillemets à l'intérieur brouilleraient la relecture de la fiche */
+const inQuotes = (t: string) => t.trim().replace(/«\s*/g, '“').replace(/\s*»/g, '”')
+
+/** Ajoute une traduction à la description du document, sans toucher à ce qui y est déjà. */
+export function withTranslation(description: string, translation: string): string {
+  return `${description.trimEnd()}\n\n${TRANSLATION_LABEL} : « ${inQuotes(translation)} »`
+}
+
+/** Met une traduction dans une lecture qui n'en a pas, juste après la transcription. */
+export function translateReading(text: string, translation: string): string {
+  const at = /^(FRANÇAIS COURANT|EN CLAIR)[ :]*$/m.exec(text)?.index ?? text.length
+  const rest = text.slice(at).replace(/^FRANÇAIS COURANT[ :]*\n*/, '')
+  return [text.slice(0, at).trimEnd(), `FRANÇAIS COURANT\n${translation.trim()}`, rest].filter(Boolean).join('\n')
 }
 
 /** Places enregistrées, si elles vont bien avec ce texte (sinon rien : un repère faux est pire que pas de repère). */
@@ -156,14 +209,14 @@ export function replaceWord(source: string, w: Word, by: string): string {
 }
 
 /**
- * Corrige un mot dans une lecture. Le même mot marqué incertain dans le français courant et le résumé
- * (« Ritier [?] ») suit : sinon ils garderaient l'ancien nom.
+ * Corrige un mot dans une lecture ou dans la fiche. Le même mot marqué incertain dans la traduction, le français
+ * courant et le résumé (« Ritier [?] ») suit : sinon ils garderaient l'ancien nom.
  */
 export function replaceInReading(text: string, w: Word, by: string): string {
   const next = replaceWord(text, w, by)
   const core = /^.*\[\?\]/.exec(w.text)?.[0]
-  const from = /^(FRANÇAIS COURANT|EN CLAIR)[ :]*$/m.exec(next)?.index
-  if (!core || from === undefined) return next
+  const from = /^(?:FRANÇAIS COURANT|EN CLAIR)[ :]*$|^Traduction\b[^«»:\n]{0,80}:/m.exec(next)?.index
+  if (!core || from === undefined || from < w.start) return next
   return next.slice(0, from) + next.slice(from).split(core).join(by.trim().replace(/[.,;:]+$/, ''))
 }
 

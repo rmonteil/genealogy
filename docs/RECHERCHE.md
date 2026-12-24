@@ -42,6 +42,8 @@ de reconnaissance classique. D'où ces règles :
 2. **Transcrire d'abord, mot à mot**, ligne par ligne, sans corriger l'orthographe, avec
    `[illisible]` et `[?]` là où c'est douteux. Traduire ou résumer seulement ensuite, à
    partir de la transcription.
+   Acte dans une autre langue : garder la transcription dans sa langue, et ajouter après elle
+   `Traduction (faite par Claude, à vérifier) : « … »`, complète, sans rien deviner.
 3. **Ne rien compléter** : un nom ou une date qu'on ne lit pas reste `[illisible]`, même si
    l'arbre « attend » une valeur. Ne pas laisser l'arbre souffler la lecture.
 4. **Noms, dates, lieux, âges et filiations** se relisent un par un sur l'image, de

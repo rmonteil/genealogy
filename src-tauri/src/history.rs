@@ -37,6 +37,7 @@ pub const TRACKED: &[&str] = &[
     "document_readings",
     "highlights",
     "person_uids",
+    crate::personal_notes::TABLE,
 ];
 
 const SCHEMA: &str = r#"
@@ -722,6 +723,8 @@ pub enum Op {
         text: String,
     },
     RemoveHighlight { person_id: String, reason: String },
+    /// notes personnelles sur quelqu'un ; un texte vide les efface
+    SetPersonalNote { person_id: String, text: String },
 }
 
 fn default_kind() -> String {
@@ -787,6 +790,7 @@ pub fn run_op(conn: &Connection, tree_id: &str, op: &Op) -> Res<Value> {
             },
         )?,
         Op::RemoveHighlight { person_id, reason } => highlights::remove(conn, person_id, reason)?,
+        Op::SetPersonalNote { person_id, text } => crate::personal_notes::set(conn, tree_id, person_id, text)?,
     }
     Ok(Value::Null)
 }

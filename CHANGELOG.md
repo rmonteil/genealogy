@@ -2,6 +2,11 @@
 
 ## Prochaine version
 
+Des notes pour vous seul
+- **Notes personnelles**, sur la fiche de chaque personne. Elles ne partent ni dans le fichier GEDCOM (Geneanet…), ni dans le site
+  familial, ni avec une branche envoyée, ni à l'impression, ni vers vos autres ordinateurs synchronisés.
+- Seule la **sauvegarde complète** les contient. « Mettre à jour cet arbre » les complète sans jamais les effacer.
+
 Chercher ses ancêtres avec l'IA
 - **Recherches › Avec l'IA** : choisissez une personne décédée et une question (ses parents, son mariage, sa vie). L'IA cherche
   sur les pages publiques d'Internet et répond avec ses sources. Il faut un ordinateur, Claude Code et un abonnement Claude.

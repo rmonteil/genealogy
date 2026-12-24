@@ -3,7 +3,7 @@ import type { UpdateSummary } from './api'
 import { joinFr, updateIntro, updateParts } from './updateSummary'
 
 const base: UpdateSummary = {
-  persons: 10, matched: 8, completed: 0, added: 2, links: 1, unions: 0, documents: 0, sources: 0, citations: 3, readings: 0, highlights: 0, leads: 0,
+  persons: 10, matched: 8, completed: 0, added: 2, links: 1, unions: 0, documents: 0, sources: 0, citations: 3, readings: 0, highlights: 0, personal_notes: 0, leads: 0,
   differences: [], replaced: false, uncertain: [], duplicate_documents: 0, skipped_links: [],
 }
 

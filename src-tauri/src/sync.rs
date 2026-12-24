@@ -21,6 +21,7 @@
 
 use crate::db::{self, err, new_id, now, Res, Tree};
 use crate::history::{self, RowChange};
+use crate::personal_notes;
 use crate::storage;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -277,6 +278,12 @@ fn copy_documents(rows: &[RowChange], from: &Path, to: &Path) -> Res<()> {
     Ok(())
 }
 
+/// Les notes personnelles restent sur cet ordinateur : le dossier peut être partagé avec d'autres.
+fn shareable(mut rows: Vec<RowChange>) -> Vec<RowChange> {
+    rows.retain(|r| r.tbl != personal_notes::TABLE);
+    rows
+}
+
 /// Partage un arbre : crée `<parent>/<nom de l'arbre>/` avec l'état actuel de l'arbre.
 pub fn share(conn: &Connection, docs_dir: &Path, tree_id: &str, parent: &Path, device_name: &str) -> Res<Link> {
     if link(conn, tree_id)?.is_some() {
@@ -301,7 +308,7 @@ pub fn share_into(conn: &Connection, docs_dir: &Path, tree_id: &str, folder: &Pa
         return Err("Cet arbre est déjà synchronisé.".into());
     }
     let data = db::load_tree(conn, tree_id)?;
-    let rows = history::snapshot(conn, tree_id)?;
+    let rows = shareable(history::snapshot(conn, tree_id)?);
     let shared_docs = folder.join("documents");
     std::fs::create_dir_all(&shared_docs).map_err(err)?;
     copy_documents(&rows, docs_dir, &shared_docs)?;
@@ -411,8 +418,18 @@ pub fn send(conn: &Connection, docs_dir: &Path, tree_id: &str) -> Res<usize> {
     let dir = device_dir(&l);
     let shared_docs = Path::new(&l.folder).join("documents");
     let mut last = l.sent_upto;
+    let mut sent = 0;
     for (id, uid, label, created_at) in &changes {
-        let rows = history::raw_rows(conn, *id)?;
+        let all = history::raw_rows(conn, *id)?;
+        let private_only = !all.is_empty() && all.iter().all(|r| r.tbl == personal_notes::TABLE);
+        last = *id;
+        if private_only {
+            conn.execute("update sync_links set sent_upto = ?2 where tree_id = ?1", params![tree_id, last])
+                .map_err(err)?;
+            continue;
+        }
+        let rows = shareable(all);
+        sent += 1;
         copy_documents(&rows, docs_dir, &shared_docs)?;
         let stamp: String = created_at.chars().filter(char::is_ascii_alphanumeric).collect();
         write_json(
@@ -429,14 +446,13 @@ pub fn send(conn: &Connection, docs_dir: &Path, tree_id: &str) -> Res<usize> {
         remember_times(conn, tree_id, &rows, created_at)?;
         conn.execute("insert or ignore into sync_seen (tree_id, uid) values (?1, ?2)", params![tree_id, uid])
             .map_err(err)?;
-        last = *id;
         conn.execute("update sync_links set sent_upto = ?2 where tree_id = ?1", params![tree_id, last])
             .map_err(err)?;
     }
     if last != l.sent_upto || !dir.join("appareil.json").exists() {
         write_device_file(&l)?;
     }
-    Ok(changes.len())
+    Ok(sent)
 }
 
 // ---------------------------------------------------------------------

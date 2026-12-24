@@ -60,6 +60,7 @@ export type Op =
   | { op: 'rename_tree'; name: string }
   | { op: 'set_highlight'; person_id: string; reason: string; hidden?: boolean; text?: string }
   | { op: 'remove_highlight'; person_id: string; reason: string }
+  | { op: 'set_personal_note'; person_id: string; text: string }
 
 export interface Applied {
   change: ChangeSummary | null
@@ -335,6 +336,11 @@ function describeRow(r: RowChange, n: ReturnType<typeof namer>): Omit<ChangeLine
         fields: text && text !== before ? [{ label: 'Pourquoi', before, after: text }] : [],
       }
     }
+    case 'personal_notes': {
+      const who = n.person(v.person_id)
+      const [before, after] = [String(r.before?.text ?? ''), String(r.after?.text ?? '')]
+      return { kind, title: del ? `Notes personnelles effacées : ${who}` : `Notes personnelles sur ${who}`, fields: del ? [] : [{ label: 'Texte', before, after }] }
+    }
     default:
       return { kind, title: `${add ? 'Ajout' : del ? 'Suppression' : 'Modification'} (${r.tbl})`, fields: del ? [] : fieldsOf(r, n) }
   }
@@ -360,6 +366,7 @@ const GROUP_TEXT: Record<string, Partial<Record<ChangeLine['kind'], [string, str
   sources: { add: ['nouvelle source', 'nouvelles sources'], edit: ['source modifiée', 'sources modifiées'], remove: ['source supprimée', 'sources supprimées'] },
   citations: { add: ['source citée sur une fiche', 'sources citées sur les fiches'], edit: ['citation modifiée', 'citations modifiées'], remove: ['citation retirée', 'citations retirées'] },
   highlights: { add: ['personne remarquable', 'personnes remarquables'], edit: ['personne remarquable modifiée', 'personnes remarquables modifiées'], remove: ['personne remarquable retirée', 'personnes remarquables retirées'] },
+  personal_notes: { add: ['note personnelle', 'notes personnelles'], edit: ['note personnelle modifiée', 'notes personnelles modifiées'], remove: ['note personnelle effacée', 'notes personnelles effacées'] },
   hypotheses: { add: ['nouvelle question à résoudre', 'nouvelles questions à résoudre'], edit: ['question modifiée', 'questions modifiées'], remove: ['question supprimée', 'questions supprimées'] },
   hypothesis_candidates: { add: ['nouvelle piste', 'nouvelles pistes'], edit: ['piste modifiée', 'pistes modifiées'], remove: ['piste retirée', 'pistes retirées'] },
   dismissed_leads: { edit: ['piste écartée ou reprise', 'pistes écartées ou reprises'] },

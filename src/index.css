@@ -4112,6 +4112,13 @@ main.page:has(~ button.fab) {
   gap: calc(8 * var(--s));
 }
 
+/* Notes personnelles : jamais sur papier, même si la fiche est imprimée telle quelle */
+@media print {
+  .personal-notes {
+    display: none;
+  }
+}
+
 /* Bilan de « Mettre à jour cet arbre » (Sauvegarde et partage) */
 .update-report {
   display: grid;

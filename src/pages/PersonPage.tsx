@@ -6,6 +6,7 @@ import { REASON_ICONS, useRemarkables } from '../components/highlights'
 import Icon from '../components/Icon'
 import Menu, { type MenuItem } from '../components/Menu'
 import Modal from '../components/Modal'
+import PersonalNotes from '../components/personalNotes'
 import { usePersonActions, usePersonShortcuts } from '../components/PersonMenu'
 import { PersonSources, useProbable } from '../components/sources'
 import { useChanged } from '../lib/dialogs'
@@ -216,6 +217,8 @@ export default function PersonPage() {
             )}
           </section>
         )}
+
+        <PersonalNotes person={person} />
 
         <section>
           <div className="section-head">

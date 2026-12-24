@@ -15,6 +15,7 @@ export function updateParts(s: UpdateSummary): string[] {
   if (s.citations) parts.push(n(s.citations, 'une source citée sur une fiche', 'sources citées sur les fiches'))
   if (s.readings) parts.push(n(s.readings, 'une lecture d’acte', 'lectures d’actes'))
   if (s.highlights) parts.push(n(s.highlights, 'un choix parmi les personnes remarquables', 'choix parmi les personnes remarquables'))
+  if (s.personal_notes) parts.push(n(s.personal_notes, 'des notes personnelles sur une personne', 'personnes avec des notes personnelles'))
   if (s.leads) parts.push(n(s.leads, 'une piste à vérifier', 'pistes à vérifier'))
   return parts
 }

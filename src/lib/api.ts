@@ -100,6 +100,11 @@ export function removeUnion(id: string): Promise<void> {
   return call('remove_union', { id })
 }
 
+/** Notes personnelles sur quelqu'un. Réservé à la fiche : elles ne doivent sortir que par la sauvegarde complète. */
+export function loadPersonalNote(personId: string): Promise<string> {
+  return call('personal_note', { person_id: personId })
+}
+
 // ---------- Documents ----------
 export const MAX_FILE_MB = 200
 
@@ -312,6 +317,8 @@ export interface UpdateSummary {
   citations: number
   readings: number
   highlights: number
+  /** personnes dont les notes personnelles sont complétées */
+  personal_notes: number
   /** pistes à vérifier */
   leads: number
   differences: { person: string; field: string; here: string; backup: string }[]

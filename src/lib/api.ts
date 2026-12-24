@@ -564,6 +564,11 @@ export function readDocumentWithClaude(id: string, zone?: Zone): Promise<Documen
   return call('read_document_with_claude', { id, zone: zone ?? null })
 }
 
+/** Traduit en français un texte déjà transcrit, sans revoir l'image. Rien n'est enregistré : à l'appelant de le faire. */
+export function translateWithClaude(title: string, text: string): Promise<string> {
+  return call('translate_with_claude', { title, text })
+}
+
 /** Corrige le texte d'une lecture (`before` : le texte affiché). `label` va dans l'historique. */
 export function correctReading(id: string, before: string, text: string, layout: string, label: string): Promise<void> {
   return call('correct_reading', { id, before, text, layout, label })

@@ -18,6 +18,18 @@ Pour un PDF, **Aide à la lecture** garde l'ancienne fenêtre (`ReadingDialog.ts
   réseau ; n'y ajouter que ce qui est sûr, ou dire que le sens dépend de l'acte.
 - **Français courant** : l'acte réécrit en français d'aujourd'hui, traduit s'il le faut, par Claude pendant la lecture.
 
+## Transcription et traduction
+
+Un document qui n'est pas en français propose toujours les deux : **Transcription** et **Traduction**.
+
+- **Langue** (`src/lib/language.ts`) : ce que dit la fiche (« Transcription (latin) »), sinon les petits mots du texte.
+  Sans réseau ; dans le doute, rien n'est annoncé.
+- **Traduction** : elle vient de la lecture (partie FRANÇAIS COURANT) ou de la fiche, écrite ainsi après la transcription :
+  `Traduction (faite par Claude, à vérifier) : « … »`. La transcription d'origine n'est jamais modifiée.
+- **Traduire en français avec Claude** (`translate_with_claude`) : si elle manque, Claude Code traduit le texte déjà transcrit,
+  sans l'image et sans aucun outil. Elle entre dans la fiche par l'aperçu, ou dans la lecture par l'historique.
+- Une traduction reste « À vérifier » même quand la transcription a été relue sur l'original.
+
 ## Où est chaque ligne, où est chaque mot ? (`src-tauri/src/placement.rs`)
 
 Règle : **un repère faux est pire que pas de repère**. Claude lit bien une écriture mais ne sait pas dire où elle

@@ -174,6 +174,13 @@ async fn read_document_with_claude(state: S<'_>, id: String, zone: Option<placem
     Ok(history::record(&mut *state.db()?, &label, "ia", |c| reading::save(c, &doc.tree_id, &doc.id, "Claude", &read))?.0)
 }
 
+/// Traduit en français la transcription d'un document, sans revoir l'image. L'interface la montre, puis la garde
+/// dans la fiche (par l'aperçu) ou dans la lecture.
+#[tauri::command(rename_all = "snake_case")]
+async fn translate_with_claude(title: String, text: String) -> Res<String> {
+    reading::translate(&title, &text).await
+}
+
 /// Lectures déjà faites pour ce document, la plus récente d'abord.
 #[tauri::command(rename_all = "snake_case")]
 fn list_document_readings(state: S, document_id: String) -> Res<Vec<reading::Reading>> {
@@ -1090,6 +1097,7 @@ pub fn run() {
             search_insee_deaths,
             claude_status,
             read_document_with_claude,
+            translate_with_claude,
             list_document_readings,
             set_reading_status,
             correct_reading,

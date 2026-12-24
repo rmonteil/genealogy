@@ -7,6 +7,11 @@ Des notes pour vous seul
   familial, ni avec une branche envoyée, ni à l'impression, ni vers vos autres ordinateurs synchronisés.
 - Seule la **sauvegarde complète** les contient. « Mettre à jour cet arbre » les complète sans jamais les effacer.
 
+Les documents en latin, en italien ou dans une autre langue
+- L'application reconnaît un acte qui n'est pas en français, et propose sa **Transcription** et sa **Traduction**.
+- Si la traduction manque, **Traduire en français avec Claude** la fait d'après la transcription, sans relire l'image.
+  La transcription ne change pas, et la traduction reste « À vérifier ».
+
 ## 0.13.0
 
 Lire les actes écrits à la main

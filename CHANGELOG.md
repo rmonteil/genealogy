@@ -12,6 +12,11 @@ Lire les actes écrits à la main
 - Claude peut lire **seulement la partie visible** de l'image, pratique quand la page porte plusieurs actes.
 - Les transcriptions déjà dans vos fiches s'affichent tout de suite. Pour les relier à l'image, faites lire l'acte par Claude.
 
+L'éventail de toutes les générations
+- Dans **Lignées › Éventail**, la liste « Générations affichées » a maintenant le choix **Toutes**. Elle s'arrêtait à 8.
+- Seuls les ancêtres connus y ont une case, et les lignées les mieux connues prennent plus de place. Aucun nom n'est coupé.
+- Quand le dessin est vu de loin, les boutons de zoom avancent plus vite.
+
 ## 0.12.0
 
 Les lieux et les métiers dans l'arbre

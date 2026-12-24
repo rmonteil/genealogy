@@ -37,8 +37,8 @@ const measureOnScreen: Measure = (text, size, bold) => {
   return widthAt(context, text, size, bold)
 }
 
-/** Morceaux que le navigateur peut séparer d'un retour à la ligne : après un espace, un tiret ou une barre. */
-const piecesOf = (text: string) => text.match(/[^\s\-/\\]*[-/\\]+|[^\s\-/\\]+|\s+/g) ?? []
+/** Morceaux que le navigateur peut séparer d'un retour à la ligne : après un espace (sauf insécable), un tiret ou une barre. */
+const piecesOf = (text: string) => text.match(/(?:[^\s\-/\\]|\u00a0)*[-/\\]+|(?:[^\s\-/\\]|\u00a0)+|\s+/g) ?? []
 
 /** Lignes occupées par un texte dans une largeur donnée, ou null si un mot est plus large que le cadre. */
 export function wrap(text: string, width: number, size: number, bold: boolean, measure: Measure = measureOnScreen): string[] | null {

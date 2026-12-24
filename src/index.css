@@ -1187,6 +1187,20 @@ dialog[open] {
   white-space: nowrap;
 }
 
+/* lieux et métier : la hauteur de la carte est calculée pour tout montrer (cardHeight, src/components/PersonCard.tsx) */
+.card-facts {
+  display: grid;
+  gap: 3px;
+  padding-top: 6px;
+  border-top: 1px solid var(--md-outline-variant);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.card-fact-label {
+  color: var(--md-on-surface-variant);
+}
+
 .famous-badge {
   flex: none;
   width: 24px;

@@ -3,7 +3,8 @@ import { familyName, fullName, lifeSpan } from '../lib/family'
 import { CARD_H, CARD_W, type Dating } from '../lib/layout'
 import { getTextSize, TEXT_SIZES } from '../lib/preferences'
 import { PROBABLE_HELP } from '../lib/proof'
-import { fitText, type Frame } from '../lib/textFit'
+import type { CardFact } from '../lib/cardFacts'
+import { fitText, SAFETY, wrap, type Frame } from '../lib/textFit'
 import { datingText } from '../lib/timeLayout'
 import { personTarget } from '../lib/personShortcuts'
 import type { Person } from '../lib/types'
@@ -23,6 +24,8 @@ interface Props {
   detail?: CardDetail
   /** arbre selon les dates : place de la carte approximative ou estimée */
   dating?: Dating
+  /** lieux et métier, quand on les a demandés */
+  facts?: CardFact[]
 }
 
 const datingHelp: Record<Dating['kind'], string> = {
@@ -67,6 +70,41 @@ export function nameFit(first: string, last: string, far: boolean): NameFit {
   return fit
 }
 
+/** Taille des lignes « lieux » et « métier » : celle des dates (.person-card-dates). */
+const factSize = () => Math.min(18, TEXT_SIZES[getTextSize()].px) * 0.875
+const FACT_LINE = 1.3
+/** entre deux lignes, et au-dessus de la première (écart, trait, marge) ; voir .card-facts (src/index.css) */
+const FACT_GAP = 3
+const FACTS_TOP = 4 + 1 + 6
+
+/** Hauteur de la carte pour que le nom, les dates et toutes ces lignes se lisent en entier (jamais de « … »). */
+export function cardHeight(person: Person, facts: CardFact[]): number {
+  if (!facts.length) return CARD_H
+  const first = person.first_names || 'Sans prénom'
+  const last = familyName(person)
+  const fit = nameFit(first, last, false)
+  const linesOf = (text: string, width: number, size: number, bold = false) =>
+    wrap(text, width * SAFETY, size, bold)?.length ?? Math.ceil((text.length * size * 0.7) / width) + 1
+  const nameW = fit.avatar ? INNER_W - AVATAR - 12 : INNER_W
+  const name = (linesOf(first, nameW, fit.size) + (last ? linesOf(last, nameW, fit.size, true) : 0)) * fit.size * 1.25
+  const size = factSize()
+  const lines = facts.reduce((s, f) => s + linesOf(`${f.label}\u00a0: ${f.text}`, INNER_W, size), 0)
+  const top = 24 + Math.max(fit.avatar ? AVATAR : 0, name) + 28
+  return Math.max(CARD_H, Math.ceil(top + FACTS_TOP + lines * size * FACT_LINE + (facts.length - 1) * FACT_GAP))
+}
+
+export function CardFacts({ facts }: { facts: CardFact[] }) {
+  return (
+    <span className="card-facts" style={{ fontSize: factSize(), lineHeight: FACT_LINE }}>
+      {facts.map((f) => (
+        <span key={f.label + f.text}>
+          <span className="card-fact-label">{f.label}{'\u00a0'}:</span> {breakable(f.text)}
+        </span>
+      ))}
+    </span>
+  )
+}
+
 /** Un retour à la ligne est permis après une barre (« DUPONT/DUPOND »), comme après un tiret. */
 export const breakable = (name: string) =>
   name.split(/(?<=[/\\])/).map((part, i) => (
@@ -77,7 +115,7 @@ export const breakable = (name: string) =>
   ))
 
 /** Carte d'une personne dans l'arbre (carte M3 « outlined »). */
-export default function PersonCard({ person, focus, probable, onClick, style, detail = 'full', dating }: Props) {
+export default function PersonCard({ person, focus, probable, onClick, style, detail = 'full', dating, facts }: Props) {
   const title = `${focus ? 'Ouvrir la fiche' : 'Afficher sa famille'}${probable ? `\n${PROBABLE_HELP}` : ''}${dating ? `\n${datingHelp[dating.kind]}` : ''}`
   const cls = `person-card sex-${person.sex}${focus ? ' is-focus' : ''}${probable ? ' is-probable' : ''}`
   const first = person.first_names || 'Sans prénom'
@@ -116,6 +154,7 @@ export default function PersonCard({ person, focus, probable, onClick, style, de
           )}
         </span>
       )}
+      {facts && facts.length > 0 && <CardFacts facts={facts} />}
     </button>
   )
 }

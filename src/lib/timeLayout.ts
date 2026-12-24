@@ -6,14 +6,14 @@ import type { BirthYear } from './birthYears'
 import type { FamilyIndex } from './family'
 import type { Person } from './types'
 import {
-  CARD_H, CARD_W, H_GAP, MARGIN, ROW, buildLineage, generationsOf, linkDrawnTwice, linkLeads, normalize,
+  CARD_H, CARD_W, H_GAP, MARGIN, V_GAP, buildLineage, generationsOf, heightOfNode, linkDrawnTwice, linkLeads, normalize,
   type ANode, type DNode, type Dating, type LayoutEdge, type LayoutNode, type LayoutOptions, type TreeLayout,
 } from './layout'
 
-/** hauteur d'une année, à l'échelle 1 : un parent né 16 ans avant son enfant tient juste au-dessus de lui */
+/** hauteur d'une année, à l'échelle 1 (davantage si les cartes sont plus hautes) : un parent né 16 ans avant son enfant tient juste au-dessus de lui */
 export const YEAR_H = 10
-/** écart minimal entre le haut d'une carte et celui de son enfant : la carte, et un peu de place pour le trait */
-const MIN_STEP = CARD_H + 20
+/** place minimale pour le trait entre une carte et celle de son enfant */
+const LINE_ROOM = 20
 /** hauteur du coude d'un trait au-dessus de l'enfant */
 const ELBOW = 38
 /** décalage toléré (années) avant de signaler des dates incompatibles : date sûre, date « vers » */
@@ -81,14 +81,20 @@ export function computeTimeLayout(
   if (origin === undefined) return null
   const { aRoot, dRoot, hidden, foldedUp, foldedDown, drawnLeads } = buildLineage(index, focusId, { ...opts, placeholders: false })
 
+  const heightOf = (n: ANode | DNode) => opts.heightOf?.(n) ?? CARD_H
+  // cartes plus hautes (lieux, métiers) : les années s'écartent d'autant, sinon un jeune parent serait décalé à tort
+  const tallestA = (n: ANode): number => n.parents.reduce((h, p) => Math.max(h, tallestA(p)), heightOf(n))
+  const tallestD = (n: DNode): number => Math.max(heightOf(n), ...n.partners.map(heightOf), ...n.children.map(tallestD))
+  const yearH = (YEAR_H * (Math.max(tallestA(aRoot), tallestD(dRoot)) + LINE_ROOM)) / (CARD_H + LINE_ROOM)
+
   // hauteurs, à partir de l'année de naissance de la personne centrale (0)
   /** naissance d'une personne, ou d'une piste (toujours donnée quand la personne centrale est datée) */
   const birthOf = (n: ANode | DNode): BirthYear => (n.lead ? n.lead.birth ?? { year: origin, kind: 'estimated' } : years.get(n.personId!)!)
-  const wanted = (n: ANode | DNode) => (birthOf(n).year - origin) * YEAR_H
+  const wanted = (n: ANode | DNode) => (birthOf(n).year - origin) * yearH
   const top = new Map<ANode | DNode, number>()
   const placeA = (n: ANode, y: number) => {
     top.set(n, y)
-    for (const p of n.parents) placeA(p, Math.min(wanted(p), y - MIN_STEP))
+    for (const p of n.parents) placeA(p, Math.min(wanted(p), y - heightOf(p) - LINE_ROOM))
   }
   placeA(aRoot, 0)
   const isParent = (parent: DNode, child: DNode) => (index.parentsOf.get(child.personId ?? '') ?? []).includes(parent.personId ?? '')
@@ -97,8 +103,8 @@ export function computeTimeLayout(
     for (const p of n.partners) top.set(p, wanted(p))
     for (const c of n.children) {
       const other = n.partners.find((p) => isParent(p, c))
-      const above = Math.max(y, other ? top.get(other)! : y)
-      placeD(c, Math.max(wanted(c), above + MIN_STEP))
+      const above = Math.max(y + heightOf(n), other ? top.get(other)! + heightOf(other) : -Infinity)
+      placeD(c, Math.max(wanted(c), above + LINE_ROOM))
     }
   }
   placeD(dRoot, 0)
@@ -107,8 +113,8 @@ export function computeTimeLayout(
   const edges: LayoutEdge[] = []
   const dating = (n: ANode | DNode, y: number): Dating | undefined => {
     const { year, kind } = birthOf(n)
-    if (kind === 'estimated') return { kind, year: Math.round(origin + y / YEAR_H) }
-    if (Math.abs(wanted(n) - y) > TOLERANCE[kind] * YEAR_H) return { kind: 'shifted', year }
+    if (kind === 'estimated') return { kind, year: Math.round(origin + y / yearH) }
+    if (Math.abs(wanted(n) - y) > TOLERANCE[kind] * yearH) return { kind: 'shifted', year }
     return kind === 'approx' ? { kind, year } : undefined
   }
   const edge = (key: string, kind: LayoutEdge['kind'], ends: Array<ANode | DNode>, points: LayoutEdge['points']) =>
@@ -124,14 +130,14 @@ export function computeTimeLayout(
   const offset = new Map<ANode | DNode, number>()
   const elbowA = (n: ANode) => {
     const y = top.get(n)!
-    const lowest = Math.max(...n.parents.map((p) => top.get(p)! + CARD_H))
+    const lowest = Math.max(...n.parents.map((p) => top.get(p)! + heightOf(p)))
     return y - Math.min(ELBOW, (y - lowest) / 2)
   }
   const spreadA = (n: ANode, bottom: number): Contour => {
     const y = top.get(n)!
     const own = new Contour()
     // la colonne reste libre jusqu'au trait qui rejoint l'enfant
-    own.add(-HALF, HALF, foldedUp(n) ? y - ROW : y, Math.max(y + CARD_H + PAD, bottom))
+    own.add(-HALF, HALF, foldedUp(n) ? y - V_GAP - CARD_H : y, Math.max(y + heightOf(n) + PAD, bottom))
     if (!n.parents.length) return own
     const elbow = elbowA(n)
     const all = new Contour()
@@ -155,7 +161,7 @@ export function computeTimeLayout(
     const y = top.get(n)!
     if (n.gen > 0) {
       nodes.push({
-        key: n.key, x, y, generation: -n.gen, personId: n.personId, lead: n.lead?.id, leadFlipped: n.lead?.flipped,
+        key: n.key, x, y, h: heightOf(n), generation: -n.gen, personId: n.personId, lead: n.lead?.id, leadFlipped: n.lead?.flipped,
         moreUp: n.folded && n.personId ? hidden(n.personId, index.parentsOf) : undefined,
         dating: dating(n, y),
       })
@@ -163,7 +169,7 @@ export function computeTimeLayout(
     for (const p of n.parents) {
       const px = x + offset.get(p)!
       const elbow = elbowA(n)
-      edge(`e${p.key}`, 'parent', [n, p], [[x, y], [x, elbow], [px, elbow], [px, top.get(p)! + CARD_H]])
+      edge(`e${p.key}`, 'parent', [n, p], [[x, y], [x, elbow], [px, elbow], [px, top.get(p)! + heightOf(p)]])
       walkA(p, px)
     }
   }
@@ -174,7 +180,7 @@ export function computeTimeLayout(
   const elbowD = (n: DNode, other: DNode | undefined) => {
     const kids = n.children.filter((c) => n.partners.find((p) => isParent(p, c)) === other)
     const first = Math.min(...kids.map((c) => top.get(c)!))
-    const lowest = Math.max(top.get(n)!, other ? top.get(other)! : -Infinity) + CARD_H
+    const lowest = Math.max(top.get(n)! + heightOf(n), other ? top.get(other)! + heightOf(other) : -Infinity)
     return first - Math.min(ELBOW, (first - lowest) / 2)
   }
   const otherParent = (n: DNode, c: DNode) => n.partners.find((p) => isParent(p, c))
@@ -191,19 +197,19 @@ export function computeTimeLayout(
     }
     // la personne et ses conjoints au-dessus du milieu des enfants, si rien n'y est déjà (gendre plus âgé…)
     let x = pos.length ? (pos[0] + pos[pos.length - 1]) / 2 - (n.partners.length * (CARD_W + H_GAP)) / 2 : 0
-    const bottom = y + CARD_H + PAD
+    const bottom = y + heightOf(n) + PAD
     const [l, r] = all.extent(y, bottom)
     if (l - H_GAP < x + HALF && r + H_GAP > x - HALF) x = l - H_GAP - HALF
     n.children.forEach((c, i) => offset.set(c, pos[i] - x))
     all.shift(-x)
     if (obstacles) all.merge(obstacles, 0)
-    all.add(-HALF, HALF, Math.min(y, columnTop), foldedDown(n) ? y + ROW + CARD_H : bottom)
+    all.add(-HALF, HALF, Math.min(y, columnTop), foldedDown(n) ? y + heightOf(n) + V_GAP + CARD_H : bottom)
     let last = 0
     for (const p of n.partners) {
       const py = top.get(p)!
-      last = Math.max(last + CARD_W + H_GAP, all.extent(py, py + CARD_H + PAD)[1] + H_GAP + HALF)
+      last = Math.max(last + CARD_W + H_GAP, all.extent(py, py + heightOf(p) + PAD)[1] + H_GAP + HALF)
       offset.set(p, last)
-      all.add(last - HALF, last + HALF, py, py + CARD_H + PAD)
+      all.add(last - HALF, last + HALF, py, py + heightOf(p) + PAD)
       // le trait d'union passe entre les deux cartes
       const join = last - HALF - H_GAP / 2
       all.add(join, join, Math.min(y, py) + CARD_H / 2, Math.max(y, py) + CARD_H / 2)
@@ -215,7 +221,7 @@ export function computeTimeLayout(
   const walkD = (n: DNode, x: number) => {
     const y = top.get(n)!
     nodes.push({
-      key: n.key, x, y, generation: n.gen, personId: n.personId, lead: n.lead?.id, leadFlipped: n.lead?.flipped, isFocus: n === dRoot,
+      key: n.key, x, y, h: heightOf(n), generation: n.gen, personId: n.personId, lead: n.lead?.id, leadFlipped: n.lead?.flipped, isFocus: n === dRoot,
       moreDown: n.folded && n.personId ? hidden(n.personId, index.childrenOf) : undefined,
       dating: dating(n, y),
     })
@@ -224,7 +230,7 @@ export function computeTimeLayout(
     for (const p of n.partners) {
       const px = x + offset.get(p)!
       const py = top.get(p)!
-      nodes.push({ key: p.key, x: px, y: py, generation: n.gen, personId: p.personId, lead: p.lead?.id, leadFlipped: p.lead?.flipped, dating: dating(p, py) })
+      nodes.push({ key: p.key, x: px, y: py, h: heightOf(p), generation: n.gen, personId: p.personId, lead: p.lead?.id, leadFlipped: p.lead?.flipped, dating: dating(p, py) })
       const join = joinOf(p)
       edge(`u${p.key}`, 'union', [n, p], [
         [x + HALF, y + CARD_H / 2], [join, y + CARD_H / 2], [join, py + CARD_H / 2], [px - HALF, py + CARD_H / 2],
@@ -232,7 +238,7 @@ export function computeTimeLayout(
     }
     for (const c of n.children) {
       const other = otherParent(n, c)
-      const from: [number, number] = other ? [joinOf(other), Math.max(y, top.get(other)!) + CARD_H / 2] : [x, y + CARD_H]
+      const from: [number, number] = other ? [joinOf(other), Math.max(y, top.get(other)!) + CARD_H / 2] : [x, y + heightOf(n)]
       const elbow = elbowD(n, other)
       const cx = x + offset.get(c)!
       edge(`e${c.key}`, 'parent', [n, c], [from, [from[0], elbow], [cx, elbow], [cx, top.get(c)!]])
@@ -247,8 +253,8 @@ export function computeTimeLayout(
   let first = Infinity
   let last = -Infinity
   for (const n of nodes) {
-    first = Math.min(first, n.moreUp ? n.y - ROW : n.y)
-    last = Math.max(last, n.y + CARD_H + (n.moreDown ? ROW : 0))
+    first = Math.min(first, n.moreUp ? n.y - V_GAP - CARD_H : n.y)
+    last = Math.max(last, n.y + heightOfNode(n) + (n.moreDown ? V_GAP + CARD_H : 0))
   }
   const { width } = normalize(nodes, edges, first)
   const focus = nodes.find((n) => n.isFocus)!
@@ -262,7 +268,7 @@ export function computeTimeLayout(
     focusY: focus.y,
     persons: nodes.filter((n) => n.personId).length,
     generations: generationsOf(nodes),
-    scale: { yOf: (year) => zero + (year - origin) * YEAR_H, yearAt: (y) => origin + (y - zero) / YEAR_H },
+    scale: { yOf: (year) => zero + (year - origin) * yearH, yearAt: (y) => origin + (y - zero) / yearH },
   }
 }
 

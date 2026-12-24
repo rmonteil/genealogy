@@ -18,15 +18,19 @@ Pour un PDF, **Aide à la lecture** garde l'ancienne fenêtre (`ReadingDialog.ts
   réseau ; n'y ajouter que ce qui est sûr, ou dire que le sens dépend de l'acte.
 - **Français courant** : l'acte réécrit en français d'aujourd'hui, traduit s'il le faut, par Claude pendant la lecture.
 
-## Où est chaque mot ? (`src-tauri/src/placement.rs`)
+## Où est chaque ligne, où est chaque mot ? (`src-tauri/src/placement.rs`)
 
-Claude annonce la place des lignes et des mots ; l'application la vérifie sur l'encre avant de la garder.
-Essai du 24/12/2026 sur quatre écritures (1704, 1744, 1801 en latin, 1900) : les lignes tombent juste, les mots
-dérivent souvent d'un demi-mot. D'où la règle : **un repère faux est pire que pas de repère**.
+Règle : **un repère faux est pire que pas de repère**. Claude lit bien une écriture mais ne sait pas dire où elle
+est : au premier essai réel (24/12/2026), ses positions en pixels tombaient à côté, parfois sur un autre acte.
+L'application trouve donc les lignes elle-même.
 
-- La ligne est recalée d'une demi-hauteur au plus ; sans encre dessous, elle n'a pas de place.
-- Les coupures entre mots sont cherchées deux fois : près de ce que dit Claude, puis d'après la seule longueur des
-  mots. Un mot n'est montré que si les deux concordent ; sinon seule sa ligne l'est, et l'écran le dit.
+- **Lignes** : l'encre est séparée du papier, suivie de bande en bande, puis coupée aux marges et entre deux pages.
+  Chaque ligne reçoit un numéro, écrit sur une étiquette jaune dans la copie montrée à Claude (jamais sur l'original).
+- **Claude** écrit ce qu'il lit sur chaque numéro (`12| Le vingt aoust…`). Un numéro inconnu, donné deux fois, ou dont la
+  ligne est bien trop longue ou trop courte pour le texte ne donne pas de repère.
+- **Mots** : plusieurs découpages de la ligne sont cherchés d'après la longueur des mots et les blancs. Un mot n'est montré
+  que si tous les découpages vraisemblables concordent et qu'un vrai blanc l'entoure ; sinon seule sa ligne l'est, et
+  l'écran le dit. Sur quatre écritures annotées à la main, un tiers des mots a une place, presque toujours la bonne.
 - Essais à la main : `essai_consigne` puis `essai_place` (tests ignorés de `reading.rs`).
 
 ## Comment ça marche
@@ -36,7 +40,7 @@ dérivent souvent d'un demi-mot. D'où la règle : **un repère faux est pire qu
   que publié par Anthropic) que la personne a installé et connecté **à son propre
   abonnement Claude**. C'est ce que permettent les
   [conditions de Claude Code](https://code.claude.com/docs/en/legal-and-compliance).
-- Le document est copié (l'image : réduite à 1 800 px) dans un dossier temporaire, effacé ensuite. Claude Code est lancé
+- Le document est copié (l'image : réduite à 1 800 px, lignes numérotées) dans un dossier temporaire, effacé ensuite. Claude Code est lancé
   dans ce dossier avec le seul outil de lecture de fichiers (`--tools Read`), sans
   commandes, sans écriture, sans web, sans serveurs MCP, et sans garder la session.
 - La consigne, avec ce que la fiche du document dit déjà, est envoyée par l'entrée standard ; la réponse est lue au format JSON.

@@ -9,7 +9,7 @@
 //! lecture de fichiers (pas de commandes, pas d'écriture, pas de web) et ne voit que ce dossier.
 
 use crate::db::{err, new_id, now, Res};
-use crate::placement::{self, ReadLine, Zone};
+use crate::placement::{self, Page, ReadLine, Zone};
 use image::{DynamicImage, ImageDecoder, ImageReader, Limits};
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
@@ -22,8 +22,7 @@ use std::time::Duration;
 use tokio::io::AsyncWriteExt;
 
 const TIMEOUT: Duration = Duration::from_secs(420);
-/// Plus grand côté de l'image montrée à Claude : au-delà il la réduirait lui-même, et ses positions ne
-/// correspondraient plus à la taille qu'on lui annonce.
+/// Plus grand côté de l'image montrée à Claude : au-delà il la réduirait lui-même.
 const SHOWN: u32 = 1800;
 
 #[derive(Serialize, Debug)]
@@ -111,8 +110,8 @@ pub struct Request<'a> {
     pub kind: &'a str,
     /// ce que la fiche du document dit déjà (cote, transcription partielle…)
     pub known: &'a str,
-    /// taille de l'image montrée ; `None` pour un PDF ou une image qu'on ne sait pas ouvrir
-    pub size: Option<(u32, u32)>,
+    /// les lignes d'écriture sont-elles numérotées sur l'image montrée ? Non pour un PDF
+    pub numbered: bool,
 }
 
 /// Consigne envoyée à Claude Code (par l'entrée standard, pour éviter tout souci de guillemets).
@@ -128,15 +127,13 @@ de l'original. Écris [illisible] pour ce que tu ne peux pas lire et ajoute [?] 
 Si la page montre plusieurs actes, ne transcris que celui dont parle le titre ; sans titre précis, tous.\n",
         r.title, r.kind
     );
-    if let Some((w, h)) = r.size {
-        p += &format!(
-            "L'image mesure {w} pixels de large et {h} de haut. Donne la place du texte, en pixels de cette image : \
-commence chaque ligne par [x1,y1,x2,y2,h], où (x1,y1) et (x2,y2) sont le bas des petites lettres au début et à la fin de la ligne \
-(les lignes montent ou descendent souvent), et h la hauteur de l'écriture, hampes comprises. \
-Puis colle à chaque mot @gauche-droite, ses bords. Exemple pour une ligne :\n\
-[125,80,610,92,45] Le@125-160 vingt@172-260 aoust@275-360 Ritier@380-490 [?] Jean@520-610\n\
-Mesure chaque ligne et chaque mot sur l'image, sans les répartir au jugé. Si tu ne sais pas où est un mot, écris-le sans @.\n"
-        );
+    p += "Rien d'autre que le texte de l'acte dans cette partie : tes remarques vont dans EN CLAIR.\n";
+    if r.numbered {
+        p += "Des étiquettes jaunes ont été ajoutées sur l'image : chacune porte en rouge le numéro de la ligne d'écriture qui commence \
+juste à sa droite. Elles ne font pas partie de l'acte. Commence chaque ligne de la transcription par le numéro de l'étiquette suivi de |, par exemple :\n\
+12| Le vingt aoust Ritier [?] Jean\n\
+Lis le numéro sur l'étiquette même, sans compter les lignes : des numéros manquent, d'autres marquent une tache ou un trait et ne servent pas. \
+Si une ligne porte deux étiquettes, donne les deux (12+13|). Si tu ne vois pas d'étiquette pour une ligne, ou si tu hésites, commence-la par | seul.\n";
     }
     p += "FRANÇAIS COURANT\n\
 Tout l'acte réécrit en français d'aujourd'hui, phrase par phrase, sans rien ajouter ni résumer : abréviations développées, \
@@ -172,8 +169,8 @@ impl From<&str> for ReadResult {
 
 const HEADINGS: [&str; 3] = ["TRANSCRIPTION", "FRANÇAIS COURANT", "EN CLAIR"];
 
-/// Sépare le texte des positions : rend le texte sans elles, et les lignes de la transcription.
-pub fn split_positions(answer: &str) -> (String, Vec<ReadLine>) {
+/// Sépare le texte des numéros de lignes : rend le texte sans eux, et les lignes de la transcription.
+pub fn split_numbers(answer: &str) -> (String, Vec<ReadLine>) {
     let mut text = Vec::new();
     let mut lines = Vec::new();
     let mut inside = false;
@@ -190,7 +187,7 @@ pub fn split_positions(answer: &str) -> (String, Vec<ReadLine>) {
             continue;
         }
         let line = read_line(l);
-        // une position sans texte ne fait pas une ligne
+        // un numéro sans texte ne fait pas une ligne
         if !line.text.is_empty() {
             text.push(line.text.clone());
             lines.push(line);
@@ -200,37 +197,13 @@ pub fn split_positions(answer: &str) -> (String, Vec<ReadLine>) {
 }
 
 fn read_line(l: &str) -> ReadLine {
-    let mut at = None;
-    let mut rest = l;
-    if let Some((head, tail)) = l.strip_prefix('[').and_then(|s| s.split_once(']')) {
-        let n: Vec<f32> = head.split(',').filter_map(|v| v.trim().parse().ok()).collect();
-        if let (Ok(v), 5) = (<[f32; 5]>::try_from(n), head.split(',').count()) {
-            at = Some(v);
-            rest = tail;
+    let (on, text) = match l.split_once('|') {
+        Some((n, rest)) if n.chars().all(|c| c.is_ascii_digit() || matches!(c, '+' | ',' | ' ')) => {
+            (n.split(['+', ',', ' ']).filter_map(|v| v.parse().ok()).collect(), rest)
         }
-    }
-    let mut tokens = Vec::new();
-    let mut words = Vec::new();
-    for t in rest.split_whitespace() {
-        let placed = at.and(t.rsplit_once('@')).and_then(|(word, span)| {
-            // une ponctuation a pu glisser après les nombres : « Jean@520-610, »
-            let digits = span.trim_end_matches(|c: char| !c.is_ascii_digit());
-            let (a, b) = digits.split_once('-')?;
-            Some((format!("{word}{}", &span[digits.len()..]), (a.parse().ok()?, b.parse().ok()?)))
-        });
-        match placed {
-            Some((word, _)) if word.is_empty() => {}
-            Some((word, span)) => {
-                tokens.push(word);
-                words.push(Some(span));
-            }
-            None => {
-                tokens.push(t.to_string());
-                words.push(None);
-            }
-        }
-    }
-    ReadLine { text: tokens.join(" "), at, words }
+        _ => (Vec::new(), l),
+    };
+    ReadLine { text: text.split_whitespace().collect::<Vec<_>>().join(" "), on }
 }
 
 /// Image montrée à Claude : dans le bon sens, réduite à la partie voulue et à [`SHOWN`] pixels.
@@ -288,11 +261,17 @@ pub async fn read_document(file: &Path, ext: &str, title: &str, kind: &str, know
             None
         } else {
             let path = file.to_path_buf();
-            tauri::async_runtime::spawn_blocking(move || shown_image(&path, zone)).await.map_err(err)?
+            tauri::async_runtime::spawn_blocking(move || {
+                let img = shown_image(&path, zone)?;
+                let page = Page::find(&img);
+                Some((page.numbered(&img), page))
+            })
+            .await
+            .map_err(err)?
         };
         let name = if img.is_some() { "acte.jpg".to_string() } else { format!("acte.{ext}") };
         match &img {
-            Some(i) => {
+            Some((i, _)) => {
                 let mut out = Cursor::new(Vec::new());
                 i.write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90)).map_err(err)?;
                 std::fs::write(dir.join(&name), out.into_inner())
@@ -300,7 +279,7 @@ pub async fn read_document(file: &Path, ext: &str, title: &str, kind: &str, know
             None => std::fs::copy(file, dir.join(&name)).map(|_| ()),
         }
         .map_err(|e| format!("Copie du document impossible : {e}"))?;
-        let request = Request { title, kind, known, size: img.as_ref().map(|i| (i.width(), i.height())) };
+        let request = Request { title, kind, known, numbered: img.as_ref().is_some_and(|(_, page)| !page.lines.is_empty()) };
         let mut child = command(&claude)
             .current_dir(&dir)
             .args([
@@ -334,12 +313,12 @@ pub async fn read_document(file: &Path, ext: &str, title: &str, kind: &str, know
             let err = String::from_utf8_lossy(&out.stderr);
             return parse_output(&serde_json::json!({ "is_error": true, "result": err.trim() }).to_string()).map(|_| ReadResult::default());
         }
-        let (text, lines) = split_positions(&parse_output(&stdout)?);
+        let (text, lines) = split_numbers(&parse_output(&stdout)?);
         if text.is_empty() {
             return Err("Claude Code n’a rien répondu.".into());
         }
         let layout = match img {
-            Some(i) => tauri::async_runtime::spawn_blocking(move || layout_json(&placement::place(&i, zone, &lines))).await.map_err(err)?,
+            Some((_, page)) => tauri::async_runtime::spawn_blocking(move || layout_json(&page.place(zone, &lines))).await.map_err(err)?,
             None => String::new(),
         };
         Ok(ReadResult { text, layout })
@@ -524,23 +503,20 @@ mod tests {
 
     #[test]
     fn consigne() {
-        let p = prompt("acte.jpg", &Request { title: "Naissance de Julie", kind: "acte", known: "vue 12", size: Some((1800, 900)) });
-        assert!(p.contains("./acte.jpg") && p.contains("1800 pixels de large et 900 de haut") && p.contains("vue 12"));
+        let p = prompt("acte.jpg", &Request { title: "Naissance de Julie", kind: "acte", known: "vue 12", numbered: true });
+        assert!(p.contains("./acte.jpg") && p.contains("12| Le vingt") && p.contains("vue 12"));
         assert!(HEADINGS.iter().all(|h| p.contains(&format!("{h}\n"))));
         let pdf = prompt("acte.pdf", &Request { title: "Naissance", kind: "acte", ..Default::default() });
-        assert!(!pdf.contains("pixels") && !pdf.contains("<fiche>"));
+        assert!(!pdf.contains("étiquette") && !pdf.contains("<fiche>"));
     }
 
     #[test]
-    fn separe_texte_et_positions() {
-        let (text, lines) = split_positions(
-            "TRANSCRIPTION :\n[10,20,200,22,30] Ritier@10-60 [?] fils@80-120, de\n\n[illisible] Jean\n[1,2,3,4,5]\nFRANÇAIS COURANT\nRitier@5-6, fils\nEN CLAIR\nUn acte.",
+    fn separe_texte_et_numeros() {
+        let (text, lines) = split_numbers(
+            "TRANSCRIPTION :\n12| Ritier [?]  fils, de\n\n| [illisible] Jean\n13+14| Rose\n15|\nsans numéro a|b\nFRANÇAIS COURANT\n16| fils\nEN CLAIR\nUn acte.",
         );
-        assert_eq!(text, "TRANSCRIPTION\nRitier [?] fils, de\n\n[illisible] Jean\nFRANÇAIS COURANT\nRitier@5-6, fils\nEN CLAIR\nUn acte.");
-        assert_eq!(lines.len(), 2);
-        assert_eq!(lines[0].at, Some([10.0, 20.0, 200.0, 22.0, 30.0]));
-        assert_eq!(lines[0].words, vec![Some((10.0, 60.0)), None, Some((80.0, 120.0)), None]);
-        assert_eq!((lines[1].at, lines[1].words.len()), (None, 2));
+        assert_eq!(text, "TRANSCRIPTION\nRitier [?] fils, de\n\n[illisible] Jean\nRose\nsans numéro a|b\nFRANÇAIS COURANT\n16| fils\nEN CLAIR\nUn acte.");
+        assert_eq!(lines.iter().map(|l| l.on.clone()).collect::<Vec<_>>(), vec![vec![12], vec![], vec![13, 14], vec![]]);
     }
 
     #[test]
@@ -652,7 +628,7 @@ printf '%s' '{\"is_error\":false,\"result\":\"TRANSCRIPTION\\nok\"}'\n",
         assert!(list(&conn, "d1").unwrap().is_empty());
     }
 
-    /// Prépare un essai à la main, sans l'application : `IMAGE=acte.jpg TITRE="Baptême de…" SORTIE=dossier
+    /// Prépare un essai à la main, sans l'application : `IMAGE=acte.jpg TITRE="Baptême de…" [FICHE=…] SORTIE=dossier
     /// cargo test essai_consigne -- --ignored` écrit l'image montrée (acte.jpg) et la consigne (consigne.txt).
     /// Puis, dans ce dossier : `claude -p --tools Read --allowedTools Read < consigne.txt > reponse.txt`.
     #[test]
@@ -661,8 +637,11 @@ printf '%s' '{\"is_error\":false,\"result\":\"TRANSCRIPTION\\nok\"}'\n",
         let var = |k: &str| std::env::var(k).unwrap_or_else(|_| panic!("{k} manque"));
         let img = shown_image(Path::new(&var("IMAGE")), placement::WHOLE).unwrap();
         let dir = PathBuf::from(var("SORTIE"));
-        img.save(dir.join("acte.jpg")).unwrap();
-        let request = Request { title: &var("TITRE"), kind: "acte", known: "", size: Some((img.width(), img.height())) };
+        let page = Page::find(&img);
+        println!("{} lignes trouvées", page.lines.len());
+        page.numbered(&img).save(dir.join("acte.jpg")).unwrap();
+        let known = std::env::var("FICHE").unwrap_or_default();
+        let request = Request { title: &var("TITRE"), kind: "acte", known: &known, numbered: true };
         std::fs::write(dir.join("consigne.txt"), prompt("acte.jpg", &request)).unwrap();
     }
 
@@ -674,8 +653,8 @@ printf '%s' '{\"is_error\":false,\"result\":\"TRANSCRIPTION\\nok\"}'\n",
     fn essai_place() {
         let var = |k: &str| std::env::var(k).unwrap_or_else(|_| panic!("{k} manque"));
         let img = shown_image(Path::new(&var("IMAGE")), placement::WHOLE).unwrap();
-        let (text, lines) = split_positions(&std::fs::read_to_string(var("REPONSE")).unwrap());
-        let placed = placement::place(&img, placement::WHOLE, &lines);
+        let (text, lines) = split_numbers(&std::fs::read_to_string(var("REPONSE")).unwrap());
+        let placed = Page::find(&img).place(placement::WHOLE, &lines);
         let words: usize = placed.iter().flatten().map(|l| l.words.len()).sum();
         let sure: usize = placed.iter().flatten().map(|l| l.words.iter().flatten().count()).sum();
         println!("{} px, lignes placées : {} sur {}, mots : {sure} sur {words}", img.width(), placed.iter().flatten().count(), lines.len());

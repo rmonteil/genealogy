@@ -77,7 +77,7 @@ fn child_path(claude: &Path) -> std::ffi::OsString {
     std::env::join_paths(dirs).unwrap_or_default()
 }
 
-fn command(claude: &Path) -> tokio::process::Command {
+pub(crate) fn command(claude: &Path) -> tokio::process::Command {
     let mut c = tokio::process::Command::new(claude);
     c.env("PATH", child_path(claude)).kill_on_drop(true);
     #[cfg(windows)]
@@ -245,7 +245,7 @@ pub fn parse_output(stdout: &str) -> Res<String> {
         if lower.contains("limit") {
             return Err("La limite d’utilisation de votre abonnement Claude est atteinte pour le moment. Réessayez plus tard.".into());
         }
-        return Err(if text.is_empty() { "Claude Code n’a rien répondu.".into() } else { format!("Claude Code n’a pas pu lire le document : {text}") });
+        return Err(if text.is_empty() { "Claude Code n’a rien répondu.".into() } else { format!("Claude Code n’a pas pu répondre : {text}") });
     }
     Ok(text)
 }

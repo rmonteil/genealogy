@@ -73,6 +73,11 @@ describe('raccourcis d’une personne', () => {
     expect(labels({ pathname: '/arbre/t/lignees', centerId: 'moi' }).main).toEqual(expect.not.arrayContaining(['Voir ses lignées']))
   })
 
+  it('propose la recherche avec l’IA seulement quand elle est possible', () => {
+    expect(labels().more).not.toContain('Chercher avec l’IA…')
+    expect(labels({ research: vi.fn() }).more).toContain('Chercher avec l’IA…')
+  })
+
   it('ne propose pas un parent déjà connu', () => {
     const c = context()
     const add = personShortcuts(c).main.find((i) => i.label === 'Ajouter un proche')!

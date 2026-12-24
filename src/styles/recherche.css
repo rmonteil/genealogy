@@ -1,0 +1,177 @@
+/* Recherches avec l'IA et départ guidé */
+
+.ia-new {
+  justify-self: start;
+}
+
+.ia-sent,
+.ia-found {
+  display: grid;
+  gap: calc(8 * var(--s));
+  padding: calc(16 * var(--s));
+  border-radius: var(--md-shape-md);
+  background: var(--md-surface-container-lowest);
+  overflow-wrap: anywhere;
+}
+
+.ia-found > p,
+.ia-sent > p,
+.ia-now,
+.ia-sources {
+  margin: 0;
+}
+
+.ia-sent h3,
+.ia-found h3 {
+  margin: 0;
+  font: var(--md-title-medium);
+}
+
+.ia-found > button {
+  justify-self: start;
+}
+
+.ia-role {
+  font: var(--md-label-large);
+  color: var(--md-on-surface-variant);
+}
+
+/* le texte exact envoyé : ses retours à la ligne comptent */
+.ia-dossier {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  font: var(--md-body-medium);
+}
+
+.ia-now,
+.ia-sources {
+  display: grid;
+  gap: calc(12 * var(--s));
+  padding: 0;
+  list-style: none;
+}
+
+.ia-now li {
+  display: grid;
+  gap: calc(2 * var(--s));
+  padding-left: calc(12 * var(--s));
+  border-left: 3px solid var(--md-primary);
+  overflow-wrap: anywhere;
+}
+
+.ia-sources li {
+  display: grid;
+  gap: calc(4 * var(--s));
+  justify-items: start;
+}
+
+.ia-sources p,
+.ia-sources blockquote {
+  margin: 0;
+}
+
+.ia-sources blockquote {
+  padding-left: calc(12 * var(--s));
+  border-left: 3px solid var(--md-outline-variant);
+}
+
+/* le titre d'une page peut être long : il passe à la ligne au lieu d'être coupé */
+.ia-link {
+  height: auto;
+  min-height: calc(48 * var(--u));
+  padding-block: calc(8 * var(--s));
+  white-space: normal;
+  text-align: start;
+}
+
+.ia-link small {
+  display: block;
+  font: var(--md-body-small);
+  color: var(--md-on-surface-variant);
+}
+
+.ia-check,
+.ia-kept {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--s));
+  font: var(--md-body-medium);
+  color: var(--md-on-surface-variant);
+}
+
+.ia-check .icon,
+.ia-kept .icon {
+  flex: none;
+}
+
+.ia-unknown {
+  color: var(--md-error);
+}
+
+.ia-details > summary {
+  padding-block: calc(14 * var(--s));
+  font: var(--md-label-large);
+  color: var(--md-primary);
+  cursor: pointer;
+}
+
+.ia-details > h3 {
+  margin: calc(12 * var(--s)) 0 calc(4 * var(--s));
+  font: var(--md-title-small);
+}
+
+.ia-details > ul:not(.list) {
+  margin: 0;
+  padding-left: 1.2em;
+  overflow-wrap: anywhere;
+}
+
+/* Départ guidé */
+
+.start-progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin-block: calc(8 * var(--s)) calc(16 * var(--s));
+  accent-color: var(--md-primary);
+}
+
+.start-title {
+  margin: 0 0 calc(4 * var(--s));
+  font: var(--md-headline-small);
+}
+
+.start-title:focus {
+  outline: none;
+}
+
+.start-person {
+  display: grid;
+  gap: calc(16 * var(--s));
+  min-width: 0;
+  margin: 0;
+  border: 0;
+}
+
+.start-person.single {
+  padding: 0;
+}
+
+/* le titre du bloc reste dans la carte au lieu de chevaucher son bord */
+.start-person > legend:not(.visually-hidden) {
+  float: left;
+  width: 100%;
+  padding: 0;
+  font: var(--md-title-medium);
+}
+
+.start-remove {
+  justify-self: start;
+  align-self: flex-start;
+}
+
+.start-one {
+  margin: 0 0 calc(16 * var(--s));
+  font: var(--md-title-large);
+}

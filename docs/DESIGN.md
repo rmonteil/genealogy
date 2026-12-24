@@ -20,6 +20,8 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
 - **Retour** (`src/lib/navigation.tsx`) : la flèche ramène à l'écran d'où l'on vient ; `backTo` ne sert que si
   l'application s'est ouverte directement sur l'écran. Choisir une personne dans un dessin est une étape de l'historique
   (`useTrail`), avec « Revenir à… » (`<VisitedTrail>`) au-dessus. Changer une vue ou un filtre n'en est pas une (`replace`).
+- **Recherche avec l'IA** (docs/RECHERCHE-IA.md) : montrer avant l'envoi le texte exact qui part, dire ce que cela consomme,
+  pouvoir arrêter, écrire « à vérifier » sur chaque résultat. La fonctionnalité s'appelle « Avec l'IA », sans nom de marque.
 - **Fiches** : s'ouvrent en lecture (seulement les informations connues) ; « Modifier » (crayon) dans la barre d'app,
   actions rares ou destructrices dans le menu ⋮.
 - **Confirmations** : dialogue M3 (`useUi().confirm`) avec un verbe précis ; messages brefs en snackbar

@@ -1,5 +1,9 @@
-//! Envoyer une branche : une partie de l'arbre, choisie à partir d'une personne, dans l'un des
-//! formats habituels (sauvegarde .zip, GEDCOM ou site familial).
+//! Exporter ou envoyer : tout l'arbre, ou une partie choisie à partir d'une personne, dans l'un des
+//! formats habituels (sauvegarde .zip, GEDCOM ou site familial). C'est le seul chemin vers un fichier
+//! destiné à d'autres : la sauvegarde complète (archive.rs) est à part.
+//!
+//! Des données personnelles sont retirées, sauf demande contraire : détails des vivants, notes,
+//! témoignages de la famille. Une option absente vaut « retirer ».
 //!
 //! L'ordre compte : les personnes vivantes sont protégées sur l'arbre entier (site::protect), puis
 //! on ne garde que la branche. Un document qui concerne aussi une personne vivante restée hors de
@@ -24,6 +28,8 @@ use std::path::Path;
 #[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Scope {
+    /// tout l'arbre
+    Tout,
     /// la personne, ses parents, grands-parents, etc.
     Ancetres,
     /// ses ancêtres et tous leurs descendants (oncles, cousins…), avec les conjoints
@@ -43,17 +49,30 @@ pub enum Format {
 
 #[derive(Deserialize, Debug, Clone)]
 pub struct BranchOptions {
+    /// personne de départ ; inutile pour tout l'arbre
+    #[serde(default)]
     pub person_id: String,
     pub scope: Scope,
     pub format: Format,
     #[serde(default)]
     pub living: Living,
     pub include_documents: bool,
+    /// retirer les notes des fiches et des sources, et les phrases des personnes remarquables
+    #[serde(default = "yes")]
+    pub remove_notes: bool,
+    /// retirer les témoignages de la famille (sources de ce type et leurs citations)
+    #[serde(default = "yes")]
+    pub remove_testimony: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 /// Nombre de personnes selon le choix, pour aider à choisir.
 #[derive(Serialize, Debug, PartialEq, Eq)]
 pub struct Counts {
+    pub tout: usize,
     pub ancetres: usize,
     pub famille: usize,
     pub descendants: usize,
@@ -69,6 +88,9 @@ pub struct BranchSummary {
     pub hidden: usize,
     /// personnes vivantes de la branche, protégées ou non
     pub living: usize,
+    /// fiches qui ont des notes, et témoignages cités : retirés ou non selon les options
+    pub notes: usize,
+    pub testimony: usize,
     pub documents: usize,
     /// taille totale des documents, en octets
     pub bytes: i64,
@@ -96,6 +118,7 @@ fn members(data: &TreeData, person_id: &str, scope: Scope) -> HashSet<String> {
         children.entry(&l.parent_id).or_default().push(&l.child_id);
     }
     let mut ids = match scope {
+        Scope::Tout => return data.persons.iter().map(|p| p.id.clone()).collect(),
         Scope::Ancetres => reach([person_id], &parents),
         Scope::Descendants => reach([person_id], &children),
         Scope::Famille => reach(reach([person_id], &parents), &children),
@@ -124,7 +147,7 @@ fn members(data: &TreeData, person_id: &str, scope: Scope) -> HashSet<String> {
 /// « Ancêtres d’Enzo ROSSI », « Branche de Marie ROSSI »… Rien du nom si la personne est anonyme.
 fn branch_name(p: &Person, scope: Scope, anonymous: bool) -> String {
     let kind = match scope {
-        Scope::Ancetres => "Ancêtres",
+        Scope::Tout | Scope::Ancetres => "Ancêtres",
         Scope::Famille => "Branche",
         Scope::Descendants => "Descendants",
     };
@@ -158,33 +181,67 @@ fn restrict(site: &mut SiteData, ids: &HashSet<String>) {
     site.private.retain(|id| ids.contains(id));
 }
 
+const TESTIMONY: &str = "temoignage";
+
+/// Retire ce qui a été écrit par la famille ou sur elle.
+fn strip(site: &mut SiteData, opts: &BranchOptions) {
+    if opts.remove_notes {
+        site.tree.persons.iter_mut().for_each(|p| p.notes.clear());
+        site.sources.sources.iter_mut().for_each(|s| s.notes.clear());
+        // « ne pas montrer » ne contient aucun texte et reste utile
+        site.tree.highlights.retain(|h| h.hidden);
+    }
+    if opts.remove_testimony {
+        let gone: HashSet<String> = site.sources.sources.iter().filter(|s| s.kind == TESTIMONY).map(|s| s.id.clone()).collect();
+        site.sources.sources.retain(|s| !gone.contains(&s.id));
+        site.sources.citations.retain(|c| !gone.contains(&c.source_id));
+    }
+}
+
 fn prepare(conn: &Connection, tree_id: &str, opts: &BranchOptions, this_year: i64) -> Res<(SiteData, BranchSummary)> {
     let data = db::load_tree(conn, tree_id)?;
-    let person = data.persons.iter().find(|p| p.id == opts.person_id).ok_or("Cette personne n’est plus dans l’arbre.")?;
+    let person = data.persons.iter().find(|p| p.id == opts.person_id);
+    if person.is_none() && opts.scope != Scope::Tout {
+        return Err("Cette personne n’est plus dans l’arbre.".into());
+    }
     let sources = sources::load(conn, tree_id)?;
     let readings = reading::load_all(conn, tree_id)?;
-    // « Personne vivante » sans nom n'a de sens que dans un site qu'on consulte : dans un arbre
-    // qu'on importe, ce seraient des fiches vides impossibles à reconnaître
+    // « Personne vivante » sans nom n'a pas de sens dans un arbre que l'on continue dans l'application :
+    // ce seraient des fiches vides impossibles à reconnaître
     let living = match (opts.living, opts.format) {
-        (Living::Anonyme, Format::Zip | Format::Gedcom) => Living::Nom,
+        (Living::Anonyme, Format::Zip) => Living::Nom,
         (l, _) => l,
     };
     let include_documents = opts.include_documents && opts.format != Format::Gedcom;
     let mut site = site::protect(&data, &sources, &readings, SiteOptions { living, include_documents }, this_year);
     let ids = members(&data, &opts.person_id, opts.scope);
-    restrict(&mut site, &ids);
+    let notes = site.tree.persons.iter().filter(|p| ids.contains(&p.id) && !p.notes.trim().is_empty()).count();
+    let testimony = {
+        let kinds: HashSet<&str> = site.sources.sources.iter().filter(|s| s.kind == TESTIMONY).map(|s| s.id.as_str()).collect();
+        let cited = site.sources.citations.iter().filter(|c| ids.contains(&c.person_id) && kinds.contains(c.source_id.as_str()));
+        cited.map(|c| c.source_id.as_str()).collect::<HashSet<_>>().len()
+    };
+    strip(&mut site, opts);
+    if opts.scope != Scope::Tout {
+        restrict(&mut site, &ids);
+    }
     let anonymous = living == Living::Anonyme && site.private.contains(&opts.person_id);
-    site.tree.tree.name = branch_name(person, opts.scope, anonymous);
-    site.tree.tree.root_person_id = Some(opts.person_id.clone());
-    let count = |s: Scope| if s == opts.scope { ids.len() } else { members(&data, &opts.person_id, s).len() };
+    // tout l'arbre garde son nom et sa personne centrale
+    if let Some(p) = person.filter(|_| opts.scope != Scope::Tout) {
+        site.tree.tree.name = branch_name(p, opts.scope, anonymous);
+        site.tree.tree.root_person_id = Some(p.id.clone());
+    }
+    let count = |s: Scope| if s != Scope::Tout && person.is_none() { 0 } else if s == opts.scope { ids.len() } else { members(&data, &opts.person_id, s).len() };
     let summary = BranchSummary {
         name: site.tree.tree.name.clone(),
         persons: site.tree.persons.len(),
         hidden: site.private.len(),
         living: data.persons.iter().filter(|p| ids.contains(&p.id) && site::is_probably_living(p, &data, this_year)).count(),
+        notes,
+        testimony,
         documents: site.tree.documents.len(),
         bytes: site.tree.documents.iter().map(|d| d.size_bytes).sum(),
-        counts: Counts { ancetres: count(Scope::Ancetres), famille: count(Scope::Famille), descendants: count(Scope::Descendants) },
+        counts: Counts { tout: data.persons.len(), ancetres: count(Scope::Ancetres), famille: count(Scope::Famille), descendants: count(Scope::Descendants) },
     };
     Ok((site, summary))
 }
@@ -239,7 +296,7 @@ mod tests {
         }
 
         fn opts(&self, person: &str, scope: Scope, format: Format) -> BranchOptions {
-            BranchOptions { person_id: self.ids[person].clone(), scope, format, living: Living::Nom, include_documents: true }
+            BranchOptions { person_id: self.ids[person].clone(), scope, format, living: Living::Nom, include_documents: true, remove_notes: false, remove_testimony: false }
         }
 
         fn names(&self, person: &str, scope: Scope) -> Vec<&'static str> {
@@ -335,7 +392,7 @@ mod tests {
         let o = f.opts("Mère", Scope::Ancetres, Format::Zip);
         let (site, s) = prepare(&f.conn, &f.tree, &o, 2026).unwrap();
         assert_eq!((s.persons, s.hidden, s.living, s.documents), (4, 1, 1, 1));
-        assert_eq!(s.counts, Counts { ancetres: 4, famille: 9, descendants: 3 });
+        assert_eq!(s.counts, Counts { tout: 10, ancetres: 4, famille: 9, descendants: 3 });
         assert_eq!(site.tree.documents[0].id, acte);
         assert_eq!(site.readings.len(), 1);
         let mere = site.tree.persons.iter().find(|p| p.first_names == "Mère").unwrap();
@@ -347,7 +404,7 @@ mod tests {
         assert!(site.tree.document_persons.iter().all(|l| l.person_id != f.ids["Cousin"]));
         assert!(site.tree.persons.iter().any(|p| p.birth_date == "3 mars 1955"));
 
-        // anonyme : seulement dans le site, et le nom de la branche ne trahit personne
+        // anonyme : pas dans un arbre à continuer, et le nom de la branche ne trahit personne
         let anon = BranchOptions { living: Living::Anonyme, ..o.clone() };
         assert!(prepare(&f.conn, &f.tree, &anon, 2026).unwrap().1.name.contains("Mère"));
         let anon = BranchOptions { format: Format::Site, ..anon };
@@ -386,6 +443,66 @@ mod tests {
         assert_eq!((s.added, s.completed), (0, 1));
     }
 
+    /// Ce qui est retiré par défaut, dans les trois formats, pour tout l'arbre comme pour une branche.
+    #[test]
+    fn donnees_personnelles_retirees_par_defaut() {
+        let f = family();
+        let set = |who: &str, field: &str, value: &str| {
+            db::update_person(&f.conn, &f.ids[who], &Map::from_iter([(field.to_string(), value.into())])).unwrap();
+        };
+        set("Enzo", "notes", "NOTE-SECRETE");
+        set("Enzo", "occupation", "Maçon");
+        set("Mère", "notes", "NOTE-VIVANTE");
+        for (id, kind, title) in [("s1", "temoignage", "TEMOIN-ODETTE"), ("s2", "etat-civil", "Registre de Turin")] {
+            let src = sources::Source { id: id.into(), tree_id: f.tree.clone(), title: title.into(), kind: kind.into(), notes: "NOTE-SOURCE".into(), ..Default::default() };
+            sources::insert_source(&f.conn, &src).unwrap();
+            let c = sources::Citation { id: format!("c{id}"), tree_id: f.tree.clone(), source_id: id.into(), person_id: f.ids["Enzo"].clone(), event: "naissance".into(), quality: "original".into(), ..Default::default() };
+            sources::insert_citation(&f.conn, &c).unwrap();
+        }
+        let phrase = crate::highlights::Highlight { tree_id: f.tree.clone(), person_id: f.ids["Enzo"].clone(), reason: "destin".into(), hidden: false, text: "PHRASE-SECRETE".into() };
+        crate::highlights::set(&f.conn, &phrase).unwrap();
+
+        let viewer = format!("<!-- {} -->", site::VIEWER_MARK);
+        let read = |opts: &BranchOptions| -> String {
+            let dest = f.dir.path().join("export");
+            export(&f.conn, f.dir.path(), &f.tree, &dest, opts, &viewer).unwrap();
+            if opts.format == Format::Gedcom {
+                return std::fs::read_to_string(&dest).unwrap();
+            }
+            let mut zip = zip::ZipArchive::new(std::fs::File::open(&dest).unwrap()).unwrap();
+            (0..zip.len()).map(|i| std::io::read_to_string(zip.by_index(i).unwrap()).unwrap()).collect()
+        };
+        let secrets = ["NOTE-SECRETE", "NOTE-VIVANTE", "NOTE-SOURCE", "TEMOIN-ODETTE", "PHRASE-SECRETE", "1955"];
+        for format in ["zip", "gedcom", "site"] {
+            for scope in ["tout", "famille"] {
+                // rien de précisé : tout ce qui est personnel est retiré
+                let json = serde_json::json!({ "person_id": f.ids["Enzo"], "scope": scope, "format": format, "include_documents": false });
+                let opts: BranchOptions = serde_json::from_value(json).unwrap();
+                let text = read(&opts);
+                for s in secrets {
+                    assert!(!text.contains(s), "{s} dans {format} {scope}");
+                }
+                assert!(text.contains("Maçon") && text.contains("Registre de Turin") && text.contains("1931"));
+
+                let all = BranchOptions { living: Living::Tout, remove_notes: false, remove_testimony: false, ..opts };
+                let text = read(&all);
+                for s in secrets {
+                    assert!(text.contains(s), "{s} absent de {format} {scope}");
+                }
+            }
+        }
+
+        // sans nom de personnes vivantes : GEDCOM et site
+        let opts = BranchOptions { living: Living::Anonyme, person_id: String::new(), scope: Scope::Tout, ..f.opts("Enzo", Scope::Tout, Format::Gedcom) };
+        let text = read(&opts);
+        assert!(text.contains("Personne vivante") && !text.contains("Mère") && !text.contains("Cousin"));
+
+        let s = preview(&f.conn, &f.tree, &opts).unwrap();
+        assert_eq!((s.name.as_str(), s.persons, s.notes, s.testimony), ("Famille", 10, 1, 1));
+        assert_eq!(s.counts, Counts { tout: 10, ancetres: 0, famille: 0, descendants: 0 });
+        assert!(preview(&f.conn, &f.tree, &BranchOptions { scope: Scope::Ancetres, ..opts }).is_err());
+    }
+
     #[test]
     fn gedcom_et_site() {
         let f = family();
@@ -415,7 +532,7 @@ mod tests {
         let data = db::load_tree(&c, &t.id).unwrap();
         let p = data.persons.iter().find(|p| p.first_names.starts_with(&wanted)).unwrap();
         for scope in [Scope::Ancetres, Scope::Famille, Scope::Descendants] {
-            let o = BranchOptions { person_id: p.id.clone(), scope, format: Format::Zip, living: Living::Nom, include_documents: true };
+            let o = BranchOptions { person_id: p.id.clone(), scope, format: Format::Zip, living: Living::Nom, include_documents: true, remove_notes: false, remove_testimony: false };
             let dest = dir.path().join("b.zip");
             println!("{:?}", export(&c, &docs, &t.id, &dest, &o, "").unwrap());
             let r = archive::import(&mut c, &docs, &dest).unwrap();

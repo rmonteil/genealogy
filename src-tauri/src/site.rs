@@ -13,7 +13,7 @@
 
 use crate::db::{self, err, Person, Res, TreeData};
 use crate::places::{self, Place};
-use crate::reading::{self, Reading};
+use crate::reading::Reading;
 use crate::sources::{self, Sources};
 use crate::storage;
 use rusqlite::Connection;
@@ -278,7 +278,9 @@ pub struct SiteSummary {
     pub documents: usize,
 }
 
+/// Pour les tests : l'application passe par branch.rs.
 /// Écrit le site dans `dest` (.zip). `viewer` : la visionneuse construite (dist/site-familial.txt).
+#[cfg(test)]
 pub fn export_site(
     conn: &Connection,
     docs_dir: &Path,
@@ -289,7 +291,7 @@ pub fn export_site(
 ) -> Res<SiteSummary> {
     let data = db::load_tree(conn, tree_id)?;
     let all_sources = sources::load(conn, tree_id)?;
-    let readings = reading::load_all(conn, tree_id)?;
+    let readings = crate::reading::load_all(conn, tree_id)?;
     let site = protect(&data, &all_sources, &readings, opts, current_year());
     write_site(conn, docs_dir, site, dest, viewer)
 }

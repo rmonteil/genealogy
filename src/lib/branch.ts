@@ -1,17 +1,23 @@
 import type { FamilyIndex } from './family'
+import { joinFr } from './updateSummary'
 import type { LivingMode } from './site'
 import type { TreeData } from './types'
 
 /** Qui fait partie de la branche (src-tauri/src/branch.rs). */
 export type BranchScope = 'ancetres' | 'famille' | 'descendants'
+/** Ce que l'on exporte : tout l'arbre, ou une branche. */
+export type ExportScope = 'tout' | BranchScope
 export type BranchFormat = 'zip' | 'site' | 'gedcom'
 
 export interface BranchOptions {
+  /** vide pour tout l'arbre */
   person_id: string
-  scope: BranchScope
+  scope: ExportScope
   format: BranchFormat
   living: LivingMode
   include_documents: boolean
+  remove_notes: boolean
+  remove_testimony: boolean
 }
 
 export interface BranchSummary {
@@ -19,9 +25,12 @@ export interface BranchSummary {
   persons: number
   hidden: number
   living: number
+  /** fiches qui ont des notes, témoignages cités : retirés ou non selon les options */
+  notes: number
+  testimony: number
   documents: number
   bytes: number
-  counts: Record<BranchScope, number>
+  counts: Record<ExportScope, number>
 }
 
 export const SCOPES: Record<BranchScope, { label: string; help: string }> = {
@@ -57,9 +66,36 @@ export function fileSize(bytes: number): string {
   return bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} Ko` : `${Math.round(bytes / 1_000_000)} Mo`
 }
 
-/** « Personne vivante » sans nom n'existe que dans le site : ailleurs, on garde le nom. */
-export function effectiveLiving(living: LivingMode, format: BranchFormat): LivingMode {
-  return living === 'anonyme' && format !== 'site' ? 'nom' : living
+/** Cases « À retirer ». `names` absent : la personne n'a pas touché à cette case. */
+export interface Removal {
+  details: boolean
+  names?: boolean
+  notes: boolean
+  testimony: boolean
+}
+
+export const REMOVE_ALL: Removal = { details: true, notes: true, testimony: true }
+
+/**
+ * Faut-il retirer aussi le nom des vivants ? D'office pour un GEDCOM, qui finit souvent sur un site public. Pas pour le site
+ * familial, sauf demande. Jamais pour l'application : des fiches sans nom y seraient impossibles à reconnaître.
+ */
+export function hidesNames(r: Removal, format: BranchFormat): boolean {
+  return r.details && format !== 'zip' && (r.names ?? format === 'gedcom')
+}
+
+export function livingMode(r: Removal, format: BranchFormat): LivingMode {
+  return !r.details ? 'tout' : hidesNames(r, format) ? 'anonyme' : 'nom'
+}
+
+/** « les dates, lieux et notes de 12 personnes vivantes, et les notes de 80 fiches » ; vide si rien n'est retiré. */
+export function removedText(s: Pick<BranchSummary, 'hidden' | 'notes' | 'testimony'>, r: Removal, format: BranchFormat): string {
+  const parts: string[] = []
+  const what = hidesNames(r, format) ? 'le nom et les détails' : 'les détails'
+  if (r.details && s.hidden) parts.push(`${what} ${s.hidden > 1 ? `de ${s.hidden} personnes vivantes` : 'd’une personne vivante'}`)
+  if (r.notes && s.notes) parts.push(`les notes ${s.notes > 1 ? `de ${s.notes} fiches` : 'd’une fiche'}`)
+  if (r.testimony && s.testimony) parts.push(s.testimony > 1 ? `${s.testimony} témoignages` : 'un témoignage')
+  return joinFr(parts)
 }
 
 /** « 230 personnes, 39 documents (15 Mo) » */

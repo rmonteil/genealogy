@@ -210,7 +210,7 @@ mod tests {
         let viewer = format!("<!-- {} -->", site::VIEWER_MARK);
         for format in [Format::Zip, Format::Gedcom, Format::Site] {
             let dest = dir.path().join("branche");
-            let opts = BranchOptions { person_id: p.clone(), scope: Scope::Famille, format, living: Living::Tout, include_documents: true };
+            let opts = BranchOptions { person_id: p.clone(), scope: Scope::Famille, format, living: Living::Tout, include_documents: true, remove_notes: false, remove_testimony: false };
             branch::export(&c, dir.path(), &t, &dest, &opts, &viewer).unwrap();
             let all = if format == Format::Gedcom { vec![(String::new(), std::fs::read_to_string(&dest).unwrap())] } else { unzip(&dest) };
             assert!(all.iter().any(|(_, s)| s.contains("Histoire publique")), "{format:?}");

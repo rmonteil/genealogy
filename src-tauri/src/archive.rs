@@ -119,6 +119,8 @@ pub(crate) fn write_zip(
     }
 }
 
+/// Sans rien retirer : l'application passe par branch.rs, ceci sert aux tests du format.
+#[cfg(test)]
 pub fn export_gedcom(conn: &Connection, tree_id: &str, dest: &Path) -> Res<()> {
     let data = db::load_tree(conn, tree_id)?;
     let src = sources::load(conn, tree_id)?;

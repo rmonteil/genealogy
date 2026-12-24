@@ -10,7 +10,7 @@ sorties ; ne pas les y ajouter. Un test par sortie le vérifie.
 
 ## Site familial en lecture seule
 
-Écran **Sauvegarde et partage › Partager avec la famille** (commande Rust `export_site`, module `src-tauri/src/site.rs`).
+Écran **Sauvegarde et partage › Exporter ou partager** (voir « Exporter tout l'arbre ou une branche » plus bas ; module `src-tauri/src/site.rs`).
 
 Le `.zip` contient un dossier `<nom de l'arbre>/` avec :
 
@@ -64,19 +64,24 @@ personne décédée. Une source qui n'est plus citée nulle part n'est pas expor
 Aperçu depuis une sauvegarde (après `npm run build`) :
 `SITE_DEPUIS=sauvegarde.zip SITE_VERS=/tmp/site.zip cargo test apercu -- --ignored`.
 
-## Envoyer une branche
+## Exporter tout l'arbre ou une branche
 
-Fiche d'une personne › ⋮ › **Envoyer sa branche…**, ou **Sauvegarde et partage › Envoyer une branche** (écran
-`src/pages/BranchPage.tsx`, module `src-tauri/src/branch.rs`). L'arbre de départ n'est jamais modifié.
+Un seul écran pour tout fichier destiné à d'autres (`src/pages/BranchPage.tsx`, module `src-tauri/src/branch.rs`) : **Sauvegarde et partage ›
+Exporter ou partager**, ou fiche d'une personne › ⋮ › **Envoyer sa branche…**. L'arbre de départ n'est jamais modifié. Il n'y a pas
+d'autre commande d'export : seule la sauvegarde complète est à part.
 
-- **Qui** (`scope`) : `ancetres` (la personne et ses ascendants), `famille` (ses ancêtres et tous leurs descendants, avec les
-  conjoints, mais pas les ancêtres de ces conjoints), `descendants` (avec les conjoints).
-- **Format** : sauvegarde `.zip` (à importer, ou « Mettre à jour cet arbre »), site familial, GEDCOM.
+- **Qui** (`scope`) : `tout`, ou à partir d'une personne `ancetres` (la personne et ses ascendants), `famille` (ses ancêtres et tous leurs
+  descendants, avec les conjoints, mais pas les ancêtres de ces conjoints), `descendants` (avec les conjoints).
+- **Format** : GEDCOM (Geneanet…), site familial, sauvegarde `.zip` (à importer, ou « Mettre à jour cet arbre »).
+- **À retirer**, coché par défaut (une option absente vaut « retirer ») : les détails des personnes vivantes (`living`) ; leur nom
+  (coché pour un GEDCOM, proposé pour le site, jamais pour le `.zip`) ; les notes des fiches et des sources et les phrases des personnes
+  remarquables (`remove_notes`) ; les témoignages de la famille, sources de type `temoignage` (`remove_testimony`).
+- **Bilan** avant d'enregistrer : combien de personnes et de documents partent, et ce qui est retiré.
 - **Avec elle** : les liens et unions entre personnes de la branche, leurs documents, lectures, citations et sources. Pas
   l'espace de travail (trouvailles, hypothèses). La personne choisie devient la personne centrale.
 - **Vivants** : mêmes règles et mêmes choix que le site familial (`site::protect`), pour tous les formats, nom seul par
-  défaut. La protection s'applique à l'arbre entier avant de couper la branche : un document qui concerne aussi une
-  personne vivante hors de la branche ne part pas. `anonyme` n'est proposé que pour le site.
+  défaut (sans nom pour un GEDCOM). La protection s'applique à l'arbre entier avant de couper la branche : un document qui concerne aussi une
+  personne vivante hors de la branche ne part pas. `anonyme` n'est pas possible pour le `.zip`.
 - **Android** : « Partager… » écrit le fichier dans le cache puis ouvre le menu du système (`src-tauri/src/share.rs`,
   `PartagePlugin.kt`). Sur ordinateur : « Enregistrer » puis « Montrer le fichier ».
 

@@ -1,6 +1,6 @@
 [package]
 name = "genealogie"
-version = "0.13.0"
+version = "0.14.0"
 description = "Notre arbre de famille : application de généalogie locale"
 authors = ["Robin Monteil"]
 edition = "2021"

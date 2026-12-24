@@ -2,6 +2,7 @@
 
 ## Prochaine version
 
+<<<<<<< HEAD
 Une interface à votre taille
 - **Taille d'affichage** : cinq choix, de « Petit » à « Maximum », dans Réglages › Affichage. Textes, boutons, icônes, espaces et
   arbre changent ensemble (avant, seul le texte grandissait). Votre réglage actuel est gardé : « Grand » s'appelle maintenant
@@ -13,6 +14,8 @@ Une interface à votre taille
   Téléphone couché, les onglets ne sont plus coupés.
 - « Modifier », « Tout voir » et « Recentrer » ont leur nom écrit à côté de l'icône quand il y a la place.
 
+=======
+>>>>>>> origin/main
 L'éventail de toutes les générations
 - Dans **Lignées › Éventail**, la liste « Générations affichées » a maintenant le choix **Toutes**. Elle s'arrêtait à 8.
 - Seuls les ancêtres connus y ont une case, et les lignées les mieux connues prennent plus de place. Aucun nom n'est coupé.

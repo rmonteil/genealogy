@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import Icon from '../components/Icon'
@@ -9,9 +9,9 @@ import ProbableLegend from '../components/ProbableLegend'
 import { useProbable } from '../components/sources'
 import TopAppBar from '../components/TopAppBar'
 import VisitedTrail from '../components/VisitedTrail'
-import { BOX_H, BOX_W, computeChart, computeFan, fanRadii, FAN_SPAN, polar, sectorPath, type ChartLayout, type FanSlot } from '../lib/chartLayout'
+import { BOX_H, BOX_W, computeChart, computeFan, computeFullFan, fanBounds, polar, sectorPath, type ChartLayout, type FanSlot } from '../lib/chartLayout'
 import { familyName, fullName, lifeSpan, partners, yearOf, type FamilyIndex } from '../lib/family'
-import { completeness, generationName, implexes, sosaList, sosaRelation, type SosaEntry } from '../lib/sosa'
+import { completeness, generationName, implexes, sosaList, sosaRelation, sosaSide, type SosaEntry } from '../lib/sosa'
 import { cardZoom, getTextSize, TEXT_SIZES } from '../lib/preferences'
 import { PROBABLE_HELP } from '../lib/proof'
 import { fitText, SAFETY, wrap, type Block } from '../lib/textFit'
@@ -128,6 +128,11 @@ export default function LineagePage() {
             ))}
           </div>
           <p className="supporting-text hint">{current.help}</p>
+          {view === 'eventail' && fanGens === ALL && (
+            <p className="supporting-text hint">
+              Seuls les ancêtres connus ont une case, et les lignées les mieux connues prennent plus de place. Zoomez pour lire les noms du bord.
+            </p>
+          )}
 
           <Link className="button tonal" to={`/arbre/${data.tree.id}/personne/${focus.id}`}>
             <Icon name="person" />
@@ -137,7 +142,7 @@ export default function LineagePage() {
           {view !== 'sosa' && (
           <div className="view-settings">
             {view === 'eventail' && (
-              <GenSelect label="Générations affichées" value={fanGens} onChange={store('gen.fan', setFanGens)} options={[3, 4, 5, 6, 7, 8]} />
+              <GenSelect label="Générations affichées" value={fanGens} onChange={store('gen.fan', setFanGens)} options={[3, 4, 5, 6, 7, 8, ALL]} />
             )}
             {view === 'sablier' && (
               <>
@@ -235,7 +240,13 @@ function Drawing({
     [view, index, focusId, hgUp, hgDown, descGens],
   )
   const size = fan ?? chart
-  const { zoom, zoomRef, zoomAt, panHandlers, view: viewport } = useZoomPan(scroller, size?.width, { minZoom: 0.1 })
+  // fonction stable : zoomer ne redessine pas toutes les cases de l'éventail
+  const pickRef = useRef(onPick)
+  useLayoutEffect(() => {
+    pickRef.current = onPick
+  })
+  const pickFan = useCallback((id: string) => pickRef.current(id), [])
+  const { zoom, zoomRef, zoomAt, panHandlers, view: viewport } = useZoomPan(scroller, size?.width, { minZoom: 0.04 })
   // seules les étiquettes proches de la zone visible sont dessinées (sablier et descendance sur toutes les générations)
   const area = size && viewport.width ? visibleRect(viewport, zoom, size.width) : null
 
@@ -267,6 +278,9 @@ function Drawing({
     el.scrollTo({ left: focusX * zoom - el.clientWidth / 2, top: focusY * zoom - el.clientHeight / 2, behavior: 'smooth' })
   }, [size, focusX, focusY, zoom, recenter, zoomRef])
 
+  // un très grand dessin part de loin : de plus grands pas pour arriver vite à des noms lisibles
+  const step = zoom < 0.5 ? 1.5 : 1.2
+
   return (
     <>
       <TopAppBar
@@ -274,10 +288,10 @@ function Drawing({
         actions={
           size && (
             <>
-              <button className="icon-button" onClick={() => zoomAt(zoom / 1.2)} aria-label="Dézoomer" title="Dézoomer (Ctrl + molette)">
+              <button className="icon-button" onClick={() => zoomAt(zoom / step)} aria-label="Dézoomer" title="Dézoomer (Ctrl + molette)">
                 <Icon name="zoom-out" />
               </button>
-              <button className="icon-button" onClick={() => zoomAt(zoom * 1.2)} aria-label="Zoomer" title="Zoomer (Ctrl + molette)">
+              <button className="icon-button" onClick={() => zoomAt(zoom * step)} aria-label="Zoomer" title="Zoomer (Ctrl + molette)">
                 <Icon name="zoom-in" />
               </button>
               <span className="zoom-level" aria-live="polite">
@@ -310,7 +324,7 @@ function Drawing({
                 className="tree-inner"
                 style={{ width: size.width, height: size.height, transform: `scale(${zoom})`, left: `max(0px, calc(50% - ${(size.width * zoom) / 2}px))` }}
               >
-                {fan && <FanView fan={fan} probable={probable} onPick={onPick} />}
+                {fan && <FanView fan={fan} probable={probable} onPick={pickFan} />}
                 {chart && area && <ChartView chart={chart} area={area} probable={probable} onPick={onPick} />}
               </div>
             </div>
@@ -370,37 +384,36 @@ function slotLines(p: Person) {
 }
 
 function fanDrawing(index: FamilyIndex, rootId: string, generations: number) {
-  const slots = computeFan(index, rootId, generations)
-  const R = fanRadii(generations)[generations]
+  const { slots, scale } =
+    generations === ALL ? computeFullFan(index, rootId) : { slots: computeFan(index, rootId, generations), scale: 1 }
   const margin = 24
-  // l'éventail descend sous le centre de R × cos(angle laissé libre / 2)
-  const below = Math.max(-R * Math.cos((FAN_SPAN / 2 / 180) * Math.PI), fanRadii(1)[1])
-  const cx = R + margin
-  const cy = R + margin
-  return { slots, cx, cy, width: 2 * cx, height: cy + below + margin, focusX: cx, focusY: (cy - R + cy + below) / 2 }
+  const { left, top, right, bottom } = fanBounds(slots)
+  const width = right - left + 2 * margin
+  const height = bottom - top + 2 * margin
+  return { slots, scale, cx: margin - left, cy: margin - top, width, height, focusX: width / 2, focusY: height / 2 }
 }
 
-function FanView({ fan, probable, onPick }: { fan: ReturnType<typeof fanDrawing>; probable: Set<string>; onPick: (id: string) => void }) {
+const FanView = memo(function FanView({ fan, probable, onPick }: { fan: ReturnType<typeof fanDrawing>; probable: Set<string>; onPick: (id: string) => void }) {
   const { index } = useTree()
   return (
-    <svg className="fan-chart" width={fan.width} height={fan.height} role="group" aria-label="Éventail des ancêtres">
+    <svg className="fan-chart" style={{ '--fan-scale': fan.scale } as CSSProperties} width={fan.width} height={fan.height} role="group" aria-label="Éventail des ancêtres">
       <g transform={`translate(${fan.cx},${fan.cy})`}>
         {fan.slots.map((s) => (
-          <FanSector key={s.sosa} slot={s} person={s.personId ? index.byId.get(s.personId) : undefined} probable={Boolean(s.personId && probable.has(s.personId))} onPick={onPick} />
+          <FanSector key={s.sosa} slot={s} scale={fan.scale} person={s.personId ? index.byId.get(s.personId) : undefined} probable={Boolean(s.personId && probable.has(s.personId))} onPick={onPick} />
         ))}
       </g>
     </svg>
   )
-}
+})
 
-function FanSector({ slot, person, probable, onPick }: { slot: FanSlot; person?: Person; probable: boolean; onPick: (id: string) => void }) {
+function FanSector({ slot, scale, person, probable, onPick }: { slot: FanSlot; scale: number; person?: Person; probable: boolean; onPick: (id: string) => void }) {
   const g = slot.generation
-  const side = g === 1 ? 'root' : slot.sosa >> (g - 2) === 2 ? 'father' : 'mother'
+  const side = g === 1 ? 'root' : sosaSide(slot.sosa) === 'father' ? 'father' : 'mother'
   const cls = `fan-slot ${person ? `side-${side} gen-${g % 2 ? 'odd' : 'even'}` : 'empty'}${probable ? ' is-probable' : ''}`
   const title = person
     ? `${fullName(person)}${lifeSpan(person) ? ` (${lifeSpan(person)})` : ''} · Sosa ${slot.sosa}${probable ? ' · Probable' : ''}`
     : `Sosa ${slot.sosa} : inconnu`
-  const font = FAN_FONT[g] ?? 9
+  const font = Math.round((FAN_FONT[g] ?? 10) * scale)
   const mid = (slot.start + slot.end) / 2
   const rMid = (slot.inner + slot.outer) / 2
   const ring = slot.outer - slot.inner

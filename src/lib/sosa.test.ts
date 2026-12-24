@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildIndex } from './family'
-import { completeness, descendantList, generationOf, implexes, sosaList, sosaNumbers, sosaRelation } from './sosa'
+import { completeness, descendantList, generationOf, implexes, sosaList, sosaNumbers, sosaRelation, sosaSide } from './sosa'
 import type { ParentLink, Person, Sex } from './types'
 
 const T = 't1'
@@ -67,5 +67,13 @@ describe('descendance', () => {
     expect(descendantList(index, 'ME').map((e) => [e.aboville, e.personId, e.generation])).toEqual([
       ['1', 'ME', 1], ['1.1', 'K1', 2], ['1.1.1', 'GK', 3], ['1.2', 'K2', 2],
     ])
+  })
+})
+
+describe('côté du père ou de la mère', () => {
+  it('reste juste au-delà de 32 générations', () => {
+    expect([2, 3, 5, 6].map(sosaSide)).toEqual(['father', 'mother', 'father', 'mother'])
+    expect(sosaSide(2 ** 40)).toBe('father')
+    expect(sosaSide(2 ** 40 + 2 ** 39)).toBe('mother')
   })
 })

@@ -1,4 +1,5 @@
 import { childrenSorted, orderedParents, type FamilyIndex } from './family'
+import { SOSA_MAX_GENERATIONS } from './sosa'
 
 /**
  * Disposition compacte, de gauche à droite, pour les vues « sablier » et « descendance » :
@@ -232,6 +233,73 @@ export function computeFan(index: FamilyIndex, rootId: string, generations: numb
     level = next
   }
   return slots
+}
+
+/** Place minimale d'une case le long de l'arc (px), pour que son nom reste lisible : plus large près du centre. */
+const minArc = (generation: number) => (generation <= 4 ? 110 : generation <= 6 ? 60 : 38)
+
+interface FanNode {
+  sosa: number
+  generation: number
+  personId: string
+  kids: FanNode[]
+  /** ouverture nécessaire (radians) à l'échelle 1, pour la case et tous ses ancêtres */
+  need: number
+}
+
+/**
+ * Éventail de tous les ancêtres connus, sans limite de génération. Avec des cases égales, 17 générations en demanderaient
+ * 131 071, presque toutes vides et plus fines qu'un trait. Ici, seuls les ancêtres connus ont une case, et chaque lignée
+ * reçoit une ouverture à la mesure de ce qu'elle contient. S'il n'y a pas assez de tour, tout l'éventail est agrandi (`scale`).
+ */
+export function computeFullFan(index: FamilyIndex, rootId: string): { slots: FanSlot[]; scale: number } {
+  const base = fanRadii(SOSA_MAX_GENERATIONS)
+  const build = (personId: string, sosa: number, generation: number, path: Set<string>): FanNode => {
+    const kids: FanNode[] = []
+    if (generation < SOSA_MAX_GENERATIONS) {
+      orderedParents(index, personId).forEach((pid, k) => {
+        if (pid && !path.has(pid)) kids.push(build(pid, sosa * 2 + k, generation + 1, new Set(path).add(pid)))
+      })
+    }
+    const own = minArc(generation) / ((base[generation - 1] + base[generation]) / 2)
+    return { sosa, generation, personId, kids, need: Math.max(own, sum(kids)) }
+  }
+  const sum = (nodes: FanNode[]) => nodes.reduce((total, n) => total + n.need, 0)
+  const root = build(rootId, 1, 1, new Set([rootId]))
+
+  const scale = Math.max(1, sum(root.kids) / ((FAN_SPAN * Math.PI) / 180))
+  const slots: FanSlot[] = [{ sosa: 1, generation: 1, personId: rootId, start: 0, end: 360, inner: 0, outer: base[1] * scale }]
+  const place = (nodes: FanNode[], start: number, end: number) => {
+    const total = sum(nodes)
+    let at = start
+    for (const n of nodes) {
+      const to = at + ((end - start) * n.need) / total
+      const { sosa, generation, personId } = n
+      slots.push({ sosa, generation, personId, start: at, end: to, inner: base[generation - 1] * scale, outer: base[generation] * scale })
+      place(n.kids, at, to)
+      at = to
+    }
+  }
+  place(root.kids, -FAN_SPAN / 2, FAN_SPAN / 2)
+  // génération par génération, comme l'éventail à cases égales : c'est l'ordre de lecture au clavier
+  return { slots: slots.sort((a, b) => a.sosa - b.sosa), scale }
+}
+
+/** Rectangle qui contient toutes les cases, le centre de l'éventail étant en (0, 0). */
+export function fanBounds(slots: FanSlot[]) {
+  let [left, top, right, bottom] = [0, 0, 0, 0]
+  for (const s of slots) {
+    // les coins du bord extérieur, et les points les plus loin en haut, en bas, à gauche et à droite
+    const angles = [s.start, s.end, ...[-90, 0, 90, 180, 270].filter((a) => a > s.start && a < s.end)]
+    for (const a of angles) {
+      const [x, y] = polar(s.outer, a)
+      left = Math.min(left, x)
+      right = Math.max(right, x)
+      top = Math.min(top, y)
+      bottom = Math.max(bottom, y)
+    }
+  }
+  return { left, top, right, bottom }
 }
 
 const rad = (deg: number) => ((deg - 90) * Math.PI) / 180

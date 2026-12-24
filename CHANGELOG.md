@@ -2,6 +2,13 @@
 
 ## Prochaine version
 
+Exporter sans données privées
+- **Exporter ou partager** (Réglages › Sauvegarde et partage) : un seul écran pour Geneanet et les autres logiciels, le site familial
+  et l'envoi à quelqu'un. Vous choisissez **tout l'arbre ou une branche**, à partir de la personne de votre choix.
+- **À retirer du fichier**, coché d'avance : les détails des personnes vivantes, leur nom aussi pour Geneanet, les notes et les
+  témoignages de la famille. Décochez ce que vous voulez laisser.
+- Avant d'enregistrer, vous voyez combien de personnes partent et ce qui est retiré. La sauvegarde complète, elle, garde tout.
+
 Des notes pour vous seul
 - **Notes personnelles**, sur la fiche de chaque personne. Elles ne partent ni dans le fichier GEDCOM (Geneanet…), ni dans le site
   familial, ni avec une branche envoyée, ni à l'impression, ni vers vos autres ordinateurs synchronisés.

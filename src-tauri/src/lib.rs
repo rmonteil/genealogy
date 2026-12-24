@@ -760,11 +760,6 @@ async fn export_archive(app: tauri::AppHandle, state: S<'_>, tree_id: String, de
     files::write_to(&app, &dest, |d| archive::export_zip(&*state.db()?, &state.docs_dir, &tree_id, d))
 }
 
-#[tauri::command(rename_all = "snake_case")]
-async fn export_gedcom(app: tauri::AppHandle, state: S<'_>, tree_id: String, dest: String) -> Res<()> {
-    files::write_to(&app, &dest, |d| archive::export_gedcom(&*state.db()?, &tree_id, d))
-}
-
 /// Visionneuse du site familial, construite avec l'interface (npm run build) et embarquée avec elle.
 fn site_viewer(app: &tauri::AppHandle) -> String {
     app.asset_resolver()
@@ -773,19 +768,7 @@ fn site_viewer(app: &tauri::AppHandle) -> String {
         .unwrap_or_default()
 }
 
-#[tauri::command(rename_all = "snake_case")]
-async fn export_site(
-    app: tauri::AppHandle,
-    state: S<'_>,
-    tree_id: String,
-    dest: String,
-    options: site::SiteOptions,
-) -> Res<site::SiteSummary> {
-    let viewer = site_viewer(&app);
-    files::write_to(&app, &dest, |d| site::export_site(&*state.db()?, &state.docs_dir, &tree_id, d, options, &viewer))
-}
-
-// ---------- Envoyer une branche (voir src-tauri/src/branch.rs) ----------
+// ---------- Exporter ou envoyer, tout l'arbre ou une branche (voir src-tauri/src/branch.rs) ----------
 #[tauri::command(rename_all = "snake_case")]
 async fn preview_branch(state: S<'_>, tree_id: String, options: branch::BranchOptions) -> Res<branch::BranchSummary> {
     branch::preview(&*state.db()?, &tree_id, &options)
@@ -1173,8 +1156,6 @@ pub fn run() {
             open_apk_update,
             open_data_folder,
             export_archive,
-            export_gedcom,
-            export_site,
             preview_branch,
             export_branch,
             share_branch,

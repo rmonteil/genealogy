@@ -225,57 +225,21 @@ export async function exportArchive(tree: Tree): Promise<boolean> {
   return true
 }
 
-/** Export GEDCOM (format commun aux logiciels de généalogie, sans les documents). */
-export async function exportGedcom(tree: Tree): Promise<boolean> {
-  const dest = await save({
-    title: 'Exporter au format GEDCOM',
-    defaultPath: `${safeFileName(tree.name)}.ged`,
-    filters: [{ name: 'GEDCOM', extensions: ['ged'] }],
-  })
-  if (!dest) return false
-  await call('export_gedcom', { tree_id: tree.id, dest })
-  return true
-}
-
-export interface SiteOptions {
-  /** Ce que le site montre des personnes vivantes (par défaut : leur nom seulement). */
-  living: import('./site').LivingMode
-  /** Joindre les photos et documents. */
-  include_documents: boolean
-}
-
-export interface SiteResult {
-  persons: number
-  hidden: number
-  documents: number
-}
-
-/** Site familial en lecture seule (.zip à décompresser, puis ouvrir index.html). Renvoie null si on a annulé. */
-export async function exportSite(tree: Tree, options: SiteOptions): Promise<SiteResult | null> {
-  const dest = await save({
-    title: 'Enregistrer le site familial',
-    defaultPath: `${safeFileName(tree.name)} - site familial ${today()}.zip`,
-    filters: [{ name: 'Site familial (zip)', extensions: ['zip'] }],
-  })
-  if (!dest) return null
-  return call('export_site', { tree_id: tree.id, dest, options })
-}
-
 const branchFileName = (name: string, format: BranchFormat) =>
   `${safeFileName(name)}${format === 'site' ? ' - site familial' : ''} ${today()}.${format === 'gedcom' ? 'ged' : 'zip'}`
 
-/** Ce que contiendra une branche, sans rien écrire. */
+/** Ce que contiendra l'export (tout l'arbre ou une branche), sans rien écrire. */
 export function previewBranch(treeId: string, options: BranchOptions): Promise<BranchSummary> {
   return call('preview_branch', { tree_id: treeId, options })
 }
 
-/** Enregistre une branche à l'endroit choisi ; renvoie ce chemin, ou null si on a annulé. */
+/** Enregistre l'export à l'endroit choisi ; renvoie ce chemin, ou null si on a annulé. */
 export async function exportBranch(treeId: string, name: string, options: BranchOptions): Promise<string | null> {
   const ext = options.format === 'gedcom' ? 'ged' : 'zip'
   const dest = await save({
-    title: 'Enregistrer la branche',
+    title: 'Enregistrer le fichier',
     defaultPath: branchFileName(name, options.format),
-    filters: [{ name: ext === 'ged' ? 'GEDCOM' : 'Branche de l’arbre (zip)', extensions: [ext] }],
+    filters: [{ name: ext === 'ged' ? 'GEDCOM' : 'Arbre (zip)', extensions: [ext] }],
   })
   if (!dest) return null
   await call('export_branch', { tree_id: treeId, dest, options })

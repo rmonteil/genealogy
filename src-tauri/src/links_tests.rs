@@ -419,7 +419,7 @@ fn branche_garde_tous_les_liens_entre_ses_membres() {
             for format in [Format::Zip, Format::Gedcom] {
                 let ext = if format == Format::Zip { "zip" } else { "ged" };
                 let dest = lab.dir.path().join(format!("branche.{ext}"));
-                let o = BranchOptions { person_id: ids[from].clone(), scope, format, living: Living::Tout, include_documents: false };
+                let o = BranchOptions { person_id: ids[from].clone(), scope, format, living: Living::Tout, include_documents: false, remove_notes: false, remove_testimony: false };
                 branch::export(&lab.conn, &lab.docs(), &t, &dest, &o, "").unwrap();
                 let b = lab.import(&dest);
                 let b = lab.load(&b);
@@ -436,7 +436,7 @@ fn branche_garde_tous_les_liens_entre_ses_membres() {
 fn branche_avec_un_ancetre_par_deux_chemins() {
     let lab = Lab::new();
     let (t, ids) = lab.write(&cousins());
-    let o = BranchOptions { person_id: ids["garin3"].clone(), scope: Scope::Ancetres, format: Format::Zip, living: Living::Tout, include_documents: false };
+    let o = BranchOptions { person_id: ids["garin3"].clone(), scope: Scope::Ancetres, format: Format::Zip, living: Living::Tout, include_documents: false, remove_notes: false, remove_testimony: false };
     let s = branch::preview(&lab.conn, &t, &o).unwrap();
     assert_eq!(s.persons, 10, "chaque ancêtre une seule fois");
 }

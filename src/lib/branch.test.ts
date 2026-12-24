@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contents, effectiveLiving, fileSize } from './branch'
+import { contents, fileSize, hidesNames, livingMode, REMOVE_ALL, removedText } from './branch'
 
 describe('envoyer une branche', () => {
   it('résume le contenu', () => {
@@ -10,9 +10,19 @@ describe('envoyer une branche', () => {
     expect(fileSize(300_400)).toBe('300 Ko')
     expect(fileSize(12)).toBe('1 Ko')
   })
-  it('ne rend anonyme que dans le site', () => {
-    expect(effectiveLiving('anonyme', 'zip')).toBe('nom')
-    expect(effectiveLiving('anonyme', 'site')).toBe('anonyme')
-    expect(effectiveLiving('tout', 'gedcom')).toBe('tout')
+  it('retire tout par défaut, le nom des vivants selon le format', () => {
+    expect(livingMode(REMOVE_ALL, 'gedcom')).toBe('anonyme')
+    expect(livingMode(REMOVE_ALL, 'site')).toBe('nom')
+    expect(livingMode(REMOVE_ALL, 'zip')).toBe('nom')
+    expect(livingMode({ ...REMOVE_ALL, names: true }, 'zip')).toBe('nom')
+    expect(livingMode({ ...REMOVE_ALL, names: false }, 'gedcom')).toBe('nom')
+    expect(livingMode({ ...REMOVE_ALL, details: false, names: true }, 'gedcom')).toBe('tout')
+    expect(hidesNames({ ...REMOVE_ALL, names: true }, 'site')).toBe(true)
+  })
+  it('dit ce qui est retiré', () => {
+    const s = { hidden: 12, notes: 80, testimony: 1 }
+    expect(removedText(s, REMOVE_ALL, 'gedcom')).toBe('le nom et les détails de 12 personnes vivantes, les notes de 80 fiches et un témoignage')
+    expect(removedText(s, { ...REMOVE_ALL, notes: false, testimony: false }, 'zip')).toBe('les détails de 12 personnes vivantes')
+    expect(removedText({ hidden: 0, notes: 0, testimony: 0 }, REMOVE_ALL, 'site')).toBe('')
   })
 })

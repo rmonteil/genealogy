@@ -119,22 +119,26 @@ async function still() {
   throw new Error("L'écran n'arrête pas de changer alors que la souris est loin")
 }
 
-/** Nombre de points, et leur zone, qui ont changé hors du rectangle (la carte survolée a le droit de changer, avec son ombre) et des barres de défilement. */
-function changedOutside(before, after, [x, y, w, h], bars) {
+/**
+ * Nombre de points, et leur zone, qui ont changé hors du rectangle (la carte survolée a le droit de changer, avec son
+ * ombre) et des barres de défilement. Un point compte s'il diffère de l'écran au repos avant ET après : la carte
+ * quittée juste avant peut finir de s'éclaircir en retard sur une machine lente.
+ */
+function changedOutside(rests, shot, [x, y, w, h], bars) {
   let changed = 0
   const zone = [WIDTH, HEIGHT, 0, 0]
+  const differs = (rest, i) => Math.abs(rest[i] - shot[i]) > LEVEL || Math.abs(rest[i + 1] - shot[i + 1]) > LEVEL || Math.abs(rest[i + 2] - shot[i + 2]) > LEVEL
   for (let py = 0; py < HEIGHT; py++) {
     for (let px = 0; px < WIDTH; px++) {
       if (px > x - 10 && px < x + w + 10 && py > y - 10 && py < y + h + 10) continue
       const i = 3 * (py * WIDTH + px)
-      if (Math.abs(before[i] - after[i]) > LEVEL || Math.abs(before[i + 1] - after[i + 1]) > LEVEL || Math.abs(before[i + 2] - after[i + 2]) > LEVEL) {
-        if (bars.some(([bx, by, bw, bh]) => px >= bx && px < bx + bw && py >= by && py < by + bh)) continue
-        changed++
-        zone[0] = Math.min(zone[0], px)
-        zone[1] = Math.min(zone[1], py)
-        zone[2] = Math.max(zone[2], px)
-        zone[3] = Math.max(zone[3], py)
-      }
+      if (!differs(rests[0], i) || !differs(rests[1], i)) continue
+      if (bars.some(([bx, by, bw, bh]) => px >= bx && px < bx + bw && py >= by && py < by + bh)) continue
+      changed++
+      zone[0] = Math.min(zone[0], px)
+      zone[1] = Math.min(zone[1], py)
+      zone[2] = Math.max(zone[2], px)
+      zone[3] = Math.max(zone[3], py)
     }
   }
   return { changed, zone }
@@ -207,24 +211,34 @@ try {
 
     const bars = await js(BARS)
     const moved = []
-    const check = (what, before, box) => {
-      const { changed, zone } = changedOutside(before, photo(), box, bars)
-      if (changed > TOLERATED) moved.push(`${what} : ${changed} points, de (${zone[0]}, ${zone[1]}) à (${zone[2]}, ${zone[3]})`)
-    }
-    for (const [i, { x, y, box }] of targets.entries()) {
+    const rest = async () => {
       away()
       await sleep(SLOW)
-      const before = await still()
-      xdotool('mousemove', Math.round(x), Math.round(y))
+      return still()
+    }
+    let before = await rest()
+    for (const [i, { x, y, box }] of targets.entries()) {
+      const hover = () => xdotool('mousemove', Math.round(x), Math.round(y))
+      const shots = []
+      hover()
       await sleep(SLOW / 2)
-      check(`survol ${i + 1}, pendant`, before, box)
+      shots.push(['pendant le survol', photo()])
       await sleep(SLOW / 2 + 200)
-      check(`survol ${i + 1}, après`, before, box)
-      if (i < targets.length - 1) continue
-      xdotool('mousedown', 1)
-      await sleep(150)
-      check('appui', before, box)
-      xdotool('mouseup', 1)
+      shots.push(['après le survol', photo()])
+      const after = await rest()
+      if (i === targets.length - 1) {
+        hover()
+        await sleep(SLOW + 200)
+        xdotool('mousedown', 1)
+        await sleep(150)
+        shots.push(["pendant l'appui", photo()])
+        xdotool('mouseup', 1)
+      }
+      for (const [when, shot] of shots) {
+        const { changed, zone } = changedOutside([before, after], shot, box, bars)
+        if (changed > TOLERATED) moved.push(`personne ${i + 1}, ${when} : ${changed} points, de (${zone[0]}, ${zone[1]}) à (${zone[2]}, ${zone[3]})`)
+      }
+      before = after
     }
     if (moved.length) failures++
     console.log(`${moved.length ? '✗' : '✓'} ${screen.name} (${targets.length} personnes)${moved.map((m) => `\n    ${m}`).join('')}`)

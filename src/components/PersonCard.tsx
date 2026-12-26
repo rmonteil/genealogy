@@ -1,6 +1,7 @@
 import { Fragment } from 'react'
 import { familyName, fullName, lifeSpan } from '../lib/family'
-import { CARD_H, CARD_W, type Dating } from '../lib/layout'
+import { CARD_H, CARD_W, type Dating, type NodeLife } from '../lib/layout'
+import { lifeEndText } from '../lib/lives'
 import { CARD_TEXT } from '../lib/preferences'
 import { PROBABLE_HELP } from '../lib/proof'
 import type { CardFact } from '../lib/cardFacts'
@@ -24,6 +25,8 @@ interface Props {
   detail?: CardDetail
   /** arbre selon les dates : place de la carte approximative ou estimée */
   dating?: Dating
+  /** arbre par vies : la partie colorée de la carte va de la naissance au décès */
+  life?: NodeLife
   /** lieux et métier, quand on les a demandés */
   facts?: CardFact[]
   /** carte de rappel : la personne est dessinée en entier ailleurs, un appui y mène */
@@ -40,6 +43,8 @@ const datingHelp: Record<Dating['kind'], string> = {
 const INNER_W = CARD_W - 28
 const NAME_H = CARD_H - 24 - 28
 const AVATAR = 48
+/** un enfant mort à la naissance garde un trait de couleur */
+const MIN_LIFE = 5
 /** de loin : marges de 12 × 8 px, bord de 8 px autour de la personne centrale */
 const FAR: Frame = { width: CARD_W - 40, height: CARD_H - 32, from: 34, to: 12, lineHeight: 1.15 }
 
@@ -115,9 +120,10 @@ export const breakable = (name: string) =>
   ))
 
 /** Carte d'une personne dans l'arbre (carte M3 « outlined »). */
-export default function PersonCard({ person, focus, probable, onClick, style, detail = 'full', dating, facts, repeat }: Props) {
-  const title = `${repeat ? 'Aller à sa place dans l’arbre' : focus ? 'Ouvrir la fiche' : 'Afficher sa famille'}${probable ? `\n${PROBABLE_HELP}` : ''}${dating ? `\n${datingHelp[dating.kind]}` : ''}`
-  const cls = `person-card sex-${person.sex}${focus ? ' is-focus' : ''}${probable ? ' is-probable' : ''}${repeat ? ' is-repeat' : ''}`
+export default function PersonCard({ person, focus, probable, onClick, style, detail = 'full', dating, life, facts, repeat }: Props) {
+  const title = `${repeat ? 'Aller à sa place dans l’arbre' : focus ? 'Ouvrir la fiche' : 'Afficher sa famille'}${probable ? `\n${PROBABLE_HELP}` : ''}${dating ? `\n${datingHelp[dating.kind]}` : ''}${life && lifeEndText(life) ? `\n${lifeEndText(life)}` : ''}`
+  const cls = `person-card sex-${person.sex}${focus ? ' is-focus' : ''}${probable ? ' is-probable' : ''}${repeat ? ' is-repeat' : ''}${life ? ` has-life ends-${life.kind}` : ''}`
+  if (life) style = { ...style, '--life': `${Math.max(MIN_LIFE, life.h)}px` } as React.CSSProperties
   const first = person.first_names || 'Sans prénom'
   if (detail !== 'full') {
     // vue de loin : le nom en grand (lisible même réduit), ou un simple pavé coloré

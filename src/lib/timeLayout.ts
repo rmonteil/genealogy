@@ -22,7 +22,7 @@ const TOLERANCE = { known: 3, approx: 5 }
 const PAD = 24
 
 /** Place occupée par une branche : bords gauche et droit par tranche de hauteur. */
-class Contour {
+export class Contour {
   static readonly BAND = 20
   readonly bands = new Map<number, [number, number]>()
 

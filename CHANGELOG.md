@@ -1,5 +1,13 @@
 # Nouveautés
 
+## Prochaine version
+
+Qui a pu connaître qui
+- Dans l'arbre, **Affichage**, puis **Ranger par : Durées de vie** : chaque carte va de la naissance au décès, avec les années à gauche.
+  Deux personnes côte à côte ont vécu en même temps.
+- Une bande sur toute la largeur montre la vie de la personne au centre : qui la touche a pu la connaître.
+- Quand le décès n'est pas connu, le bas de la carte s'estompe après la dernière date connue. Rien n'est inventé.
+
 ## 0.17.1
 
 Mises à jour plus simples sur téléphone

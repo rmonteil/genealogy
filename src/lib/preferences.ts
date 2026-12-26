@@ -69,11 +69,12 @@ export function setTheme(t: Theme) {
   applyPreferences()
 }
 
-/** Hauteur des cartes de l'arbre : une rangée par génération, ou l'année de naissance. */
-export type TreeArrangement = 'generations' | 'dates'
+/** Place des cartes de l'arbre : une rangée par génération, l'année de naissance, ou de la naissance au décès. */
+export type TreeArrangement = 'generations' | 'dates' | 'vies'
 
 export function getTreeArrangement(): TreeArrangement {
-  return localStorage.getItem('tree.arrangement') === 'dates' ? 'dates' : 'generations'
+  const a = localStorage.getItem('tree.arrangement')
+  return a === 'dates' || a === 'vies' ? a : 'generations'
 }
 
 export function setTreeArrangement(a: TreeArrangement) {

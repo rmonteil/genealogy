@@ -1,4 +1,5 @@
 import type { BirthYear } from './birthYears'
+import type { LifeEnd } from './lives'
 import { childrenSorted, orderedParents, partners, siblingGroups, type FamilyIndex } from './family'
 
 export const CARD_W = 240
@@ -41,7 +42,12 @@ export interface LayoutNode {
   moreDown?: number
   /** arbre selon les dates : année écrite sur la carte quand sa place n'est pas une date sûre */
   dating?: Dating
+  /** arbre par vies : la partie de la carte qui correspond à sa vie */
+  life?: NodeLife
 }
+
+/** Fin de vie, et hauteur de la vie à l'échelle du dessin (la carte est plus haute si le nom n'y tient pas). */
+export type NodeLife = LifeEnd & { h: number }
 
 /** « vers 1850 » (date approximative), « 1720 ? » (aucune date : estimée d'après les proches), carte décalée */
 export interface Dating {
@@ -62,6 +68,10 @@ export interface LayoutEdge {
   lead?: string
   /** piste entre deux personnes déjà dessinées : milieu du trait, où l'on touche la piste */
   chip?: [number, number]
+  /** arbre par vies : point où le trait touche le parent */
+  dot?: [number, number]
+  /** arbre par vies : morceaux horizontaux [de, à, hauteur] à repasser par-dessus la carte de quelqu'un d'autre */
+  over?: Array<[number, number, number]>
   /** rectangle englobant [x, y, largeur, hauteur], pour ne dessiner que les traits visibles */
   box: [number, number, number, number]
 }
@@ -79,7 +89,7 @@ export interface TreeLayout {
   generations: number
   /** grand arbre coupé en groupes (impression) : le titre de chacun */
   titles?: Array<{ x: number; y: number; width: number; group: number; personId: string }>
-  /** arbre selon les dates : `y` du dessin pour une année, et inversement */
+  /** arbre selon les dates ou par vies : `y` du dessin pour une année, et inversement */
   scale?: { yOf: (year: number) => number; yearAt: (y: number) => number }
 }
 
@@ -134,6 +144,9 @@ export function openingAncestors(width: number): number {
 
 /** Hauteur d'une carte déjà placée. */
 export const heightOfNode = (n: LayoutNode) => n.h ?? CARD_H
+
+/** Hauteur de ce qu'on lit en haut d'une carte : une vie entière peut dépasser l'écran. */
+export const headOfNode = (n: LayoutNode) => (n.life ? CARD_H : heightOfNode(n))
 
 /** générations ajoutées quand on déplie une branche */
 export const UNFOLD_STEP = 3
@@ -624,6 +637,7 @@ export function normalize(nodes: LayoutNode[], edges: LayoutEdge[], top: number)
   for (const e of edges) {
     e.points = e.points.map(([x, y]) => [x - minX, y + dy])
     if (e.chip) e.chip = [e.chip[0] - minX, e.chip[1] + dy]
+    if (e.dot) e.dot = [e.dot[0] - minX, e.dot[1] + dy]
     const xs = e.points.map((p) => p[0])
     const ys = e.points.map((p) => p[1])
     const x0 = Math.min(...xs)

@@ -8,6 +8,7 @@ import { birthYears } from './birthYears'
 import { computeChart, computeFan } from './chartLayout'
 import { findDuplicates } from './duplicates'
 import { buildIndex, orderedParents, siblings, type FamilyIndex } from './family'
+import { computeLifeLayout } from './lifeLayout'
 import { computeLayout, type TreeLayout } from './layout'
 import { sosaNumbers } from './sosa'
 import { person } from './test-helpers'
@@ -58,6 +59,11 @@ describe('liens d’un ancêtre présent par deux chemins', () => {
   it('arbre par dates : pareil', () => {
     for (const p of data.persons) {
       expect(missing(computeTimeLayout(index, p.id, all, birthYears(index))!, index), p.id).toEqual([])
+    }
+  })
+  it('arbre par vies : pareil', () => {
+    for (const p of data.persons) {
+      expect(missing(computeLifeLayout(index, p.id, { ...all, siblings: true }, birthYears(index))!, index), p.id).toEqual([])
     }
   })
   it('le second lien est signalé, et il n’y en a pas dans une famille sans cousins mariés', () => {

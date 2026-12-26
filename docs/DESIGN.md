@@ -61,6 +61,11 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
 - **Arbre par dates** (`src/lib/timeLayout.ts`) : le haut d'une carte tombe sur l'année de naissance, à échelle constante.
   Une année estimée (`src/lib/birthYears.ts`) est toujours signalée, n'est jamais enregistrée, et n'est pas écrite pour
   une personne peut-être vivante. Les cases « Ajouter… » n'existent que dans l'arbre par générations.
+- **Arbre par durées de vie** (`src/lib/lifeLayout.ts`, fin de vie dans `src/lib/lives.ts`) : pour voir qui a pu connaître qui. Une carte
+  va de la naissance au décès, à la même échelle pour tous ; deux contemporains sont donc toujours côte à côte : ancêtres à gauche, conjoints
+  et enfants à droite. Un décès n'est jamais estimé : sans date, la couleur s'arrête à la dernière année prouvée (mariage, naissance d'un
+  enfant) puis s'estompe. Une carte trop courte pour le nom est complétée en blanc, sans couleur. Un trait qui croise quelqu'un d'autre
+  repasse par-dessus sa carte, jamais sur son nom, et un point marque le parent. Écrire « ont pu se connaître », jamais « se sont connus ».
 - **Frise de vie** (`src/lib/countries.ts`, `src/lib/history.ts`) : les événements historiques suivent le pays où la personne
   vivait, déduit des lieux écrits dans l'arbre (rien en ligne, rien d'enregistré). Départ non daté : les deux pays sont
   montrés et l'écran le dit. Chaque événement porte son origine (Monde, Europe, un pays), que l'on peut éteindre dans « Affichage ».

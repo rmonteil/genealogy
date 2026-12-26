@@ -18,7 +18,7 @@ const MARRIAGE_AGE = 25
 /** âge le plus bas retenu pour avoir un enfant, dans les estimations */
 const MIN_PARENT_AGE = 16
 
-function writtenYear(raw: string): BirthYear | null {
+export function writtenYear(raw: string): BirthYear | null {
   const between = raw.match(/(?:entre|vers)\s.*?(\d{4})\s*(?:et|-|–)\s*.*?(\d{4})/i)
   if (between) return { year: Math.round((+between[1] + +between[2]) / 2), kind: 'approx' }
   const d = parseDate(raw)

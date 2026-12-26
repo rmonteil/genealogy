@@ -12,8 +12,8 @@ import { MOIS } from '../lib/dates'
 import { fullName } from '../lib/family'
 import { buildMosaic, defaultSize, length, mosaicSizes, READABLE_CARD, type Orientation } from '../lib/mosaic'
 import { openPdf, saveSvgPdf, shareSvgPdf } from '../lib/pdf'
-import { getTreeArrangement, type TreeArrangement } from '../lib/preferences'
-import { canUseDates, PRINT_SCOPES, printLayouts, usesAncestors, usesDescendants, type PrintScope } from '../lib/printScope'
+import { getTreeArrangement } from '../lib/preferences'
+import { canUseDates, PRINT_SCOPES, printLayouts, usesAncestors, usesDescendants, type PrintArrangement, type PrintScope } from '../lib/printScope'
 import { PAPERS, treeToSvg, type PaperSize } from '../lib/printTree'
 import { useTree } from '../lib/TreeContext'
 import '../styles/impression.css'
@@ -31,7 +31,7 @@ const ORIENTATIONS: Array<{ value: Orientation; label: string }> = [
   { value: 'portrait', label: 'Debout' },
   { value: 'landscape', label: 'Couchées' },
 ]
-const ARRANGEMENTS: Array<{ value: TreeArrangement; label: string }> = [
+const ARRANGEMENTS: Array<{ value: PrintArrangement; label: string }> = [
   { value: 'generations', label: 'Générations' },
   { value: 'dates', label: 'Dates' },
 ]
@@ -53,7 +53,7 @@ export default function PrintPage() {
   const [scope, setScope] = useState<PrintScope>('ancetres')
   const [ancestors, setAncestors] = useState(GENERATIONS)
   const [descendants, setDescendants] = useState(GENERATIONS)
-  const [arrangement, setArrangement] = useState<TreeArrangement>(getTreeArrangement)
+  const [arrangement, setArrangement] = useState<PrintArrangement>(() => (getTreeArrangement() === 'generations' ? 'generations' : 'dates'))
   /** grand arbre coupé en groupes numérotés (beaucoup moins de feuilles) */
   const [grouped, setGrouped] = useState(true)
   const [several, setSeveral] = useState(true)

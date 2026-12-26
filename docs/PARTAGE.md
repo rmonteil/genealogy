@@ -140,7 +140,9 @@ ordinateur : … »).
 
 **Notes personnelles** : seulement par Google Drive (`share_into` et `send` les retirent pour un dossier partagé, même le libellé d'une
 modification qui ne contient qu'elles). Modifiées des deux côtés, elles sont réunies ligne à ligne (`personal_notes::merge_lines`)
-au lieu de garder la plus récente. Celles écrites avant cette synchronisation partent une fois, ensemble (`sync_links.notes_sent`).
+au lieu de garder la plus récente. À chaque réception, `replay_notes` les recalcule depuis `base.json` en rejouant toutes les
+modifications connues dans un ordre commun (`Entry::rank` : une modification vient après toutes celles que son ordinateur avait déjà), après
+avoir envoyé celles d'ici : les ordinateurs qui ont les mêmes fichiers ont donc les mêmes notes, et des notes devenues différentes se réalignent. Celles écrites avant cette synchronisation partent une fois, ensemble (`sync_links.notes_sent`).
 Reçues pour une personne supprimée ici, elles sont ignorées. Une version antérieure à la 0.14.0 ne sait pas les recevoir.
 
 ### Rejoindre

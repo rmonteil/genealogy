@@ -11,6 +11,13 @@ Des menus remis en ordre
 - « Mes arbres » s'appelle **Ouvrir un autre arbre** ; c'est là qu'on supprime un arbre (menu ⋮).
 - « Dossier des données » est en bas de l'écran **Sauvegarde** : il ne sert qu'en cas de dépannage.
 
+L'histoire du monde et de chaque pays dans la frise
+- Dans **Frise de sa vie**, plus de cent nouveaux événements : crises économiques (1873, chocs pétroliers, 2008), fin de l'URSS,
+  11 septembre, guerre en Ukraine, et ce qui a changé la vie de tous les jours, surtout depuis 1945.
+- Trois listes de plus : **Canada**, **Royaume-Uni**, **Guadeloupe et Martinique**. Toutes les autres sont complétées.
+- Chaque événement dit d'où il vient : Monde, Europe, France, Italie…
+- Le bouton **Affichage** permet de choisir les pays montrés, et de passer des principaux événements à **tous**.
+
 Les mêmes gestes sur tous les écrans
 - **Lignées** et **Carte** se présentent comme l'arbre : à gauche, qui et quoi voir ; en haut, le zoom, « Vue d'ensemble » et
   **Affichage**, où sont maintenant le nombre de générations, la légende et l'aide des lignées.
@@ -21,13 +28,8 @@ Les mêmes gestes sur tous les écrans
 - Les filtres donnent partout leur nombre, et chaque écran porte le nom du bouton qui y mène : « Rapports à imprimer » s'appelle
   **Livre de famille et fiches**.
 - Sur téléphone, la **carte** prend tout l'écran ; « Lieux et filtres » ouvre la liste.
-
-L'histoire du monde et de chaque pays dans la frise
-- Dans **Frise de sa vie**, plus de cent nouveaux événements : crises économiques (1873, chocs pétroliers, 2008), fin de l'URSS,
-  11 septembre, guerre en Ukraine, et ce qui a changé la vie de tous les jours, surtout depuis 1945.
-- Trois listes de plus : **Canada**, **Royaume-Uni**, **Guadeloupe et Martinique**. Toutes les autres sont complétées.
-- Chaque événement dit d'où il vient : Monde, Europe, France, Italie…
-- Le bouton **Affichage** permet de choisir les pays montrés, et de passer des principaux événements à **tous**.
+- **Notes personnelles** : modifiées sur plusieurs ordinateurs reliés par Google Drive, elles finissent maintenant identiques partout. Celles
+  qui étaient restées différentes se remettent d'accord à la prochaine modification reçue, avec l'aperçu habituel.
 
 ## 0.16.1
 

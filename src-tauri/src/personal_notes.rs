@@ -84,7 +84,7 @@ pub fn complete(conn: &Connection, tree_id: &str, person_id: &str, more: &str) -
 
 /// Notes modifiées ici (`here`) et sur un autre ordinateur (`before` → `after`) : les lignes que
 /// l'autre a retirées partent, celles qu'il a ajoutées arrivent, tout ce qui a été écrit ici reste.
-/// Deux ordinateurs obtiennent les mêmes lignes ; dans le même ordre aussi, sauf modifications très croisées.
+/// Le résultat dépend de l'ordre des modifications : la synchronisation les rejoue dans un ordre commun.
 pub fn merge_lines(before: &str, here: &str, after: &str) -> String {
     let set = |s: &str| s.lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect::<HashSet<_>>();
     let (b, h, a) = (set(before), set(here), set(after));
@@ -255,14 +255,14 @@ mod tests {
         write(&mut a, &t, &p, &format!("{SECRET}, suite"));
         assert_eq!(sync::send(&a, docs.path(), &t).unwrap(), 0);
         assert_eq!(sync::status(&a, &t).unwrap().pending_out, 0);
-        assert!(sync::incoming(&mut b, &t).unwrap().entries.is_empty());
+        assert!(sync::incoming(&mut b, docs.path(), &t).unwrap().entries.is_empty());
 
         // une entrée mixte part sans elles
         let values = serde_json::json!({ "occupation": "Maçon" }).as_object().unwrap().clone();
         let ops = [Op::UpdatePerson { id: p.clone(), values }, Op::SetPersonalNote { person_id: p.clone(), text: SECRET.into() }];
         history::apply_ops(&mut a, &t, "Les deux", "local", &ops).unwrap();
         assert_eq!(sync::send(&a, docs.path(), &t).unwrap(), 1);
-        let inc = sync::incoming(&mut b, &t).unwrap();
+        let inc = sync::incoming(&mut b, docs.path(), &t).unwrap();
         let uids: Vec<String> = inc.entries.iter().map(|e| e.uid.clone()).collect();
         sync::receive(&mut b, docs.path(), &t, &uids).unwrap();
         assert_eq!(db::load_tree(&b, &t).unwrap().persons[0].occupation, "Maçon");
@@ -286,7 +286,7 @@ mod tests {
     }
 
     fn receive(c: &mut Connection, docs: &Path, t: &str) -> usize {
-        let uids: Vec<String> = sync::incoming(c, t).unwrap().entries.into_iter().map(|e| e.uid).collect();
+        let uids: Vec<String> = sync::incoming(c, docs, t).unwrap().entries.into_iter().map(|e| e.uid).collect();
         sync::receive(c, docs, t, &uids).unwrap();
         uids.len()
     }
@@ -319,7 +319,11 @@ mod tests {
         let (dir, docs) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
         let docs = docs.path();
         let mut b = drive(&a, &t, docs, dir.path());
-        // reliés par une version qui laissait les notes de côté : chacun a les siennes
+        // reliés par une version qui laissait les notes de côté : chacun a les siennes, base.json n'en a pas
+        let path = dir.path().join("copie/base.json");
+        let mut base: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        base["rows"].as_array_mut().unwrap().retain(|r| r["tbl"] != TABLE);
+        std::fs::write(&path, base.to_string()).unwrap();
         for (c, text) in [(&mut a, "Du salon"), (&mut b, "Du bureau\n\nSuite du bureau")] {
             c.execute("delete from personal_notes", []).unwrap();
             write(c, &t, &p, text);
@@ -342,6 +346,85 @@ mod tests {
         sync::send(&a, docs, &t).unwrap();
         receive(&mut b, docs, &t);
         assert_eq!(get(&b, &p).unwrap(), "Tout repris");
+    }
+
+    /// Trois ordinateurs écrivent, effacent, annulent, envoient et reçoivent dans n'importe quel ordre :
+    /// une fois tout échangé, ils ont les mêmes notes, même avec des horloges décalées et arrêtées.
+    #[test]
+    fn memes_notes_partout_quel_que_soit_l_ordre() {
+        for seed in 1..=40u64 {
+            let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+            let mut pick = |n: usize| {
+                x ^= x << 13;
+                x ^= x >> 7;
+                x ^= x << 17;
+                (x % n as u64) as usize
+            };
+            let (a, t, p) = tree();
+            let (dir, docs) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+            let docs = docs.path();
+            let b = drive(&a, &t, docs, dir.path());
+            let mut c = open();
+            sync::join(&mut c, docs, &dir.path().join("copie"), "Portable").unwrap();
+            sync::set_remote(&c, &t, DRIVE).unwrap();
+            let mut all = [a, b, c];
+            for _ in 0..30 {
+                let who = pick(3);
+                let d = &mut all[who];
+                match pick(6) {
+                    0 | 1 => {
+                        let mut lines: Vec<String> = get(d, &p).unwrap().lines().map(str::to_string).collect();
+                        let new = ["un", "deux", "trois", "quatre", "cinq"][pick(5)].to_string();
+                        match pick(4) {
+                            0 if !lines.is_empty() => drop(lines.remove(pick(lines.len()))),
+                            1 if !lines.is_empty() => {
+                                let i = pick(lines.len());
+                                lines[i] = new;
+                            }
+                            2 => lines.insert(0, new),
+                            _ => lines.push(new),
+                        }
+                        let op = Op::SetPersonalNote { person_id: p.clone(), text: lines.join("\n") };
+                        history::apply_ops(d, &t, "Notes", "local", &[op]).unwrap();
+                    }
+                    2 => {
+                        if let Some(last) = history::list(d, &t, 1, 0).unwrap().first().map(|h| h.id) {
+                            history::undo(d, &t, &[last], "Annuler").unwrap();
+                        }
+                    }
+                    3 => drop(sync::send(d, docs, &t).unwrap()),
+                    _ => drop(receive(d, docs, &t)),
+                }
+                let clock = ["2026-01-01T00:00:00.000Z", "2025-01-01T00:00:00.000Z", "2027-01-01T00:00:00.000Z"][who];
+                d.execute("update history_changes set created_at = ?1", [clock]).unwrap();
+            }
+            for d in &all {
+                sync::send(d, docs, &t).unwrap();
+            }
+            for d in &mut all {
+                receive(d, docs, &t);
+            }
+            let texts: Vec<String> = all.iter().map(|d| get(d, &p).unwrap()).collect();
+            assert!(texts[0] == texts[1] && texts[1] == texts[2], "tirage {seed} : {texts:?}");
+        }
+    }
+
+    /// Des notes devenues différentes (0.16.0) se réalignent dès que chacun reçoit quelque chose.
+    #[test]
+    fn des_notes_deja_differentes_se_realignent() {
+        let (mut a, t, p) = tree();
+        let (dir, docs) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let docs = docs.path();
+        let mut b = drive(&a, &t, docs, dir.path());
+        write(&mut a, &t, &p, "Suite corrigée");
+        sync::send(&a, docs, &t).unwrap();
+        receive(&mut b, docs, &t);
+        b.execute("update personal_notes set text = 'Suite du bureau\nSuite corrigée'", []).unwrap();
+        let values = serde_json::json!({ "occupation": "Maçon" }).as_object().unwrap().clone();
+        history::apply_ops(&mut a, &t, "Métier", "local", &[Op::UpdatePerson { id: p.clone(), values }]).unwrap();
+        sync::send(&a, docs, &t).unwrap();
+        receive(&mut b, docs, &t);
+        assert_eq!((get(&a, &p).unwrap().as_str(), get(&b, &p).unwrap().as_str()), ("Suite corrigée", "Suite corrigée"));
     }
 
     /// Des notes reçues sur une personne supprimée ici n'empêchent pas de recevoir le reste.

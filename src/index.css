@@ -491,6 +491,8 @@ button.fab .icon {
   align-items: center;
   gap: calc(8 * var(--s));
   min-height: calc(48 * var(--u));
+  /* sans cette largeur, le centrage (left: 50 %) la limite à la moitié d'un téléphone */
+  width: max-content;
   max-width: min(calc(100vw - (32 * var(--u))), calc(560 * var(--u)));
   padding: calc(4 * var(--s)) calc(4 * var(--s)) calc(4 * var(--s)) calc(16 * var(--s));
   border-radius: var(--md-shape-xs);
@@ -502,6 +504,7 @@ button.fab .icon {
 }
 
 .snackbar button {
+  flex: none;
   color: var(--md-inverse-primary);
 }
 

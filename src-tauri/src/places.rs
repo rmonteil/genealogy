@@ -279,12 +279,19 @@ pub(crate) fn client() -> &'static reqwest::Client {
             #[allow(deprecated)]
             let _ = rustls::crypto::ring::default_provider().install_default();
         }
-        reqwest::Client::builder()
-            .user_agent(user_agent())
-            .timeout(Duration::from_secs(15))
-            .build()
-            .expect("client HTTP")
+        let builder = reqwest::Client::builder().user_agent(user_agent()).timeout(Duration::from_secs(15));
+        #[cfg(target_os = "android")]
+        let builder = builder.tls_certs_only(embedded_certs());
+        builder.build().expect("client HTTP")
     })
+}
+
+/// Autorités de certification de Mozilla, embarquées dans l'application Android.
+/// Sans elles, reqwest passe par le vérificateur d'Android, qui a besoin d'un composant Kotlin et d'une
+/// initialisation que Tauri ne fait pas : la première requête panique et la commande ne répond jamais.
+#[cfg(any(target_os = "android", test))]
+fn embedded_certs() -> Vec<reqwest::Certificate> {
+    webpki_root_certs::TLS_SERVER_ROOT_CERTS.iter().filter_map(|c| reqwest::Certificate::from_der(c).ok()).collect()
 }
 
 const OFFLINE: &str = "Pas de connexion à Internet : la carte localisera ce lieu plus tard.";
@@ -416,6 +423,15 @@ pub async fn tile(tiles_dir: &Path, uri_path: &str) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Android : le client n'utilise que ces certificats ; un seul illisible ferait échouer sa création.
+    #[test]
+    fn le_client_android_se_construit_avec_les_certificats_embarques() {
+        client(); // installe le fournisseur de chiffrement
+        let certs = embedded_certs();
+        assert_eq!(certs.len(), webpki_root_certs::TLS_SERVER_ROOT_CERTS.len());
+        assert!(reqwest::Client::builder().tls_certs_only(certs).build().is_ok());
+    }
 
     #[test]
     fn cle_sans_majuscules_ni_espaces() {

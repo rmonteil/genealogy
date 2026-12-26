@@ -25,7 +25,8 @@ import { newId } from '../lib/changes'
 import { familyName, fullName, halfSiblingText, isHalfSibling, lifeSpan, siblings, unclesAndCousins, yearOf } from '../lib/family'
 import type { FamilyIndex } from '../lib/family'
 import { computeCousins, computeWhole } from '../lib/familyLayout'
-import { CARD_H, CARD_W, ROW, V_GAP, computeLayout, heightOfNode, openingAncestors, type LayoutEdge, type LayoutNode, type LeadSlot, type PlaceholderKind, type TreeLayout } from '../lib/layout'
+import { CARD_H, CARD_W, ROW, V_GAP, computeLayout, headOfNode, heightOfNode, openingAncestors, type LayoutEdge, type LayoutNode, type LeadSlot, type PlaceholderKind, type TreeLayout } from '../lib/layout'
+import { computeLifeLayout } from '../lib/lifeLayout'
 import { leadsAbout, leadSlots, type Lead } from '../lib/leads'
 import type { CardDetail } from '../components/PersonCard'
 import { trailTo, useTrail } from '../lib/navigation'
@@ -87,6 +88,7 @@ function countSiblings(index: FamilyIndex, id: string): string {
 const ARRANGEMENTS: Array<{ value: TreeArrangement; label: string }> = [
   { value: 'generations', label: 'Générations' },
   { value: 'dates', label: 'Dates' },
+  { value: 'vies', label: 'Durées de vie' },
 ]
 
 /** toutes les pistes affichées conviennent */
@@ -138,7 +140,7 @@ export default function TreePage() {
   useEffect(() => {
     unfolded = { treeId: data.tree.id, expanded, all: unfoldAll }
   }, [data.tree.id, expanded, unfoldAll])
-  // hauteur des cartes : une rangée par génération, ou l'année de naissance (échelle de temps à gauche)
+  // une rangée par génération, ou une échelle de temps à gauche (année de naissance, ou vie entière)
   const [arrangement, setArrangement] = useState<TreeArrangement>(getTreeArrangement)
   const near = useMemo(() => {
     const { uncles, cousins } = focusId ? unclesAndCousins(index, focusId) : { uncles: [], cousins: [] }
@@ -149,7 +151,8 @@ export default function TreePage() {
   const withSiblings = useSyncExternalStore(onShowSiblings, getShowSiblings)
   const asked = params.get('vue')
   const treeView: TreeView = asked === 'complet' ? 'complet' : asked === 'cousins' && near.uncles.length > 0 ? 'cousins' : 'lignee'
-  const byDates = arrangement === 'dates' && treeView === 'lignee'
+  const byDates = arrangement !== 'generations' && treeView === 'lignee'
+  const byLives = byDates && arrangement === 'vies'
   const years = byDates ? yearsOf(index) : null
   // pistes : à part de l'arbre, et seulement si on le demande (pour tout l'arbre, ou pour une seule personne au clic droit)
   const allLeads = useLeads()
@@ -209,8 +212,8 @@ export default function TreePage() {
           }
         : undefined,
     }
-    return (years && computeTimeLayout(index, focusId, opts, years)) ?? computeLayout(index, focusId, { ...opts, placeholders: canEdit })
-  }, [index, focusId, canEdit, expanded, unfoldAll, ancestors, years, leads, leadById, cards, special, withSiblings])
+    return (years && (byLives ? computeLifeLayout : computeTimeLayout)(index, focusId, opts, years)) ?? computeLayout(index, focusId, { ...opts, placeholders: canEdit })
+  }, [index, focusId, canEdit, expanded, unfoldAll, ancestors, years, byLives, leads, leadById, cards, special, withSiblings])
   // une branche dépliée reste sous le doigt : on retient où était sa carte à l'écran
   const keepInPlace = useRef<{ personId: string; sx: number; sy: number } | null>(null)
 
@@ -260,7 +263,7 @@ export default function TreePage() {
     const z = zoomRef.current
     el.scrollTo({
       left: n.x * z + offsetX(el.clientWidth, layout.width * z) - el.clientWidth / 2,
-      top: (n.y + heightOfNode(n) / 2) * z - el.clientHeight / 2,
+      top: (n.y + headOfNode(n) / 2) * z - el.clientHeight / 2,
       behavior: 'smooth',
     })
   }
@@ -299,6 +302,7 @@ export default function TreePage() {
   /** dernière personne au centre, et dernier appui sur « Recentrer » */
   const centered = useRef('')
   const hadSiblings = useRef(withSiblings)
+  const hadLives = useRef(false)
   // recentre la vue sur la personne choisie (ou garde en place la branche qu'on vient de déplier)
   useLayoutEffect(() => {
     const el = scroller.current
@@ -311,22 +315,25 @@ export default function TreePage() {
     centered.current = wanted
     // on vient de demander ses frères et sœurs (interrupteur ou clic droit) : ils doivent se voir, avec les parents
     const back = !before && arrival === 'POP' && lastPlace?.key === location.key ? lastPlace : null
+    // on passe aux durées de vie : la personne et ses parents, dont les cartes sont côte à côte
+    const lives = byLives && !hadLives.current
+    hadLives.current = byLives
     if (back) {
       hadSiblings.current = withSiblings
       return zoomTo(back.zoom, back.x, back.y)
     }
-    const frame = treeView === 'lignee' && ((withSiblings && !hadSiblings.current) || (moved && params.has('fratrie')))
+    const frame = treeView === 'lignee' && (lives || (withSiblings && !hadSiblings.current) || (moved && params.has('fratrie')))
     hadSiblings.current = withSiblings
     if (frame && focusId) {
-      const kin = new Set([focusId, ...siblings(index, focusId), ...(index.parentsOf.get(focusId) ?? [])])
+      const kin = new Set([focusId, ...(withSiblings ? siblings(index, focusId) : []), ...(index.parentsOf.get(focusId) ?? [])])
       const shown = layout.nodes.filter((n) => n.personId && kin.has(n.personId))
       const [l, r] = [Math.min(...shown.map((n) => n.x)) - CARD_W / 2, Math.max(...shown.map((n) => n.x)) + CARD_W / 2]
-      const [t, b] = [Math.min(...shown.map((n) => n.y)), Math.max(...shown.map((n) => n.y + heightOfNode(n)))]
+      const [t, b] = [Math.min(...shown.map((n) => n.y)), Math.max(...shown.map((n) => n.y + headOfNode(n)))]
       const base = before ? z : cardZoom()
       const fit = Math.min(base, (el.clientWidth - 32) / (r - l), (el.clientHeight - 32) / (b - t))
       keepInPlace.current = null
       const readable = Math.min(base, 0.75 * cardZoom())
-      if (fit >= readable) return zoomTo(fit, (l + r) / 2, (t + b) / 2)
+      if (fit >= (lives ? 0.6 * cardZoom() : readable)) return zoomTo(fit, (l + r) / 2, (t + b) / 2)
       // une grande fratrie dépasse : les noms restent lisibles, et l'on voit au moins la personne et le plus proche
       const far = (n: LayoutNode) => Math.abs(n.x - layout.focusX)
       const next = shown.filter((n) => n.generation === 0 && !n.isFocus).sort((a, b) => far(a) - far(b))[0] as LayoutNode | undefined
@@ -375,7 +382,8 @@ export default function TreePage() {
     let x = read?.x ?? layout.focusX
     let y = (read?.y ?? layout.focusY) + CARD_H / 2
     // choisie de loin (ou dans la recherche) : on s'approche assez pour lire
-    if (treeView !== 'lignee' && !moved) return
+    // (par durées de vie, le cadrage de l'ouverture montre déjà la personne et ses parents)
+    if ((treeView !== 'lignee' || (byLives && !aimed)) && !moved) return
     if (treeView === 'complet' && z < 0.2) return zoomTo(cardZoom(), x, y)
     // on a demandé une piste, ou celles d'une personne : la plus proche doit se voir, avec la personne si les deux tiennent
     if (aimed) {
@@ -419,7 +427,7 @@ export default function TreePage() {
     centerId: focusId,
     boxOf: (id) => {
       const n = layout?.nodes.find((x) => x.personId === id && !x.repeat)
-      return n ? { x: n.x - CARD_W / 2, y: n.y, w: CARD_W, h: heightOfNode(n) } : null
+      return n ? { x: n.x - CARD_W / 2, y: n.y, w: CARD_W, h: headOfNode(n) } : null
     },
     // pas dessinée ici (branche repliée, cousin éloigné) : l'arbre va jusqu'à elle
     onMissing: (id) => id !== focusId && navigate({ search: sheet.keep(`?p=${id}`) }, { replace: true, state: location.state }),
@@ -460,7 +468,7 @@ export default function TreePage() {
       const z = zoomRef.current
       const cx = (el.scrollLeft + el.clientWidth / 2 - offsetX(el.clientWidth, layout.width * z)) / z
       const cy = (el.scrollTop + el.clientHeight / 2) / z
-      const away = (n: LayoutNode) => Math.hypot(n.x - cx, n.y + heightOfNode(n) / 2 - cy)
+      const away = (n: LayoutNode) => Math.hypot(n.x - cx, n.y + headOfNode(n) / 2 - cy)
       const middle = layout.nodes.reduce<LayoutNode | null>((a, n) => (n.personId && !n.repeat && (!a || away(n) < away(a)) ? n : a), null)
       if (middle) hold(middle.personId!)
     }
@@ -519,11 +527,14 @@ export default function TreePage() {
     shownFacts.places && 'lieux',
     shownFacts.trades && 'métiers',
     treeView === 'lignee' && showLeads && !onlyHers && allLeads.length > 0 && 'pistes',
-    byDates && 'dates',
+    byDates && (byLives ? 'durées de vie' : 'dates'),
     treeView === 'lignee' && unfoldAll && 'tout déplié',
   ].filter((o) => o !== false)
   /** de loin, un repère sur la personne qu'on regarde : celle de la fiche ouverte, sinon celle du centre */
   const pinned = layout.nodes.find((n) => n.personId === (sheet.id ?? focus.id) && !n.repeat)
+  /** arbre par vies : l'époque de la personne centrale, sur toute la largeur */
+  const center = byLives ? layout.nodes.find((n) => n.isFocus) : undefined
+  const era = center?.life && { y: center.y, h: center.life.h, kind: center.life.kind }
   const drawnLeads = new Set([...layout.nodes, ...layout.edges].flatMap((x) => x.lead ?? [])).size
 
   return (
@@ -561,7 +572,7 @@ export default function TreePage() {
             )}
 
             {treeView !== 'lignee' && (
-              <p className="supporting-text">Les pistes et le rangement par dates sont dans « Ancêtres et descendants ».</p>
+              <p className="supporting-text">Les pistes et le rangement par dates ou durées de vie sont dans « Ancêtres et descendants ».</p>
             )}
             {allLeads.length > 0 && treeView === 'lignee' && (
               <>
@@ -597,7 +608,9 @@ export default function TreePage() {
                 />
                 {scale && (
                   <p className="supporting-text">
-                    Plus une carte est haute, plus la naissance est ancienne.
+                    {byLives
+                      ? 'Chaque carte va de la naissance au décès. Côte à côte, deux personnes ont vécu en même temps : elles ont pu se connaître, sans que ce soit sûr.'
+                      : 'Plus une carte est haute, plus la naissance est ancienne.'}
                     {layout.nodes.some((n) => n.dating?.kind === 'estimated') &&
                       ' Une année suivie d’un « ? » est estimée d’après la famille.'}
                   </p>
@@ -648,6 +661,22 @@ export default function TreePage() {
                   <LeadTag /> pas prouvée, pas comptée dans l’arbre
                 </span>
               </p>
+            )}
+            {byLives && scale && (
+              <>
+                <p className="probable-legend-row">
+                  <span className="legend-swatch era" aria-hidden />
+                  <span>Entre les deux grands traits : la vie de {firstName || fullName(focus)}. Qui touche cette bande a vécu en même temps.</span>
+                </p>
+                <p className="probable-legend-row">
+                  <span className="legend-swatch fading" aria-hidden />
+                  <span>Bas estompé : date de décès inconnue ou approximative. Sans date, la couleur s’arrête au dernier mariage ou à la dernière naissance connue.</span>
+                </p>
+                <p className="probable-legend-row">
+                  <span className="legend-swatch short" aria-hidden />
+                  <span>Vie courte : seule la partie colorée compte, le reste laisse la place du nom.</span>
+                </p>
+              </>
             )}
             {layout.edges.some((e) => e.second) && (
               <p className="probable-legend-row">
@@ -762,6 +791,7 @@ export default function TreePage() {
             {...panHandlers}
           >
             <div style={{ width: layout.width * zoom, height: layout.height * zoom, minWidth: '100%', minHeight: '100%', position: 'relative' }}>
+              {era && <span className={`era ends-${era.kind}`} style={{ top: era.y * zoom, height: Math.max(2, era.h * zoom) }} aria-hidden />}
               {scale && <TimeLines marks={marks} />}
               <div
                 className="tree-inner"
@@ -784,7 +814,7 @@ export default function TreePage() {
                   {shownEdges.map((e) => (
                     <polyline
                       key={e.key}
-                      className={`${e.lead ? 'line-lead' : e.kind === 'union' ? 'line-union' : 'line-parent'}${e.second ? ' is-second' : ''}${e.persons.some((id) => probable.has(id)) ? ' is-probable' : ''}`}
+                      className={lineClass(e, probable)}
                       points={e.points.map((p) => p.join(',')).join(' ')}
                     />
                   ))}
@@ -819,6 +849,16 @@ export default function TreePage() {
                       onFollow={onFollow}
                     />
                   ),
+                )}
+                {byLives && (
+                  <svg className="tree-lines" width={layout.width} height={layout.height} style={{ '--line-w': Math.max(2, 1.5 / zoom) } as React.CSSProperties} aria-hidden>
+                    {shownEdges.map((e) => (
+                      <g key={e.key} className={lineClass(e, probable)}>
+                        {e.over?.map(([from, to, y]) => <path key={from} d={`M${from} ${y}H${to}`} />)}
+                        {e.dot && <circle cx={e.dot[0]} cy={e.dot[1]} r={Math.max(5, 3 / zoom)} />}
+                      </g>
+                    ))}
+                  </svg>
                 )}
                 {arrived && special && (
                   <span
@@ -864,6 +904,9 @@ export default function TreePage() {
     </main>
   )
 }
+
+const lineClass = (e: LayoutEdge, probable: { has: (id: string) => boolean }) =>
+  `${e.lead ? 'line-lead' : e.kind === 'union' ? 'line-union' : 'line-parent'}${e.second ? ' is-second' : ''}${e.persons.some((id) => probable.has(id)) ? ' is-probable' : ''}`
 
 /** Le même dessin, avec une autre personne choisie : seules les deux cartes concernées changent. */
 function focusOn(layout: TreeLayout, id: string): TreeLayout {
@@ -945,7 +988,7 @@ const NodeCard = memo(function NodeCard({
   const far = detail !== 'full'
   return (
     <>
-      <PersonCard person={p} focus={n.isFocus} probable={probable} detail={detail} dating={n.dating} facts={facts} repeat={n.repeat} style={cardStyle(n)} onClick={() => onPick(n)} />
+      <PersonCard person={p} focus={n.isFocus} probable={probable} detail={detail} dating={n.dating} life={n.life} facts={facts} repeat={n.repeat} style={cardStyle(n)} onClick={() => onPick(n)} />
       {n.repeat && !far && <span className="dating-tag" style={{ left: n.x - CARD_W / 2 + 8, top: n.y - 12 }}>Aussi ailleurs : y aller</span>}
       {read && <span className="read-ring" style={cardStyle(n)} aria-hidden />}
       {half && !far && <span className="dating-tag" style={{ left: n.x + CARD_W / 2 - 8, top: n.y - 12, transform: 'translateX(-100%)' }}>{halfSiblingText(p)}</span>}

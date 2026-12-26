@@ -19,12 +19,15 @@ export const PRINT_SCOPES: Record<PrintScope, { label: string; help: string; sub
   lignee: { label: 'Ses ancêtres et ses descendants', help: 'sans les oncles, tantes ni cousins.', subtitle: 'Famille de' },
 }
 
+/** Sur le papier, pas de durées de vie : les cartes y ont toutes la même taille. */
+export type PrintArrangement = Exclude<TreeArrangement, 'vies'>
+
 export interface PrintChoice {
   scope: PrintScope
   /** générations d'ancêtres et de descendants (Infinity : toutes) */
   ancestors: number
   descendants: number
-  arrangement: TreeArrangement
+  arrangement: PrintArrangement
 }
 
 export const usesAncestors = (s: PrintScope) => s === 'ancetres' || s === 'lignee' || s === 'famille'

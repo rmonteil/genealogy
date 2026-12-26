@@ -28,6 +28,7 @@ const SCREENS = [
   { name: 'Arbre réduit', path: '', zoom: -2 },
   { name: 'Arbre agrandi', path: '', zoom: 1 },
   { name: 'Arbre, lieux, métiers, frères et sœurs, affichage « Très grand »', path: '', zoom: -1, prefs: { 'tree.places': '1', 'tree.trades': '1', 'tree.siblings': '1', 'text.size': '3' } },
+  { name: 'Arbre par durées de vie', path: '', zoom: -1, prefs: { 'tree.arrangement': 'vies' } },
   { name: 'Lignées, éventail', path: '/lignees', zoom: -2 },
   { name: 'Lignées, sablier', path: '/lignees?v=sablier', zoom: -2 },
   { name: 'Liste Sosa', path: '/lignees?v=sosa', zoom: 0 },

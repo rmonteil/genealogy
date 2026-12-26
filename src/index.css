@@ -1466,6 +1466,62 @@ dialog[open] {
   border: 8px solid var(--md-primary);
 }
 
+/* Arbre par vies : la couleur va de la naissance au décès, à l'échelle ; au-dessous, le blanc ne sert qu'à écrire le nom */
+.tree-inner .person-card.has-life {
+  --tint: color-mix(in srgb, var(--md-outline-variant) 45%, var(--md-surface));
+  --below: var(--md-surface);
+  justify-content: flex-start;
+  background: linear-gradient(to bottom, var(--tint) var(--life), var(--below) var(--life));
+}
+
+.tree-inner .person-card.has-life.sex-M {
+  --tint: color-mix(in srgb, var(--md-primary-container) 55%, var(--md-surface));
+}
+
+.tree-inner .person-card.has-life.sex-F {
+  --tint: color-mix(in srgb, var(--md-tertiary-container) 55%, var(--md-surface));
+}
+
+.tree-inner .person-card.has-life.is-focus {
+  --tint: var(--md-secondary-container);
+}
+
+/* fin inconnue ou approximative : la couleur s'estompe au lieu de s'arrêter net */
+.tree-inner .person-card.has-life.ends-atLeast {
+  border-bottom-style: dashed;
+  background: linear-gradient(to bottom, var(--tint) var(--life), var(--below) calc(var(--life) + 42px));
+}
+
+.tree-inner .person-card.has-life.ends-approx {
+  border-bottom-style: dashed;
+  background: linear-gradient(to bottom, var(--tint) calc(var(--life) - 24px), var(--below) var(--life));
+}
+
+.tree-inner .person-card.has-life.ends-alive {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+/* un trait qui croise quelqu'un d'autre passe par-dessus sa carte ; le point dit à quel parent il s'arrête */
+.tree-lines circle {
+  stroke: none;
+  fill: var(--md-outline);
+}
+
+.era {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: color-mix(in srgb, var(--md-secondary-container) 40%, transparent);
+  border-top: 2px solid var(--md-primary);
+  border-bottom: 2px solid var(--md-primary);
+}
+
+.era.ends-approx,
+.era.ends-atLeast {
+  border-bottom-style: dashed;
+}
+
 .person-card-far,
 .person-card-name {
   display: grid;
@@ -4329,6 +4385,28 @@ main.page:has(button.fab) {
 
 .legend-swatch.dashed {
   border-top-style: dashed;
+}
+
+/* légende de l'arbre par vies */
+.legend-swatch:is(.era, .fading, .short) {
+  position: static;
+  height: calc(24 * var(--u));
+  border-width: 1px;
+}
+
+.legend-swatch:is(.fading, .short) {
+  --tint: color-mix(in srgb, var(--md-primary-container) 55%, var(--md-surface));
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--md-shape-xs);
+  background: linear-gradient(to bottom, var(--tint) 30%, var(--md-surface));
+}
+
+.legend-swatch.fading {
+  border-bottom-style: dashed;
+}
+
+.legend-swatch.short {
+  background: linear-gradient(to bottom, var(--tint) 30%, var(--md-surface) 30%);
 }
 
 /* liste « Mes arbres » : menu ⋮ (supprimer…) au bout de chaque arbre */

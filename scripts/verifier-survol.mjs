@@ -164,6 +164,21 @@ document.head.append(s)
 for (const e of document.querySelectorAll('[title]')) e.removeAttribute('title')
 for (const e of document.querySelectorAll('svg title')) e.remove()`
 
+/** Les personnes visibles, une fois le dessin arrêté : à l'ouverture, il glisse vers la personne au centre, tard sur une machine lente. */
+async function settled(js) {
+  let last = ''
+  let same = 0
+  for (let i = 0; i < 60; i++) {
+    const found = await js(FIND)
+    const now = JSON.stringify(found)
+    same = found.length && now === last ? same + 1 : 0
+    if (same === 4) return found
+    last = now
+    await sleep(200)
+  }
+  throw new Error("Le dessin n'arrête pas de bouger après l'ouverture de l'écran")
+}
+
 let failures = 0
 let session
 try {
@@ -205,7 +220,7 @@ try {
     await js(PREPARE)
     away()
     await sleep(SLOW + 400)
-    const found = await js(FIND)
+    const found = await settled(js)
     const targets = found.filter((_, i) => i % Math.ceil(found.length / TARGETS) === 0)
     if (targets.length < 3) throw new Error(`${screen.name} : ${targets.length} personne visible, l'écran ne s'est pas affiché`)
 

@@ -498,10 +498,6 @@ button.list-item,
     flex-wrap: wrap;
   }
 
-  .content .timeline-head .chip {
-    margin-left: auto;
-  }
-
   .content .timeline-item {
     grid-template-columns: 3.75rem minmax(0, 1fr);
     gap: 1.25rem;

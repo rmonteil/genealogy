@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Avatar from '../components/Avatar'
+import BarPanel from '../components/BarPanel'
+import { Segmented } from '../components/Choices'
 import Icon from '../components/Icon'
 import type { IconName } from '../components/icons'
 import TopAppBar from '../components/TopAppBar'
@@ -8,7 +10,8 @@ import { useUi } from '../components/ui'
 import { openDocument } from '../lib/api'
 import { formatDate } from '../lib/dates'
 import { fullName, lifeSpan } from '../lib/family'
-import { historyNote, lifeTimeline, type TimelineItem, type TimelineKind } from '../lib/timeline'
+import { chosenItems, historyNote, lifeTimeline, originLabel, originsOf, type TimelineItem, type TimelineKind } from '../lib/timeline'
+import type { Origin } from '../lib/history'
 import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import '../styles/frise.css'
@@ -29,11 +32,15 @@ export default function TimelinePage() {
   const { data, index, documentsOf } = useTree()
   const { snackbar } = useUi()
   const navigate = useNavigate()
-  const [history, setHistory] = useState(() => localStorage.getItem('frise.histoire') !== 'non')
+  const [on, setOn] = useState(() => localStorage.getItem('frise.histoire') !== 'non')
+  const [all, setAll] = useState(() => localStorage.getItem('frise.tous') === 'oui')
+  const [hidden, setHidden] = useState<ReadonlySet<Origin>>(() => new Set((localStorage.getItem('frise.masques') ?? '').split(',').filter(Boolean) as Origin[]))
   const person = personId ? index.byId.get(personId) : undefined
   const docs = person ? documentsOf(person.id) : []
-  const items = useMemo(() => (person ? lifeTimeline(index, person.id, docs, { history }) : []), [index, person, docs, history])
-  const note = person && history ? historyNote(index, person.id, items) : ''
+  const items = useMemo(() => (person ? lifeTimeline(index, person.id, docs) : []), [index, person, docs])
+  const shown = useMemo(() => chosenItems(items, { on, all, hidden }), [items, on, all, hidden])
+  const origins = useMemo(() => originsOf(items), [items])
+  const note = person && on ? historyNote(index, person.id, items) : ''
   const treeUrl = `/arbre/${data.tree.id}`
 
   if (!person) {
@@ -45,10 +52,22 @@ export default function TimelinePage() {
     )
   }
 
-  const toggle = () => {
-    localStorage.setItem('frise.histoire', history ? 'non' : 'oui')
-    setHistory(!history)
+  const showHistory = (yes: boolean) => {
+    localStorage.setItem('frise.histoire', yes ? 'oui' : 'non')
+    setOn(yes)
   }
+  const showAll = (yes: boolean) => {
+    localStorage.setItem('frise.tous', yes ? 'oui' : 'non')
+    setAll(yes)
+  }
+  const showOrigin = (o: Origin, yes: boolean) => {
+    const next = new Set(hidden)
+    if (yes) next.delete(o)
+    else next.add(o)
+    localStorage.setItem('frise.masques', [...next].join(','))
+    setHidden(next)
+  }
+  const activeOptions = on ? ['événements historiques', ...(all ? ['tous les événements'] : [])] : []
   const open = (it: TimelineItem) => {
     if (it.otherId) navigate(`${treeUrl}/personne/${it.otherId}`)
     else if (it.documentId) {
@@ -63,7 +82,34 @@ export default function TimelinePage() {
 
   return (
     <>
-      <TopAppBar title="Frise de sa vie" backTo={`${treeUrl}/personne/${person.id}`} />
+      <TopAppBar title="Frise de sa vie" backTo={`${treeUrl}/personne/${person.id}`}
+        actions={
+          <BarPanel label="Affichage" icon="tune" active={activeOptions}>
+            <label className="switch-row">
+              <span>Événements historiques</span>
+              <input type="checkbox" role="switch" className="switch" checked={on} onChange={(e) => showHistory(e.target.checked)} />
+            </label>
+            {on && origins.length > 0 && (
+              <>
+                <Segmented
+                  label="Combien d’événements"
+                  value={all ? 'tous' : 'principaux'}
+                  onChange={(v) => showAll(v === 'tous')}
+                  options={[{ value: 'principaux', label: 'Les principaux' }, { value: 'tous', label: 'Tous' }]}
+                />
+                <p className="pane-label">D’où viennent-ils ?</p>
+                {origins.map((o) => (
+                  <label key={o} className="switch-row">
+                    <span>{originLabel(o)}</span>
+                    <input type="checkbox" role="switch" className="switch" checked={!hidden.has(o)} onChange={(e) => showOrigin(o, e.target.checked)} />
+                  </label>
+                ))}
+                <p className="supporting-text">Les pays sont ceux des lieux écrits sur sa fiche et celles de ses proches.</p>
+              </>
+            )}
+          </BarPanel>
+        }
+      />
       <main className="page narrow timeline-page">
         <header className="timeline-head" {...personTarget(person.id)}>
           <Avatar person={person} size={72} />
@@ -71,10 +117,6 @@ export default function TimelinePage() {
             <h2 className="headline">{fullName(person)}</h2>
             {lifeSpan(person) && <p className="supporting-text big">{lifeSpan(person)}</p>}
           </div>
-          <button className={history ? 'chip on' : 'chip'} onClick={toggle} aria-pressed={history}>
-            {history && <Icon name="check" size={18} />}
-            Événements historiques
-          </button>
         </header>
         {note && (
           <p className="supporting-text timeline-note">
@@ -91,14 +133,14 @@ export default function TimelinePage() {
           </div>
         ) : (
           <ol className="timeline">
-            {items.map((it) => {
+            {shown.map((it) => {
               const clickable = !!(it.otherId || it.documentId)
               const body = (
                 <>
                   <span className="timeline-icon"><Icon name={icons[it.kind]} size={20} /></span>
                   <span className="timeline-text">
                     <span className="timeline-title">{it.title}</span>
-                    {it.country && <span className="timeline-date">{it.country}</span>}
+                    {it.originText && <span className="timeline-origin">{it.originText}</span>}
                     {it.date && formatDate(it.date) !== String(it.year) && <span className="timeline-date">{formatDate(it.date)}</span>}
                     {it.detail && <span className="timeline-detail">{it.detail}</span>}
                   </span>

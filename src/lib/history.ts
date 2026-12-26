@@ -53,7 +53,7 @@ const WORLD: HistoricalEvent[] = [
   { world: 'crise2008', year: 2008, title: 'Crise financière mondiale', detail: 'La banque américaine Lehman Brothers fait faillite le 15 septembre ; récession et chômage dans de nombreux pays.' },
   { year: 2015, title: 'Accord de Paris sur le climat', detail: 'Près de 200 pays s’engagent à limiter le réchauffement.', minor: true },
   { world: 'covid', year: 2020, title: 'Pandémie de Covid-19', detail: 'Confinements dans de nombreux pays.' },
-  { drafted: false, year: 2022, title: 'Guerre en Ukraine', detail: 'L’armée russe envahit le pays le 24 février.' },
+  { drafted: false, year: 2022, title: 'Guerre en Ukraine', detail: 'L’armée russe envahit l’Ukraine le 24 février.' },
 ]
 
 /** Repères partagés par plusieurs pays d'Europe : montrés une seule fois, même si la personne a vécu dans deux d'entre eux. */

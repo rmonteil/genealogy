@@ -137,6 +137,11 @@ button.timeline-card:hover {
   color: var(--md-primary);
 }
 
+.timeline-origin {
+  font: var(--md-label-large);
+  color: var(--md-on-tertiary-container);
+}
+
 .timeline-detail {
   font: var(--md-body-medium);
   color: var(--md-on-surface-variant);

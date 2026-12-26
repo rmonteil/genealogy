@@ -22,6 +22,13 @@ Les mêmes gestes sur tous les écrans
   **Livre de famille et fiches**.
 - Sur téléphone, la **carte** prend tout l'écran ; « Lieux et filtres » ouvre la liste.
 
+L'histoire du monde et de chaque pays dans la frise
+- Dans **Frise de sa vie**, plus de cent nouveaux événements : crises économiques (1873, chocs pétroliers, 2008), fin de l'URSS,
+  11 septembre, guerre en Ukraine, et ce qui a changé la vie de tous les jours, surtout depuis 1945.
+- Trois listes de plus : **Canada**, **Royaume-Uni**, **Guadeloupe et Martinique**. Toutes les autres sont complétées.
+- Chaque événement dit d'où il vient : Monde, Europe, France, Italie…
+- Le bouton **Affichage** permet de choisir les pays montrés, et de passer des principaux événements à **tous**.
+
 ## 0.16.0
 
 Vos notes personnelles sur tous vos ordinateurs

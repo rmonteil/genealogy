@@ -1,11 +1,12 @@
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import BarPanel from '../components/BarPanel'
 import { ViewChoice } from '../components/Choices'
 import Icon from '../components/Icon'
 import type { IconName } from '../components/icons'
 import PersonSearch from '../components/PersonSearch'
+import PersonSheet, { pageClass } from '../components/PersonSheet'
 import ProbableLegend from '../components/ProbableLegend'
 import { useProbable } from '../components/sources'
 import SidePane, { PaneFold, isSmallScreen } from '../components/SidePane'
@@ -20,6 +21,7 @@ import { PROBABLE_HELP } from '../lib/proof'
 import { fitText, SAFETY, wrap, type Block } from '../lib/textFit'
 import { useTrail } from '../lib/navigation'
 import { personTarget } from '../lib/personShortcuts'
+import { useSheet, useStayPut, type Sheet } from '../lib/sheet'
 import { useTree } from '../lib/TreeContext'
 import type { Person } from '../lib/types'
 import { intersects, useZoomPan, visibleRect, type ViewRect } from '../lib/useZoomPan'
@@ -58,15 +60,18 @@ export default function LineagePage() {
   const focus = focusId ? index.byId.get(focusId) : undefined
 
   const trail = useTrail(index, focusId)
+  const sheet = useSheet()
   const go = (next: { v?: View; p?: string }) => {
     const p = next.p ?? focusId
-    const search = `?${new URLSearchParams({ v: next.v ?? view, ...(p ? { p } : {}) })}`
+    // une fiche ouverte à côté le reste, et suit la personne mise au centre
+    const fiche = sheet.id && (next.p ?? sheet.id)
+    const search = `?${new URLSearchParams({ v: next.v ?? view, ...(p ? { p } : {}), ...(fiche ? { fiche } : {}) })}`
     if (p && p !== focusId) trail.visit(p, search)
     // changer de vue n'est pas une étape : « Revenir à… » ramène toujours à la personne d'avant
     else navigate({ search }, { replace: true, state: trail.state })
   }
-  const openPerson = (id: string) => navigate(`/arbre/${data.tree.id}/personne/${id}`)
-  const pick = (id: string) => (id === focusId ? openPerson(id) : go({ p: id }))
+  // comme dans l'arbre : une fiche est ouverte à côté, toucher quelqu'un montre la sienne sans changer le dessin
+  const pick = (id: string) => (sheet.id || id === focusId ? sheet.open(id) : go({ p: id }))
   const store = (key: string, set: (n: number) => void) => (n: number) => {
     localStorage.setItem(key, String(n))
     set(n)
@@ -97,6 +102,7 @@ export default function LineagePage() {
         hgDown={hgDown}
         descGens={descGens}
         probable={probable}
+        sheet={sheet}
         onPick={pick}
         onSearch={(id) => go({ p: id })}
         top={<VisitedTrail focusId={focus.id} trail={trail} onHome={(id) => go({ p: id })} />}
@@ -137,10 +143,12 @@ export default function LineagePage() {
             {lifeSpan(focus) && <p className="supporting-text">{lifeSpan(focus)}</p>}
             {probable.has(focus.id) && <span className="probable-tag" title={PROBABLE_HELP}>Probable</span>}
           </div>
-          <Link className="button primary" to={`/arbre/${data.tree.id}/personne/${focus.id}`}>
-            <Icon name="person" />
-            Voir sa fiche
-          </Link>
+          {sheet.id !== focus.id && (
+            <button className="primary" onClick={() => sheet.open(focus.id)}>
+              <Icon name="person" />
+              Voir sa fiche
+            </button>
+          )}
           </>}>
           <ViewChoice
             label="Comment voir sa lignée"
@@ -182,6 +190,7 @@ function Drawing({
   hgDown,
   descGens,
   probable,
+  sheet,
   onPick,
   onSearch,
   top,
@@ -195,6 +204,7 @@ function Drawing({
   hgDown: number
   descGens: number
   probable: Set<string>
+  sheet: Sheet
   onPick: (id: string) => void
   onSearch: (id: string) => void
   /** au-dessus du dessin : retour aux personnes vues avant */
@@ -257,6 +267,24 @@ function Drawing({
     el.scrollTo({ left: focusX * zoom - el.clientWidth / 2, top: focusY * zoom - el.clientHeight / 2, behavior: 'smooth' })
   }, [size, focusX, focusY, zoom, recenter, zoomRef])
 
+  useStayPut(scroller, {
+    sheet,
+    zoomRef,
+    width: size?.width,
+    centerId: focusId,
+    boxOf: (id) => {
+      const b = chart?.boxes.find((x) => x.personId === id)
+      return b ? { x: b.x, y: b.y, w: BOX_W, h: BOX_H } : null
+    },
+  })
+  // l'éventail se voit toujours en entier : il reprend la place laissée par la fiche, ou lui cède la sienne
+  const isOpen = sheet.id !== null
+  const wasOpen = useRef(isOpen)
+  useLayoutEffect(() => {
+    if (wasOpen.current !== isOpen && fan) setRecenter((r) => r + 1)
+    wasOpen.current = isOpen
+  }, [isOpen, fan])
+
   /** réduit le dessin jusqu'à le voir en entier */
   const showAll = () => {
     const el = scroller.current
@@ -287,7 +315,7 @@ function Drawing({
       >
         <PersonSearch onPick={onSearch} />
       </TopAppBar>
-      <div className="tree-page">
+      <div className={pageClass(sheet)}>
         {children}
         <div className="tree-stage">
         {top}
@@ -298,15 +326,24 @@ function Drawing({
                 className="tree-inner"
                 style={{ width: size.width, height: size.height, transform: `scale(${zoom})`, left: `max(0px, calc(50% - ${(size.width * zoom) / 2}px))` }}
               >
-                {fan && <FanView fan={fan} probable={probable} onPick={pickFan} />}
-                {chart && area && <ChartView chart={chart} area={area} probable={probable} onPick={onPick} />}
+                {fan && <FanView fan={fan} probable={probable} readId={sheet.id} onPick={pickFan} />}
+                {chart && area && <ChartView chart={chart} area={area} probable={probable} readId={sheet.id} onPick={onPick} />}
               </div>
             </div>
           </div>
         ) : (
-          <SosaView rootId={focusId} probable={probable} />
+          <SosaView rootId={focusId} probable={probable} sheet={sheet} />
         )}
         </div>
+        <PersonSheet
+          sheet={sheet}
+          actions={sheet.id !== focusId && (
+            <button className="tonal" onClick={() => onSearch(sheet.id!)}>
+              <Icon name="focus" />
+              Mettre au centre des lignées
+            </button>
+          )}
+        />
       </div>
     </>
   )
@@ -367,23 +404,23 @@ function fanDrawing(index: FamilyIndex, rootId: string, generations: number) {
   return { slots, scale, cx: margin - left, cy: margin - top, width, height, focusX: width / 2, focusY: height / 2 }
 }
 
-const FanView = memo(function FanView({ fan, probable, onPick }: { fan: ReturnType<typeof fanDrawing>; probable: Set<string>; onPick: (id: string) => void }) {
+const FanView = memo(function FanView({ fan, probable, readId, onPick }: { fan: ReturnType<typeof fanDrawing>; probable: Set<string>; readId: string | null; onPick: (id: string) => void }) {
   const { index } = useTree()
   return (
     <svg className="fan-chart" style={{ '--fan-scale': fan.scale } as CSSProperties} width={fan.width} height={fan.height} role="group" aria-label="Éventail des ancêtres">
       <g transform={`translate(${fan.cx},${fan.cy})`}>
         {fan.slots.map((s) => (
-          <FanSector key={s.sosa} slot={s} scale={fan.scale} person={s.personId ? index.byId.get(s.personId) : undefined} probable={Boolean(s.personId && probable.has(s.personId))} onPick={onPick} />
+          <FanSector key={s.sosa} slot={s} scale={fan.scale} person={s.personId ? index.byId.get(s.personId) : undefined} probable={Boolean(s.personId && probable.has(s.personId))} read={!!s.personId && s.personId === readId} onPick={onPick} />
         ))}
       </g>
     </svg>
   )
 })
 
-function FanSector({ slot, scale, person, probable, onPick }: { slot: FanSlot; scale: number; person?: Person; probable: boolean; onPick: (id: string) => void }) {
+function FanSector({ slot, scale, person, probable, read, onPick }: { slot: FanSlot; scale: number; person?: Person; probable: boolean; read: boolean; onPick: (id: string) => void }) {
   const g = slot.generation
   const side = g === 1 ? 'root' : sosaSide(slot.sosa) === 'father' ? 'father' : 'mother'
-  const cls = `fan-slot ${person ? `side-${side} gen-${g % 2 ? 'odd' : 'even'}` : 'empty'}${probable ? ' is-probable' : ''}`
+  const cls = `fan-slot ${person ? `side-${side} gen-${g % 2 ? 'odd' : 'even'}` : 'empty'}${probable ? ' is-probable' : ''}${read ? ' is-read' : ''}`
   const title = person
     ? `${fullName(person)}${lifeSpan(person) ? ` (${lifeSpan(person)})` : ''} · Sosa ${slot.sosa}${probable ? ' · Probable' : ''}`
     : `Sosa ${slot.sosa} : inconnu`
@@ -467,11 +504,14 @@ function ChartView({
   chart,
   area,
   probable,
+  readId,
   onPick,
 }: {
   chart: ChartLayout
   area: ViewRect
   probable: Set<string>
+  /** personne dont la fiche est ouverte à côté */
+  readId: string | null
   onPick: (id: string) => void
 }) {
   const { index } = useTree()
@@ -497,10 +537,10 @@ function ChartView({
           <button
             key={b.key}
             {...personTarget(p.id)}
-            className={`chart-box sex-${p.sex}${b.generation === 0 ? ' is-focus' : ''}${isProbable ? ' is-probable' : ''}`}
+            className={`chart-box sex-${p.sex}${b.generation === 0 ? ' is-focus' : ''}${isProbable ? ' is-probable' : ''}${p.id === readId ? ' is-read' : ''}`}
             style={{ left: b.x, top: b.y, width: BOX_W, height: BOX_H }}
             onClick={() => onPick(p.id)}
-            title={`${b.generation === 0 ? 'Ouvrir la fiche' : 'Mettre au centre'}${isProbable ? `\n${PROBABLE_HELP}` : ''}`}
+            title={`${b.generation === 0 || readId ? 'Ouvrir la fiche' : 'Mettre au centre'}${isProbable ? `\n${PROBABLE_HELP}` : ''}`}
           >
             <span className="chart-box-name" style={{ fontSize: nameSize }}>
               {p.first_names || 'Sans prénom'} <strong>{familyName(p)}</strong>
@@ -532,8 +572,8 @@ function eventText(date: string, place: string) {
   return [date, place && `à ${place}`].filter(Boolean).join(' ')
 }
 
-function SosaView({ rootId, probable }: { rootId: string; probable: Set<string> }) {
-  const { data, index } = useTree()
+function SosaView({ rootId, probable, sheet }: { rootId: string; probable: Set<string>; sheet: Sheet }) {
+  const { index } = useTree()
   const entries = useMemo(() => sosaList(index, rootId), [index, rootId])
   const stats = useMemo(() => completeness(entries), [entries])
   const twice = useMemo(() => implexes(entries), [entries])
@@ -606,7 +646,7 @@ function SosaView({ rootId, probable }: { rootId: string; probable: Set<string> 
                 const again = twice.find((t) => t.personId === e.personId && t.sosas[0] !== e.sosa)
                 return (
                   <li key={e.sosa}>
-                    <Link {...personTarget(p.id)} className="list-item sosa-row" to={`/arbre/${data.tree.id}/personne/${p.id}`}>
+                    <button {...personTarget(p.id)} className={p.id === sheet.id ? 'list-item sosa-row is-read' : 'list-item sosa-row'} onClick={() => sheet.open(p.id)}>
                       <span className="sosa-number" title={sosaRelation(e.sosa)}>
                         {e.sosa}
                       </span>
@@ -631,7 +671,7 @@ function SosaView({ rootId, probable }: { rootId: string; probable: Set<string> 
                           </>
                         )}
                       </span>
-                    </Link>
+                    </button>
                   </li>
                 )
               })}

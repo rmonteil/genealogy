@@ -10,6 +10,7 @@ import { trailStep, trailTo } from '../lib/navigation'
 import { maybeLiving } from '../lib/research'
 import { researchAvailable } from '../lib/ResearchContext'
 import { personAt, personShortcuts, removalTexts } from '../lib/personShortcuts'
+import { useSheet, withSheet } from '../lib/sheet'
 import { useTree } from '../lib/TreeContext'
 import AddRelativeDialog from './AddRelativeDialog'
 import { useChangePreview } from './ChangePreview'
@@ -66,6 +67,7 @@ export function usePersonShortcuts(personId: string | undefined): { main: MenuIt
   const location = useLocation()
   const person = personId ? index.byId.get(personId) : undefined
   const leads = useLeads()
+  const sheet = useSheet()
   if (!person) return { main: [], more: [] }
 
   const treeUrl = `/arbre/${data.tree.id}`
@@ -88,6 +90,10 @@ export function usePersonShortcuts(personId: string | undefined): { main: MenuIt
     treeUrl,
     pathname,
     centerId,
+    showSheet: sheet.id === person.id ? undefined : () => {
+      closeDialogs()
+      sheet.open(person.id)
+    },
     // déjà affichées : rien à proposer
     leads: pathname === treeUrl && centerId === person.id && params.has('pistes') ? 0 : leadsAbout(leads, person.id).length,
     showLeads: () => {
@@ -117,9 +123,10 @@ export function usePersonShortcuts(personId: string | undefined): { main: MenuIt
     center: (path) => {
       closeDialogs()
       if (pathname !== path) return navigate(`${path}?p=${person.id}`)
-      if (view) return navigate({ search: `?p=${person.id}` }, { state: fromTree })
+      if (view) return navigate({ search: withSheet(`?p=${person.id}`, sheet.id && person.id) }, { state: fromTree })
       // même écran : une étape de plus dans « Revenir à… », comme un appui sur la personne
       params.set('p', person.id)
+      if (sheet.id) params.set('fiche', person.id)
       const step = trailStep(location, centerId, person.id)
       if (step === 'back') navigate(-1)
       else navigate({ search: `?${params}` }, { state: step })
@@ -141,7 +148,9 @@ export function usePersonShortcuts(personId: string | undefined): { main: MenuIt
       const { title, options } = removalTexts(person)
       const done = await change(title, [{ op: 'delete_person', id: person.id }], options)
       // sa fiche, sa frise ou son histoire n'existent plus
-      if (done && pathname.startsWith(`${treeUrl}/personne/${person.id}`)) navigate(treeUrl)
+      if (!done) return
+      if (sheet.id === person.id) sheet.close()
+      else if (pathname.startsWith(`${treeUrl}/personne/${person.id}`)) navigate(treeUrl)
     },
   })
 }

@@ -16,6 +16,7 @@ const context = (o: Partial<ShortcutContext> = {}): ShortcutContext => ({
   treeUrl: '/arbre/t',
   pathname: '/arbre/t/statistiques',
   go: vi.fn(),
+  showSheet: vi.fn(),
   center: vi.fn(),
   edit: vi.fn(),
   addDocuments: vi.fn(),
@@ -35,6 +36,10 @@ describe('raccourcis d’une personne', () => {
     const { main, more } = labels()
     expect(main).toEqual(['Voir sa fiche', 'Voir dans l’arbre', 'Voir ses lignées', 'Ajouter un proche', 'Ajouter des documents', 'Modifier'])
     expect(more.at(-1)).toBe('Supprimer de l’arbre')
+  })
+
+  it('ne propose pas la fiche déjà ouverte à côté du dessin', () => {
+    expect(labels({ pathname: '/arbre/t', showSheet: undefined }).main).not.toContain('Voir sa fiche')
   })
 
   it('propose les pistes de la personne, sans dépasser six entrées', () => {

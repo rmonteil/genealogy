@@ -2,6 +2,13 @@
 
 ## Prochaine version
 
+La fiche à côté de l'arbre
+- Sur ordinateur, la fiche d'une personne s'ouvre **à droite de l'arbre**, qui garde sa place et son zoom. Touchez quelqu'un d'autre :
+  sa fiche remplace la précédente. La croix ou la touche Échap la ferment.
+- **Ouvrir en grand** la montre sur tout l'écran ; **Mettre au centre de l'arbre** déplace l'arbre vers cette personne.
+- Pareil dans **Lignées** et sur la **Carte**, où le lieu choisi reste ouvert.
+- Sur téléphone, la fiche garde tout l'écran, et le retour ramène l'arbre exactement là où vous l'aviez laissé.
+
 Des menus remis en ordre
 - **À gauche de l'arbre**, seulement ce qui concerne la personne : sa fiche, et qui voir autour d'elle.
 - **Affichage**, un bouton au-dessus de l'arbre à côté du zoom : lieux, métiers, pistes, rangement par dates, dépliage des branches,

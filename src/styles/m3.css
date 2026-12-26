@@ -391,9 +391,15 @@ button.primary.danger {
   color: var(--md-on-error);
 }
 
-button .icon,
-.button .icon {
+/* Icône en tête d'un bouton à large marge : 16 px du bord au lieu de 24. Seulement celle-là : ailleurs (pastille ronde, liste,
+   choix, icône de fin, bouton texte), ce décalage la collerait au bord ou la sortirait du centre. */
+button:where(:not(.list-item, .text)) > .icon:where(:first-child),
+.button:where(:not(.list-item, .text)) > .icon:where(:first-child) {
   margin-left: calc(-8 * var(--s));
+}
+
+.segmented button > .icon {
+  margin-left: 0;
 }
 
 /* Bouton icône : cible de 48 px, cercle de 40 px. */

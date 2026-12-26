@@ -1081,7 +1081,24 @@ dialog[open] {
 .view-choice-mark {
   flex: none;
   display: grid;
+  place-items: center;
   width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+}
+
+/* dans le panneau « Affichage », tout part de la gauche */
+.bar-panel > button.text {
+  justify-content: flex-start;
+  padding-left: 0;
+}
+
+/* choix sans dessin, pas retenu : un rond vide, pour que tout reste aligné à gauche */
+.view-choice-mark:empty::before {
+  content: '';
+  width: calc(16 * var(--u));
+  height: calc(16 * var(--u));
+  border: 2px solid var(--md-outline);
+  border-radius: 50%;
 }
 
 /* Arbre complet vu de loin : un contour sur chaque carte, les couleurs seules se perdent à cette taille */
@@ -2730,8 +2747,10 @@ body:has(.update-banner) .snackbar {
   padding: 0 var(--gutter);
 }
 
+/* à mi-hauteur des deux cadres, pas de leurs titres */
 .kin-swap {
-  align-self: center;
+  align-self: end;
+  margin-bottom: calc(12 * var(--s));
 }
 
 .kin-result {
@@ -2762,6 +2781,11 @@ body:has(.update-banner) .snackbar {
   gap: calc(16 * var(--s));
 }
 
+/* même écart que les colonnes dessous : chaque ancêtre commun est au-dessus de sa lignée */
+.kin-top {
+  gap: calc(16 * var(--s)) calc(32 * var(--s));
+}
+
 .kin-columns {
   display: flex;
   justify-content: center;
@@ -2789,6 +2813,7 @@ body:has(.update-banner) .snackbar {
 .kin-chip {
   position: relative;
   display: flex;
+  justify-content: flex-start;
   align-items: center;
   gap: calc(10 * var(--s));
   width: 16rem;

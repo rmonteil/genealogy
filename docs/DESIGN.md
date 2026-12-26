@@ -39,6 +39,8 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
   - *Action principale* : ajouter quelque chose à une liste, bouton flottant « Ajouter… » ; obtenir un fichier ou un papier, bouton plein
     dans la barre d'app ; un formulaire à remplir de haut en bas (Exporter), bouton plein à la fin.
   - *Rien à montrer* : `<EmptyState>`, ce qui manque puis quoi faire.
+  - *Icônes* : à gauche du texte, à la même distance du bord sur toutes les lignes d'une liste ou d'un choix (un rond vide si le choix n'a
+    pas de dessin). Le décalage de `-8` ne vaut que pour l'icône en tête d'un bouton à large marge.
   - *Marges* : tout commence et finit à la même distance du bord (`--gutter`), cartes comprises.
   - *Nombres* : `toLocaleString('fr-FR')` dès qu'ils peuvent dépasser mille.
 - **Retour** (`src/lib/navigation.tsx`) : la flèche ramène à l'écran d'où l'on vient ; `backTo` ne sert que si

@@ -160,6 +160,7 @@ button.list-item,
   }
 
   /* Parenté : les chemins des deux personnes tiennent côte à côte en rétrécissant leurs cartes */
+  .kin-top,
   .kin-columns {
     gap: calc(12 * var(--s));
   }
@@ -180,6 +181,7 @@ button.list-item,
 
   .kin-swap {
     justify-self: center;
+    margin-bottom: calc(4 * var(--s));
     transform: rotate(90deg);
   }
 

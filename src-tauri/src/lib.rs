@@ -990,8 +990,7 @@ async fn sync_share_drive(state: S<'_>, tree_id: String, device_name: String) ->
     let _ = std::fs::remove_dir_all(&cache); // reste d'un ancien partage
     {
         let conn = state.db()?;
-        sync::share_into(&conn, &state.docs_dir, &tree_id, &cache, &device_name)?;
-        sync::set_remote(&conn, &tree_id, Some(&format!("gdrive:{folder_id}")))?;
+        sync::share_into(&conn, &state.docs_dir, &tree_id, &cache, &device_name, Some(&format!("gdrive:{folder_id}")))?;
     }
     // envoi de l'état de départ ; s'il est interrompu, il reprendra à la prochaine vérification
     drive_mirror(&state, &tree_id, false, true).await?;

@@ -100,7 +100,7 @@ export function removeUnion(id: string): Promise<void> {
   return call('remove_union', { id })
 }
 
-/** Notes personnelles sur quelqu'un. Réservé à la fiche : elles ne doivent sortir que par la sauvegarde complète. */
+/** Notes personnelles sur quelqu'un. Réservé à la fiche : elles ne doivent sortir que par la sauvegarde complète et Google Drive. */
 export function loadPersonalNote(personId: string): Promise<string> {
   return call('personal_note', { person_id: personId })
 }

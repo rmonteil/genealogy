@@ -1,5 +1,12 @@
 # Nouveautés
 
+## Prochaine version
+
+Vos notes personnelles sur tous vos ordinateurs
+- Avec **Google Drive**, elles suivent d'un ordinateur à l'autre, y compris celles déjà écrites. Mettez d'abord l'application à jour partout.
+- Écrites sur deux ordinateurs à la fois, elles sont **réunies** : aucun texte n'est perdu.
+- Elles ne vont toujours ni dans un **dossier partagé**, ni dans un export (Geneanet, site familial, branche).
+
 ## 0.15.0
 
 Voir les frères et sœurs dans l'arbre

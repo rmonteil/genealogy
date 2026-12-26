@@ -4,8 +4,8 @@ L'application reste 100 % locale : rien n'est envoyé sur un serveur. Pour parta
 que l'on transmet soi-même (clé USB, e-mail, dossier Dropbox, Google Drive…).
 
 **Notes personnelles** (fiche d'une personne, `src-tauri/src/personal_notes.rs`) : elles ne sortent que par la sauvegarde complète
-(`arbre.json`). Ni GEDCOM, ni site familial, ni branche envoyée (même en `.zip`), ni impression ou rapport, ni synchronisation (dossier
-partagé ou Google Drive) : chaque ordinateur garde les siennes. Elles ne sont pas dans `TreeData`, dont partent toutes ces
+(`arbre.json`) et par la synchronisation Google Drive, qui reste dans le compte de l'utilisateur. Ni GEDCOM, ni site familial, ni branche
+envoyée (même en `.zip`), ni impression ou rapport, ni dossier partagé, qui peut servir avec quelqu'un d'autre. Elles ne sont pas dans `TreeData`, dont partent toutes ces
 sorties ; ne pas les y ajouter. Un test par sortie le vérifie.
 
 ## Site familial en lecture seule
@@ -137,6 +137,11 @@ Ligne modifiée des deux côtés (l'état local n'est ni l'état « avant » ni 
 plus récente l'emporte, ligne par ligne (`sync_row_times` garde la date de la dernière modification connue de chaque ligne).
 Chaque ordinateur fait le même choix, donc tous finissent identiques. L'aperçu le signale (« Modifié aussi sur cet
 ordinateur : … »).
+
+**Notes personnelles** : seulement par Google Drive (`share_into` et `send` les retirent pour un dossier partagé, même le libellé d'une
+modification qui ne contient qu'elles). Modifiées des deux côtés, elles sont réunies ligne à ligne (`personal_notes::merge_lines`)
+au lieu de garder la plus récente. Celles écrites avant cette synchronisation partent une fois, ensemble (`sync_links.notes_sent`).
+Reçues pour une personne supprimée ici, elles sont ignorées. Une version antérieure à la 0.14.0 ne sait pas les recevoir.
 
 ### Rejoindre
 

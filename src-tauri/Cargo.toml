@@ -39,8 +39,13 @@ tauri-plugin-fs = "2"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp", "tiff"] }
 
 [dev-dependencies]
+webpki-root-certs = "1"
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+# Android : certificats embarqués, le vérificateur du système n'étant pas utilisable tel quel (places.rs, client())
+[target.'cfg(target_os = "android")'.dependencies]
+webpki-root-certs = "1"
 
 [profile.release]
 codegen-units = 1

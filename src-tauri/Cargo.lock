@@ -1341,6 +1341,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "uuid",
+ "webpki-root-certs",
  "zip",
 ]
 

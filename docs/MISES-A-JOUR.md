@@ -50,6 +50,14 @@ télécharge ; on ouvre le fichier pour l'installer par-dessus (même clé de si
 Seuls les fichiers `.apk` des versions de ce dépôt peuvent être ouverts. Les APK 0.3.0 et plus anciens
 ne savent pas vérifier : la 0.4.0 s'installe une fois à la main.
 
+**De la 0.4.0 à la 0.16.0, la recherche ne finissait jamais sur téléphone** : reqwest passait par le vérificateur de
+certificats d'Android, jamais initialisé dans l'application. La requête paniquait et la commande ne répondait pas.
+L'application Android utilise maintenant les certificats de Mozilla embarqués (`embedded_certs` dans `places.rs`), ce qui
+répare aussi la carte et les recherches en ligne. Une version corrigée doit être installée une fois à la main.
+
+Sur ordinateur comme sur téléphone, une recherche sans réponse est abandonnée après 20 secondes
+(`CHECK_TIMEOUT_MS`, `src/lib/updates.tsx`) : le bouton redevient utilisable et un message le dit.
+
 Les versions installées **avant** l'arrivée des mises à jour (0.1.0) ne savent pas se mettre à jour :
 il faut installer une fois la version suivante à la main, ensuite tout se fait depuis le bandeau.
 

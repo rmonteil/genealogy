@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import AddRelativeDialog from '../components/AddRelativeDialog'
 import Avatar from '../components/Avatar'
+import BarPanel from '../components/BarPanel'
 import Icon from '../components/Icon'
 import { LEAD_HELP, LeadCard, LeadChip, LeadDialog, LeadListDialog, LeadTag, useLeads } from '../components/leads'
 import type { IconName } from '../components/icons'
@@ -466,7 +467,7 @@ export default function TreePage() {
 
   const firstName = focus.first_names.split(' ')[0]
   const docCount = documentsOf(focus.id).length
-  /** options allumées, dites sur le titre replié : on sait pourquoi l'arbre a changé d'aspect */
+  /** options allumées, comptées sur le bouton « Affichage » : on sait pourquoi l'arbre a changé d'aspect */
   const activeOptions = [
     shownFacts.places && 'lieux',
     shownFacts.trades && 'métiers',
@@ -497,69 +498,7 @@ export default function TreePage() {
               <Icon name="focus" />
               <span className="bar-label-wide">Recentrer</span>
             </button>
-          </>
-        }
-      >
-        <PersonSearch onPick={setFocus} />
-      </TopAppBar>
-
-      <div className="tree-page">
-        <SidePane options="Affichage" head={<>
-          {treeCount > 1 && (
-            <Link to="/" className="tree-switch" title="Changer d’arbre">
-              <Icon name="tree" size={20} />
-              <span className="tree-switch-name">{data.tree.name}</span>
-              <span className="tree-switch-action">Changer</span>
-            </Link>
-          )}
-          <div className="focus-summary" {...personTarget(focus.id)}>
-            <Avatar person={focus} size={64} />
-            <h2>{fullName(focus)}</h2>
-            {lifeSpan(focus) && <p className="supporting-text">{lifeSpan(focus)}</p>}
-            {probable.has(focus.id) && <span className="probable-tag" title={PROBABLE_HELP}>Probable</span>}
-          </div>
-          <Link className="button primary" to={`/arbre/${data.tree.id}/personne/${focus.id}`}>
-            <Icon name="person" />
-            Voir sa fiche
-            {docCount > 0 && <span className="count">· {docCount} document{docCount > 1 ? 's' : ''}</span>}
-          </Link>
-          </>}>
-          <div className="tree-choices">
-            <p className="pane-label" id="view-label">Qui voir dans l’arbre</p>
-            <div className="view-choice" role="radiogroup" aria-labelledby="view-label">
-              {([
-                { value: 'lignee', label: 'Ancêtres et descendants' },
-                { value: 'cousins', label: 'Oncles, tantes et cousins', help: near.uncles.length ? countRelatives(near) : 'Aucun connu pour cette personne' },
-                { value: 'complet', label: 'Tout l’arbre', help: `${data.persons.length.toLocaleString('fr-FR')} personne${data.persons.length > 1 ? 's' : ''}` },
-              ] as Array<{ value: TreeView; label: string; help?: string }>).map((v) => (
-                <button
-                  key={v.value}
-                  role="radio"
-                  aria-checked={treeView === v.value}
-                  className={treeView === v.value ? 'on' : ''}
-                  disabled={v.value === 'cousins' && near.uncles.length === 0}
-                  onClick={() => treeView !== v.value && showView(v.value)}
-                >
-                  <span className="view-choice-mark">{treeView === v.value && <Icon name="check" size={20} />}</span>
-                  <span>
-                    {v.label}
-                    {v.help && <small>{v.help}</small>}
-                  </span>
-                </button>
-              ))}
-            </div>
-            {treeView !== 'complet' && (
-              <label className="switch-row">
-                <span>
-                  Ses frères et sœurs
-                  <small className="switch-help">{countSiblings(index, focus.id)}</small>
-                </span>
-                <input type="checkbox" role="switch" className="switch" checked={withSiblings} onChange={(e) => toggleSiblings(e.target.checked)} />
-              </label>
-            )}
-          </div>
-
-          <PaneFold id="options" title="Options d’affichage" note={activeOptions.length ? `Activé : ${activeOptions.join(', ')}` : 'Lieux, métiers, dates…'}>
+            <BarPanel label="Affichage" icon="tune" active={activeOptions}>
             <label className="switch-row">
               <span>
                 Lieux
@@ -667,8 +606,6 @@ export default function TreePage() {
                 Déplier toutes les branches ({folded})
               </button>
             )}
-          </PaneFold>
-
           <PaneFold id="aide" title="Légende et aide">
             <ProbableLegend count={probable.size} />
             {drawnLeads > 0 && (
@@ -698,6 +635,68 @@ export default function TreePage() {
               {layout.generations} génération{layout.generations > 1 ? 's' : ''}.
             </p>
           </PaneFold>
+            </BarPanel>
+          </>
+        }
+      >
+        <PersonSearch onPick={setFocus} />
+      </TopAppBar>
+
+      <div className="tree-page">
+        <SidePane options="Qui voir" head={<>
+          {treeCount > 1 && (
+            <Link to="/" className="tree-switch" title="Changer d’arbre">
+              <Icon name="tree" size={20} />
+              <span className="tree-switch-name">{data.tree.name}</span>
+              <span className="tree-switch-action">Changer</span>
+            </Link>
+          )}
+          <div className="focus-summary" {...personTarget(focus.id)}>
+            <Avatar person={focus} size={64} />
+            <h2>{fullName(focus)}</h2>
+            {lifeSpan(focus) && <p className="supporting-text">{lifeSpan(focus)}</p>}
+            {probable.has(focus.id) && <span className="probable-tag" title={PROBABLE_HELP}>Probable</span>}
+          </div>
+          <Link className="button primary" to={`/arbre/${data.tree.id}/personne/${focus.id}`}>
+            <Icon name="person" />
+            Voir sa fiche
+            {docCount > 0 && <span className="count">· {docCount} document{docCount > 1 ? 's' : ''}</span>}
+          </Link>
+          </>}>
+          <div className="tree-choices">
+            <p className="pane-label" id="view-label">Qui voir dans l’arbre</p>
+            <div className="view-choice" role="radiogroup" aria-labelledby="view-label">
+              {([
+                { value: 'lignee', label: 'Ancêtres et descendants' },
+                { value: 'cousins', label: 'Oncles, tantes et cousins', help: near.uncles.length ? countRelatives(near) : 'Aucun connu pour cette personne' },
+                { value: 'complet', label: 'Tout l’arbre', help: `${data.persons.length.toLocaleString('fr-FR')} personne${data.persons.length > 1 ? 's' : ''}` },
+              ] as Array<{ value: TreeView; label: string; help?: string }>).map((v) => (
+                <button
+                  key={v.value}
+                  role="radio"
+                  aria-checked={treeView === v.value}
+                  className={treeView === v.value ? 'on' : ''}
+                  disabled={v.value === 'cousins' && near.uncles.length === 0}
+                  onClick={() => treeView !== v.value && showView(v.value)}
+                >
+                  <span className="view-choice-mark">{treeView === v.value && <Icon name="check" size={20} />}</span>
+                  <span>
+                    {v.label}
+                    {v.help && <small>{v.help}</small>}
+                  </span>
+                </button>
+              ))}
+            </div>
+            {treeView !== 'complet' && (
+              <label className="switch-row">
+                <span>
+                  Ses frères et sœurs
+                  <small className="switch-help">{countSiblings(index, focus.id)}</small>
+                </span>
+                <input type="checkbox" role="switch" className="switch" checked={withSiblings} onChange={(e) => toggleSiblings(e.target.checked)} />
+              </label>
+            )}
+          </div>
         </SidePane>
 
         <div className={`tree-stage${scale ? ' has-axis' : ''}`}>

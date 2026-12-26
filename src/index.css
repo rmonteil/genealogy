@@ -1245,7 +1245,8 @@ dialog[open] {
   padding: calc(4 * var(--s)) calc(12 * var(--s));
 }
 
-.side-pane .switch-help {
+.side-pane .switch-help,
+.bar-panel .switch-help {
   display: block;
   font: var(--md-body-small);
   color: var(--md-on-surface-variant);
@@ -1253,10 +1254,6 @@ dialog[open] {
 
 .pane-fold {
   border-top: 1px solid var(--md-outline-variant);
-}
-
-.pane-fold + .pane-fold {
-  margin-top: calc(-12 * var(--s));
 }
 
 .pane-fold-title {
@@ -1274,22 +1271,65 @@ dialog[open] {
   white-space: normal;
 }
 
-.pane-fold-title small {
-  display: block;
-  font: var(--md-body-small);
-  color: var(--md-on-surface-variant);
-}
-
 .pane-fold-body {
   display: grid;
   gap: calc(12 * var(--s));
-  padding: calc(4 * var(--s)) calc(12 * var(--s)) calc(16 * var(--s));
+  padding: calc(4 * var(--s)) calc(12 * var(--s)) calc(8 * var(--s));
+}
+
+/* Réglages du dessin (« Affichage »), sous leur bouton de la barre d'app */
+.bar-panel-wrap {
+  position: relative;
+}
+
+.bar-panel-wrap > .icon-button {
+  position: relative;
+}
+
+.bar-badge {
+  min-width: calc(20 * var(--u));
+  padding: 0 calc(6 * var(--u));
+  border-radius: var(--md-shape-full);
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  font: var(--md-label-medium);
+  line-height: calc(20 * var(--u));
+  text-align: center;
+}
+
+@media (max-width: 1199px) {
+  .bar-badge {
+    position: absolute;
+    top: calc(2 * var(--u));
+    right: calc(2 * var(--u));
+  }
+}
+
+.bar-panel {
+  position: absolute;
+  right: calc(4 * var(--s));
+  top: calc(100% + (4 * var(--s)));
+  z-index: 20;
+  display: grid;
+  gap: calc(12 * var(--s));
+  width: min(calc(360 * var(--u)), calc(100vw - (32 * var(--s))));
+  max-height: calc(100dvh - (96 * var(--u)));
+  overflow-y: auto;
+  padding: calc(16 * var(--s));
+  border-radius: var(--md-shape-lg);
+  background: var(--md-surface-container);
+  box-shadow: var(--md-elev-3);
+}
+
+.bar-panel p {
+  margin: 0;
 }
 
 .pane-fold-body p {
   margin: 0;
 }
 
+.bar-panel > button,
 .pane-fold-body > button {
   height: auto;
   min-height: calc(48 * var(--u));

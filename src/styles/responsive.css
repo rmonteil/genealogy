@@ -315,6 +315,21 @@ button.list-item,
     color: var(--md-on-surface);
   }
 
+  /* cinq boutons : en grande taille, le titre serait coupé ; l'onglet allumé dit déjà « Arbre » */
+  .tree-screen > .app-bar {
+    container-type: inline-size;
+  }
+
+  @container (max-width: 19rem) {
+    .tree-screen .app-bar.split .app-bar-hidden-title {
+      opacity: 0;
+    }
+  }
+
+  .bar-panel {
+    max-height: calc(100dvh - var(--navbar-h) - var(--inset-bottom) - (72 * var(--u)));
+  }
+
   .app-bar.split .app-bar-slot {
     order: 3;
     flex-basis: 100%;

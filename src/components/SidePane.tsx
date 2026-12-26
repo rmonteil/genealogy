@@ -24,7 +24,7 @@ export default function SidePane({ head, options, children }: { head: ReactNode;
       <div className="pane-head">
         {head}
         <button className="tonal pane-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <Icon name={open ? 'expand-more' : 'settings'} />
+          <Icon name={open ? 'expand-more' : 'expand-less'} />
           {open ? 'Fermer' : options}
         </button>
       </div>
@@ -34,10 +34,9 @@ export default function SidePane({ head, options, children }: { head: ReactNode;
 }
 
 /**
- * Partie du panneau repliée au départ : ce qui sert de temps en temps. Elle reste comme on l'a laissée.
- * `note` : sous le titre quand c'est replié, dit ce qu'on y trouve ou ce qui est allumé.
+ * Partie d'un panneau repliée au départ : ce qui sert de temps en temps. Elle reste comme on l'a laissée.
  */
-export function PaneFold({ id, title, note, children }: { id: string; title: string; note?: string; children: ReactNode }) {
+export function PaneFold({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   const key = `pane.${id}`
   const [open, setOpen] = useState(() => localStorage.getItem(key) === '1')
   const toggle = () => {
@@ -47,10 +46,7 @@ export function PaneFold({ id, title, note, children }: { id: string; title: str
   return (
     <section className="pane-fold">
       <button className="pane-fold-title" aria-expanded={open} onClick={toggle}>
-        <span>
-          {title}
-          {note && !open && <small>{note}</small>}
-        </span>
+        {title}
         <Icon name={open ? 'expand-less' : 'expand-more'} />
       </button>
       {open && <div className="pane-fold-body">{children}</div>}

@@ -18,10 +18,10 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
   écran : Synchronisation, Sauvegarde (copie pour soi), Exporter ou partager (fichier pour d'autres), Historique, Renommer. Deux
   lignes ne doivent pas pouvoir se confondre à la lecture de leur seul titre. Supprimer un arbre se fait dans la liste des arbres (⋮).
   Le dossier où l'application enregistre ses données est en bas de Sauvegarde : personne n'en a besoin au quotidien.
-- **Panneau de l'arbre** : ce qui est toujours visible tient sans défiler à 1366 × 820 en taille « Moyen » : la personne, sa fiche, et qui voir.
-  Le reste va dans un `<PaneFold>` : « Options d'affichage » (comment l'arbre est dessiné ; le titre replié dit ce qui est allumé) ou
-  « Légende et aide ». Une nouvelle option s'ajoute là, jamais au premier niveau. Une vue passagère (cousins, tout l'arbre, pistes d'une
-  personne) a son bandeau au-dessus du dessin pour en sortir. Ce qui concerne une personne va dans ses raccourcis.
+- **Écran Arbre** : à gauche, seulement ce qui concerne la personne choisie (sa fiche, qui voir autour d'elle), sans défiler à 1366 × 820
+  en taille « Moyen ». Ce qui est général (comment l'arbre est dessiné, légende, aide) est au-dessus du dessin, à côté du zoom, dans le
+  bouton « Affichage » (`<BarPanel>`), qui compte les options allumées. Une nouvelle option s'ajoute là. Une vue passagère (cousins, tout
+  l'arbre, pistes d'une personne) a son bandeau au-dessus du dessin pour en sortir. Une action sur une personne va dans ses raccourcis.
 - **Titres** : le titre de l'écran reprend le mot de l'onglet. Un écran dont la barre d'app est une recherche passe
   quand même `title` à `<TopAppBar>` (titre caché pour les lecteurs d'écran).
   Chaque écran commence par une `<TopAppBar>` ; un écran enfant (fiche) a une flèche de retour, jamais de lien « ← Retour ».

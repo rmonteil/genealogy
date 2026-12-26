@@ -1,6 +1,7 @@
 /**
  * Onde d'appui (ripple) Material sur les boutons, liens-boutons et éléments `.ripple`.
  * Un seul écouteur délégué pour toute l'app (repris de Robliv) ; le style est dans m3.css.
+ * Pas d'onde dans un dessin (arbre, lignées) : son animation y décalerait tout sous WebKitGTK, le voile d'appui suffit.
  */
 const SELECTOR = 'button:not(:disabled), .button, .ripple'
 
@@ -10,7 +11,7 @@ export function installRipple(): void {
     (e) => {
       if (e.button !== 0) return
       const host = (e.target as Element | null)?.closest<HTMLElement>(SELECTOR)
-      if (!host || host.dataset.noRipple !== undefined) return
+      if (!host || host.closest('.tree-inner')) return
       const rect = host.getBoundingClientRect()
       const size = Math.hypot(rect.width, rect.height) * 2
       const wave = document.createElement('span')

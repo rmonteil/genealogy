@@ -34,6 +34,13 @@ export const kindLabels: Record<DocumentKind, string> = {
   texte: 'Texte ou lettre',
   autre: 'Autre',
 }
+/** noms des filtres : au pluriel, comme partout au-dessus d'une liste */
+export const kindPlurals: Record<DocumentKind, string> = {
+  photo: 'Photos',
+  acte: 'Actes',
+  texte: 'Textes et lettres',
+  autre: 'Autres',
+}
 export const kindHelp: Record<DocumentKind, string> = {
   photo: 'Photo',
   acte: 'Acte (naissance, mariage, décès…)',

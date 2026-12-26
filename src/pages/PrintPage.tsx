@@ -1,8 +1,10 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { Segmented, ViewChoice } from '../components/Choices'
+import EmptyState from '../components/EmptyState'
 import Icon from '../components/Icon'
 import MosaicPreview from '../components/print/MosaicPreview'
-import PersonSearch from '../components/PersonSearch'
+import PersonField from '../components/PersonField'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
 import { isMobile } from '../lib/api'
@@ -11,7 +13,6 @@ import { fullName } from '../lib/family'
 import { buildMosaic, defaultSize, length, mosaicSizes, READABLE_CARD, type Orientation } from '../lib/mosaic'
 import { openPdf, saveSvgPdf, shareSvgPdf } from '../lib/pdf'
 import { getTreeArrangement, type TreeArrangement } from '../lib/preferences'
-import { personTarget } from '../lib/personShortcuts'
 import { canUseDates, PRINT_SCOPES, printLayouts, usesAncestors, usesDescendants, type PrintScope } from '../lib/printScope'
 import { PAPERS, treeToSvg, type PaperSize } from '../lib/printTree'
 import { useTree } from '../lib/TreeContext'
@@ -36,24 +37,6 @@ const ARRANGEMENTS: Array<{ value: TreeArrangement; label: string }> = [
 ]
 /** générations proposées d'emblée : un arbre lisible sur quelques feuilles */
 const GENERATIONS = 4
-
-function Segmented<T extends string>({ label, options, value, onChange }: {
-  label: string
-  options: Array<{ value: T; label: string; title?: string }>
-  value: T
-  onChange: (v: T) => void
-}) {
-  return (
-    <div className="segmented" role="radiogroup" aria-label={label}>
-      {options.map((o) => (
-        <button key={o.value} role="radio" aria-checked={o.value === value} className={o.value === value ? 'on' : ''} title={o.title} onClick={() => onChange(o.value)}>
-          {o.value === value && <Icon name="check" size={18} />}
-          {o.label}
-        </button>
-      ))}
-    </div>
-  )
-}
 
 /** Impression de l'arbre ou d'une branche en PDF : sur des feuilles A4 à assembler, ou sur une seule feuille, du A4 au A0. */
 export default function PrintPage() {
@@ -146,33 +129,47 @@ export default function PrintPage() {
       <>
         <TopAppBar title="Imprimer l’arbre" backTo={`/arbre/${data.tree.id}/decouvrir`} />
         <main className="page narrow">
-          <p className="supporting-text">Ajoutez une personne à l’arbre pour pouvoir l’imprimer.</p>
+          <EmptyState icon="print" title="Cet arbre est encore vide">
+            <p>Ajoutez une personne à l’arbre pour pouvoir l’imprimer.</p>
+          </EmptyState>
         </main>
       </>
     )
   }
 
   return (
-    <>
-      <TopAppBar title="Imprimer l’arbre" backTo={`/arbre/${data.tree.id}/decouvrir`} />
-      <main className="page print-page">
-        <aside className="print-options">
-          <div className="field">
-            <span>À partir de</span>
-            <strong className="print-focus" {...personTarget(focus.id)}>{fullName(focus)}</strong>
-            <PersonSearch placeholder="Choisir quelqu’un d’autre" onPick={(id) => setParams({ p: id }, { replace: true })} />
-          </div>
-          <fieldset className="quality-picker">
-            <legend>Que faut-il imprimer ?</legend>
-            {(Object.keys(PRINT_SCOPES) as PrintScope[]).map((s) => (
-              <label key={s} className={scope === s ? 'merge-choice on' : 'merge-choice'}>
-                <input type="radio" name="scope" checked={scope === s} onChange={() => setScope(s)} />
-                <span>
-                  <strong>{PRINT_SCOPES[s].label}</strong>{'\u00a0'}: {PRINT_SCOPES[s].help}
-                </span>
-              </label>
-            ))}
-          </fieldset>
+    <main className="tree-screen">
+      <TopAppBar
+        title="Imprimer l’arbre"
+        backTo={`/arbre/${data.tree.id}/decouvrir`}
+        actions={
+          <>
+            {isMobile && (
+              <button className="tonal" onClick={() => output(false)} disabled={busy} title="Enregistrer en PDF">
+                <Icon name="save" />
+                <span className="wide-label">Enregistrer</span>
+              </button>
+            )}
+            <button className="primary" onClick={() => output(isMobile)} disabled={busy} title={`${isMobile ? 'Imprimer ou partager' : 'Enregistrer en PDF'} (${pageCount} page${pageCount > 1 ? 's' : ''})`}>
+              <Icon name="print" />
+              <span className="wide-label">{busy ? 'Création du PDF…' : isMobile ? 'Imprimer' : 'Enregistrer en PDF'}</span>
+            </button>
+          </>
+        }
+      />
+      <div className="tree-page">
+        <aside className="side-pane print-options">
+          <PersonField label="À partir de" title="Imprimer à partir de qui ?" personId={focus.id} onPick={(id) => setParams({ p: id }, { replace: true })} />
+          <ViewChoice
+            label="Que faut-il imprimer ?"
+            value={scope}
+            onChange={setScope}
+            options={(Object.keys(PRINT_SCOPES) as PrintScope[]).map((s) => ({
+              value: s,
+              label: PRINT_SCOPES[s].label,
+              help: s === scope && PRINT_SCOPES[s].help.replace(/^./, (c) => c.toUpperCase()),
+            }))}
+          />
           {usesAncestors(scope) && (
             <label className="field">
               <span>Jusqu’où remonter ?</span>
@@ -309,31 +306,23 @@ export default function PrintPage() {
               </div>
             </div>
           )}
-          <div className="print-actions">
-            {isMobile && (
-              <button className="primary" onClick={() => output(true)} disabled={busy}>
-                <Icon name="share" />
-                {busy ? 'Création du PDF…' : 'Imprimer ou partager…'}
-              </button>
-            )}
-            <button className={isMobile ? 'tonal' : 'primary'} onClick={() => output(false)} disabled={busy}>
-              <Icon name="print" />
-              {busy ? 'Création du PDF…' : `Enregistrer en PDF (${pageCount} page${pageCount > 1 ? 's' : ''})`}
-            </button>
-            {saved && !isMobile && (
-              <button className="tonal" onClick={() => openPdf(saved).catch((e: Error) => snackbar(e.message))}>
-                <Icon name="open" />
-                Ouvrir le PDF pour l’imprimer
-              </button>
-            )}
-          </div>
           <p className="supporting-text">
             {mosaic
               ? 'Au moment d’imprimer le PDF, choisissez « Taille réelle » (ou 100 %) et une seule face, pour que les feuilles se raccordent.'
               : 'Le PDF s’imprime chez vous (A4, A3) ou chez un imprimeur ou une boutique de reprographie pour les grands formats.'}
           </p>
         </aside>
-        <section className="print-preview" aria-label="Aperçu avant impression">
+        <section className="report-preview print-preview" tabIndex={0} aria-label="Aperçu avant impression">
+          {saved && !isMobile && (
+            <div className="banner print-saved" role="status">
+              <Icon name="check" />
+              <p>Le PDF est enregistré. Il reste à l’ouvrir pour l’imprimer.</p>
+              <button className="tonal" onClick={() => openPdf(saved).catch((e: Error) => snackbar(e.message))}>
+                <Icon name="open" />
+                Ouvrir le PDF
+              </button>
+            </div>
+          )}
           {mosaic && <MosaicPreview mosaic={mosaic} />}
           {single && (
             <img
@@ -344,7 +333,7 @@ export default function PrintPage() {
             />
           )}
         </section>
-      </main>
-    </>
+      </div>
+    </main>
   )
 }

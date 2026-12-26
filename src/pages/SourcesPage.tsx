@@ -2,6 +2,8 @@ import LongText from '../components/LongText'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useChangePreview } from '../components/ChangePreview'
+import { Filters } from '../components/Choices'
+import DocumentTabs from '../components/DocumentTabs'
 import Icon from '../components/Icon'
 import Modal from '../components/Modal'
 import { AiBadge, QualityBadge, refreshSources, SourceFields, sourceWhere, useSourceChange, useSources } from '../components/sources'
@@ -77,13 +79,15 @@ export default function SourcesPage() {
 
   return (
     <>
-      <TopAppBar title="Sources" backTo={`/arbre/${data.tree.id}/documents`}>
+      {/* ouvert depuis une fiche sur une source précise : la flèche y ramène */}
+      <TopAppBar title="Sources" backTo={params.get('s') ? `/arbre/${data.tree.id}/documents` : undefined}>
         <label className="search-bar">
           <Icon name="search" />
           <input type="search" placeholder="Rechercher une source" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher une source" />
         </label>
       </TopAppBar>
       <main className="page narrow sources-page">
+        <DocumentTabs value="sources" />
         {plan && plan.length > 0 && (
           <div className="card import-banner">
             <Icon name="lightbulb" size={32} />
@@ -103,14 +107,16 @@ export default function SourcesPage() {
         )}
 
         {(kinds.length > 1 || toCheck.size > 0) && (
-          <div className="chip-row filters">
-            {(['toutes', ...kinds, ...(toCheck.size > 0 ? ['ia'] : [])] as Array<SourceKind | 'toutes' | 'ia'>).map((k) => (
-              <button key={k} className={kind === k ? 'chip on' : 'chip'} onClick={() => setKind(k)} title={k === 'ia' ? 'Lectures faites par une IA, pas encore relues sur l’image' : undefined}>
-                {kind === k && <Icon name="check" size={18} />}
-                {k === 'toutes' ? `Toutes (${all?.sources.length ?? 0})` : k === 'ia' ? `Lu par l’IA, à vérifier (${toCheck.size})` : SOURCE_KINDS[k]}
-              </button>
-            ))}
-          </div>
+          <Filters
+            label="Quelles sources"
+            value={kind}
+            onChange={setKind}
+            options={[
+              { value: 'toutes', label: 'Toutes', count: all?.sources.length ?? 0 },
+              ...kinds.map((k) => ({ value: k, label: SOURCE_KINDS[k], count: (all?.sources ?? []).filter((s) => s.kind === k).length })),
+              ...(toCheck.size > 0 ? [{ value: 'ia' as const, label: 'Lu par l’IA, à vérifier', count: toCheck.size, title: 'Lectures faites par une IA, pas encore relues sur l’image' }] : []),
+            ]}
+          />
         )}
 
         {all && all.sources.length === 0 && (
@@ -181,7 +187,7 @@ export default function SourcesPage() {
       {canEdit && (
         <button className="fab" onClick={() => setEditing('new')}>
           <Icon name="add" />
-          <span>Nouvelle source</span>
+          <span>Ajouter une source</span>
         </button>
       )}
       {editing && <SourceDialog source={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}

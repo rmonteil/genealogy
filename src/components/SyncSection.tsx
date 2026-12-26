@@ -14,7 +14,7 @@ import {
 } from '../lib/sync'
 import { useTree } from '../lib/TreeContext'
 
-/** Écran Sauvegarde et partage : synchroniser l'arbre entre plusieurs ordinateurs (Google Drive ou dossier partagé). */
+/** Écran Synchronisation : partager l'arbre entre plusieurs ordinateurs (Google Drive ou dossier partagé). */
 export default function SyncSection() {
   const { data } = useTree()
   const { status, busy, refresh, syncNow } = useSync()
@@ -54,8 +54,6 @@ export default function SyncSection() {
   }
 
   return (
-    <>
-      <h2 className="section-title">Synchroniser entre ordinateurs</h2>
       <div className="settings-block stretch">
         {!link ? (
           <>
@@ -186,6 +184,5 @@ export default function SyncSection() {
         )}
         {error && <p className="error-text" role="alert">{error}</p>}
       </div>
-    </>
   )
 }

@@ -128,6 +128,13 @@ export function usePersonShortcuts(personId: string | undefined): { main: MenuIt
     addDocuments: () => actions.addDocuments(person.id),
     addRelative: (kind) => actions.addRelative(person.id, kind),
     highlight: () => actions.highlight(person.id),
+    openOn:
+      data.tree.root_person_id === person.id
+        ? undefined
+        : () =>
+            void change(`${fullName(person)} affiché à l’ouverture`, [{ op: 'set_root_person', person_id: person.id }], {
+              doneText: `${fullName(person)} s’affichera à l’ouverture de l’arbre.`,
+            }),
     searchDeath: () => actions.searchDeath(person.id),
     research: researchAvailable && !maybeLiving(person, index) ? () => actions.research(person.id) : undefined,
     remove: async () => {

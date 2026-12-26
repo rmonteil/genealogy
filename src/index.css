@@ -926,16 +926,26 @@ dialog[open] {
   padding-block: calc(8 * var(--s));
 }
 
+/* la personne choisie, sur une ligne : portrait à gauche, le reste à côté */
 .focus-summary {
   display: grid;
-  justify-items: center;
-  gap: calc(4 * var(--s));
-  text-align: center;
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-items: start;
+  align-content: center;
+  column-gap: calc(12 * var(--s));
+}
+
+.focus-summary > * {
+  grid-column: 2;
+}
+
+.focus-summary > .avatar {
+  grid-area: 1 / 1 / span 3;
+  align-self: center;
 }
 
 .focus-summary h2 {
-  font: var(--md-headline-small);
-  margin-top: calc(8 * var(--s));
+  font: var(--md-title-large);
 }
 
 .focus-summary p {
@@ -955,16 +965,6 @@ dialog[open] {
 }
 
 .hint {
-  margin: 0;
-}
-
-/* Déplier l'arbre : texte d'aide et boutons du panneau */
-.tree-unfold {
-  display: grid;
-  gap: calc(8 * var(--s));
-}
-
-.tree-unfold p {
   margin: 0;
 }
 
@@ -1084,7 +1084,24 @@ dialog[open] {
 .view-choice-mark {
   flex: none;
   display: grid;
+  place-items: center;
   width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+}
+
+/* dans le panneau « Affichage », tout part de la gauche */
+.bar-panel > button.text {
+  justify-content: flex-start;
+  padding-left: 0;
+}
+
+/* choix sans dessin, pas retenu : un rond vide, pour que tout reste aligné à gauche */
+.view-choice-mark:empty::before {
+  content: '';
+  width: calc(16 * var(--u));
+  height: calc(16 * var(--u));
+  border: 2px solid var(--md-outline);
+  border-radius: 50%;
 }
 
 /* Arbre complet vu de loin : un contour sur chaque carte, les couleurs seules se perdent à cette taille */
@@ -1192,12 +1209,6 @@ dialog[open] {
 }
 
 /* fiche choisie dans un formulaire, avec son bouton « Changer » */
-.picked-person {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: calc(8 * var(--s));
-}
 
 .tree-stage.has-axis {
   grid-template-columns: 3.75rem minmax(0, 1fr);
@@ -1233,13 +1244,123 @@ dialog[open] {
   opacity: 0.6;
 }
 
-.tree-arrangement {
+/* Panneau de l'arbre : qui voir, toujours visible ; le reste dans des parties repliées */
+.tree-choices {
   display: grid;
   gap: calc(8 * var(--s));
 }
 
-.tree-arrangement p {
+.pane-label {
   margin: 0;
+  font: var(--md-title-small);
+}
+
+.tree-choices .switch-row {
+  padding: calc(4 * var(--s)) calc(12 * var(--s));
+}
+
+.side-pane .switch-help,
+.bar-panel .switch-help {
+  display: block;
+  font: var(--md-body-small);
+  color: var(--md-on-surface-variant);
+}
+
+.pane-fold {
+  border-top: 1px solid var(--md-outline-variant);
+}
+
+.pane-fold-title {
+  justify-content: space-between;
+  gap: calc(8 * var(--s));
+  width: 100%;
+  height: auto;
+  min-height: calc(56 * var(--u));
+  padding: calc(8 * var(--s)) calc(12 * var(--s));
+  border: 0;
+  border-radius: var(--md-shape-md);
+  background: transparent;
+  color: var(--md-on-surface);
+  text-align: left;
+  white-space: normal;
+}
+
+.pane-fold-body {
+  display: grid;
+  gap: calc(12 * var(--s));
+  padding: calc(4 * var(--s)) calc(12 * var(--s)) calc(8 * var(--s));
+}
+
+/* Réglages du dessin (« Affichage »), sous leur bouton de la barre d'app */
+.bar-panel-wrap {
+  position: relative;
+}
+
+.bar-panel-wrap > .icon-button {
+  position: relative;
+}
+
+.bar-badge {
+  min-width: calc(20 * var(--u));
+  padding: 0 calc(6 * var(--u));
+  border-radius: var(--md-shape-full);
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  font: var(--md-label-medium);
+  line-height: calc(20 * var(--u));
+  text-align: center;
+}
+
+@media (max-width: 1199px) {
+  .bar-badge {
+    position: absolute;
+    top: calc(2 * var(--u));
+    right: calc(2 * var(--u));
+  }
+}
+
+.bar-panel {
+  position: absolute;
+  right: calc(4 * var(--s));
+  top: calc(100% + (4 * var(--s)));
+  z-index: 20;
+  display: grid;
+  gap: calc(12 * var(--s));
+  width: min(calc(360 * var(--u)), calc(100vw - (32 * var(--s))));
+  max-height: calc(100dvh - (96 * var(--u)));
+  overflow-y: auto;
+  padding: calc(16 * var(--s));
+  border-radius: var(--md-shape-lg);
+  background: var(--md-surface-container);
+  box-shadow: var(--md-elev-3);
+}
+
+.bar-panel p {
+  margin: 0;
+}
+
+.pane-fold-body p {
+  margin: 0;
+}
+
+.bar-panel > button,
+.pane-fold-body > button {
+  height: auto;
+  min-height: calc(48 * var(--u));
+  white-space: normal;
+}
+
+.pane-fold-body .probable-legend {
+  padding: 0;
+  background: none;
+}
+
+.pane-tips {
+  display: grid;
+  gap: calc(8 * var(--s));
+  margin: 0;
+  padding-left: 1.2em;
+  font: var(--md-body-medium);
 }
 
 /* Année approximative ou estimée, à cheval sur le bord haut de la carte (qui tombe sur l'année) */
@@ -1786,11 +1907,6 @@ dialog[open] {
   .shell .content > main.page.person-page {
     max-width: 72rem;
   }
-
-  /* l'aperçu avant impression prend la place qui reste */
-  .shell .content > main.page.print-page {
-    max-width: 96rem;
-  }
 }
 
 /* ---------- Espace de travail (trouvailles et hypothèses) ---------- */
@@ -1995,21 +2111,6 @@ dialog[open] {
   flex-wrap: wrap;
 }
 
-.ws-picked {
-  display: flex;
-  gap: calc(12 * var(--s));
-  align-items: center;
-  padding: calc(12 * var(--s)) calc(16 * var(--s));
-  border-radius: var(--md-shape-md);
-  background: var(--md-secondary-container);
-  color: var(--md-on-secondary-container);
-}
-
-.ws-picked .text {
-  flex: 1;
-  min-width: 0;
-}
-
 /* ---------- Personnes remarquables ---------- */
 
 .wiki-button {
@@ -2023,13 +2124,8 @@ dialog[open] {
   opacity: 0.8;
 }
 
-.remarkable-page .supporting-text,
-.remarkable-add {
+.remarkable-page section > .supporting-text {
   padding: 0 var(--gutter);
-}
-
-.remarkable-page .chip-row.filters {
-  padding: calc(16 * var(--s)) 0 0;
 }
 
 .remarkable-page .section-title {
@@ -2445,7 +2541,7 @@ body:has(.update-banner) .snackbar {
   }
 }
 
-.map-pane .field select {
+.side-pane .field select {
   width: 100%;
 }
 
@@ -2649,25 +2745,15 @@ body:has(.update-banner) .snackbar {
 .kin-slots {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
-  align-items: center;
+  align-items: start;
   gap: calc(8 * var(--s));
   padding: 0 var(--gutter);
 }
 
-.kin-slot {
-  display: grid;
-  gap: calc(8 * var(--s));
-  align-self: stretch;
-  align-content: start;
-}
-
-.kin-slot-label {
-  font: var(--md-label-large);
-  color: var(--md-on-surface-variant);
-}
-
-.kin-slot .list-item {
-  padding-left: 0;
+/* à mi-hauteur des deux cadres, pas de leurs titres */
+.kin-swap {
+  align-self: end;
+  margin-bottom: calc(12 * var(--s));
 }
 
 .kin-result {
@@ -2698,6 +2784,11 @@ body:has(.update-banner) .snackbar {
   gap: calc(16 * var(--s));
 }
 
+/* même écart que les colonnes dessous : chaque ancêtre commun est au-dessus de sa lignée */
+.kin-top {
+  gap: calc(16 * var(--s)) calc(32 * var(--s));
+}
+
 .kin-columns {
   display: flex;
   justify-content: center;
@@ -2725,6 +2816,7 @@ body:has(.update-banner) .snackbar {
 .kin-chip {
   position: relative;
   display: flex;
+  justify-content: flex-start;
   align-items: center;
   gap: calc(10 * var(--s));
   width: 16rem;
@@ -2760,17 +2852,6 @@ body:has(.update-banner) .snackbar {
 }
 
 /* ---------- Lignées : éventail, sablier, descendance, liste Sosa ---------- */
-
-.lineage-views {
-  display: grid;
-  gap: calc(4 * var(--s));
-}
-
-.lineage-views .list-item {
-  min-height: calc(48 * var(--u));
-  border-radius: var(--md-shape-full);
-  gap: calc(12 * var(--s));
-}
 
 .fan-chart {
   display: block;
@@ -3036,11 +3117,6 @@ body:has(.update-banner) .snackbar {
   border-top: 1px dashed var(--md-outline-variant);
 }
 
-.field-static {
-  display: grid;
-  gap: 2px;
-}
-
 /* ---------- Aperçu et historique des modifications ---------- */
 
 .visually-hidden {
@@ -3269,9 +3345,6 @@ body:has(.update-banner) .snackbar {
   display: grid;
   gap: calc(16 * var(--s));
   align-content: start;
-}
-.check-page > .segmented {
-  justify-self: start;
 }
 .check-list {
   list-style: none;
@@ -3785,7 +3858,6 @@ body:has(.update-banner) .snackbar {
   outline: none;
 }
 
-
 /* texte et boutons d'une section de fiche alignés sur son titre (titre et listes ont la marge --gutter) */
 .person-page > section > .supporting-text,
 .person-page > section > .chip-row,
@@ -3799,18 +3871,90 @@ body:has(.update-banner) .snackbar {
 }
 
 /* place pour le bouton flottant sous la fin de la liste */
-main.page:has(~ button.fab) {
+main.page:has(~ button.fab),
+main.page:has(button.fab) {
   padding-bottom: calc(104 * var(--s));
 }
 
-/* Une seule marge de lecture : dans un écran, textes et commandes commencent à --gutter du bord du contenu
-   (comme les titres de section et les listes) ; seules les cartes et bandeaux vont jusqu'au bord. */
-.page.narrow > p.supporting-text:not(.padded),
-.page.narrow > .segmented,
-.page > .chip-row.filters {
-  width: calc(100% - 2 * var(--gutter));
+/* Une seule marge de lecture : dans un écran, tout commence et finit à --gutter du bord du contenu, cartes et bandeaux compris.
+   Les titres de section, les listes et les blocs de réglages ont déjà cette marge à l'intérieur. */
+.page > :is(p, .segmented, .filters, .banner, .card, .person-field, .empty-state, .show-hidden, .quality-picker, .check-list, .source-list, .ws-list,
+  .merge-heads, .merge-table, .merge-actions, .swap, .error-text):not(.padded) {
+  width: auto;
   margin-inline: var(--gutter);
 }
+
+/* parties d'un écran (Documents et Sources, Recherches, Vérifier) : toujours en haut, à la même hauteur */
+.page > .page-tabs {
+  margin-block: calc(8 * var(--s)) calc(16 * var(--s));
+}
+
+/* les écrans rangés en grille ont déjà leur écart entre deux blocs */
+.page:is(.workspace, .check-page, .sources-page) > .page-tabs {
+  margin-bottom: 0;
+}
+
+.page:is(.workspace, .check-page, .sources-page) > .filters {
+  padding: 0;
+}
+
+/* ---------- Choisir une personne dans un écran ou un formulaire ---------- */
+
+.person-field {
+  container-type: inline-size;
+  display: grid;
+  gap: calc(6 * var(--s));
+  min-width: 0;
+}
+
+.person-field-label {
+  font: var(--md-title-small);
+}
+
+.person-field-box {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--md-shape-md);
+  background: var(--md-surface);
+}
+
+.person-field-box > .list-item {
+  flex: 1;
+  min-width: 0;
+  border-radius: var(--md-shape-md);
+  padding-inline: calc(12 * var(--s));
+  gap: calc(12 * var(--s));
+}
+
+/* jamais de nom coupé */
+.person-field-box .headline {
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+
+.person-field-change {
+  flex: none;
+  font: var(--md-label-large);
+  color: var(--md-primary);
+}
+
+/* place étroite : « Changer » passe sous le nom, qui garde toute la largeur */
+@container (max-width: 22rem) {
+  .person-field-box > .list-item {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .person-field-box .text {
+    flex-basis: calc(100% - (48 * var(--u)) - (12 * var(--s)));
+  }
+
+  .person-field-change {
+    margin-left: calc((48 * var(--u)) + (12 * var(--s)));
+  }
+}
+
 
 /* écran Arbre : arbre ouvert et retour vers « Mes arbres » (quand il y en a plusieurs) */
 .tree-switch {
@@ -3974,18 +4118,6 @@ main.page:has(~ button.fab) {
   color: var(--md-on-tertiary-container);
 }
 
-.tree-leads {
-  display: grid;
-  gap: calc(8 * var(--s));
-  padding: calc(12 * var(--s));
-  border-radius: var(--md-shape-md);
-  background: var(--md-surface-container-low);
-}
-
-.tree-leads p {
-  margin: 0;
-}
-
 .lead-sheet p,
 .lead-sheet .facts {
   margin: 0;
@@ -4089,7 +4221,7 @@ main.page:has(~ button.fab) {
   }
 }
 
-/* Bilan de « Mettre à jour cet arbre » (Sauvegarde et partage) */
+/* Bilan de « Reprendre une sauvegarde dans cet arbre » (Sauvegarde) */
 .update-report {
   display: grid;
   gap: calc(8 * var(--s));
@@ -4140,10 +4272,8 @@ main.page:has(~ button.fab) {
   min-width: 0;
 }
 .branch-page .section-title {
+  padding-inline: 0;
   margin-top: 0;
-}
-.branch-person {
-  padding-left: 0;
 }
 .branch-total {
   margin: 0;

@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { Segmented } from '../components/Choices'
 import Icon from '../components/Icon'
+import type { IconName } from '../components/icons'
 import TextSizePicker from '../components/TextSizePicker'
+import RenameTreeDialog from '../components/RenameTreeDialog'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
-import { appInfo, isMobile, isSite, openDataFolder } from '../lib/api'
+import { appInfo, isMobile, isSite } from '../lib/api'
 import { siteBundle } from '../lib/site'
+import { isDriveLink, syncAvailable, useSync, type SyncStatus } from '../lib/sync'
+import { useTree } from '../lib/TreeContext'
 import { checkErrorMessage, useUpdates } from '../lib/updates'
 import { getStrongContrast, getTheme, setStrongContrast, setTheme, type Theme } from '../lib/preferences'
 
@@ -28,7 +33,7 @@ export default function SettingsPage() {
       snackbar(checkErrorMessage(e, isMobile))
     }
   }
-  const [info, setInfo] = useState<{ data_dir: string; version: string } | null>(null)
+  const [info, setInfo] = useState<{ version: string } | null>(null)
   useEffect(() => {
     if (!isSite) appInfo().then(setInfo).catch(() => {})
   }, [])
@@ -48,14 +53,7 @@ export default function SettingsPage() {
             {!isMobile && !isSite && ' Au clavier : Ctrl et «\u00a0+\u00a0», ou Ctrl et «\u00a0−\u00a0».'}
           </p>
           <p>Couleurs</p>
-          <div className="segmented" role="radiogroup" aria-label="Couleurs">
-            {THEMES.map((t) => (
-              <button key={t.value} role="radio" aria-checked={theme === t.value} className={theme === t.value ? 'on' : ''} onClick={() => { setTheme(t.value); setThemeState(t.value) }}>
-                {theme === t.value && <Icon name="check" size={18} />}
-                {t.label}
-              </button>
-            ))}
-          </div>
+          <Segmented label="Couleurs" options={THEMES} value={theme} onChange={(t) => { setTheme(t); setThemeState(t) }} />
           <label className="switch-row">
             <span>
               Contraste renforcé
@@ -65,33 +63,7 @@ export default function SettingsPage() {
           </label>
         </div>
 
-        {treeId && !isSite && (
-          <>
-            <h2 className="section-title">Cet arbre</h2>
-            <ul className="list">
-              <li>
-                <Link to={`/arbre/${treeId}/sauvegarde`} className="list-item ripple">
-                  <span className="list-icon"><Icon name="save" /></span>
-                  <span className="text">
-                    <span className="headline">Sauvegarde et partage</span>
-                    <span className="supporting">Copie sur clé USB, GEDCOM, site familial, synchronisation entre ordinateurs</span>
-                  </span>
-                  <Icon name="chevron-right" />
-                </Link>
-              </li>
-              <li>
-                <Link to={`/arbre/${treeId}/historique`} className="list-item ripple">
-                  <span className="list-icon"><Icon name="history" /></span>
-                  <span className="text">
-                    <span className="headline">Historique des modifications</span>
-                    <span className="supporting">Revoir et annuler les changements faits dans l’arbre</span>
-                  </span>
-                  <Icon name="chevron-right" />
-                </Link>
-              </li>
-            </ul>
-          </>
-        )}
+        {treeId && !isSite && <ThisTree />}
         {isSite ? (
           <SiteAbout />
         ) : (
@@ -102,22 +74,12 @@ export default function SettingsPage() {
             <Link to="/" className="list-item ripple">
               <span className="list-icon"><Icon name="tree" /></span>
               <span className="text">
-                <span className="headline">Mes arbres</span>
-                <span className="supporting">Changer d’arbre ou en créer un autre</span>
+                <span className="headline">Ouvrir un autre arbre</span>
+                <span className="supporting">Choisir, créer, importer ou supprimer un arbre</span>
               </span>
+              <Icon name="chevron-right" />
             </Link>
           </li>
-          {!isMobile && (
-            <li>
-              <button className="list-item ripple" onClick={() => openDataFolder().catch((e: Error) => snackbar(e.message))}>
-                <span className="list-icon"><Icon name="folder" /></span>
-                <span className="text">
-                  <span className="headline">Dossier des données</span>
-                  <span className="supporting">{info?.data_dir ?? 'Là où l’arbre et les documents sont enregistrés'}</span>
-                </span>
-              </button>
-            </li>
-          )}
           <li>
             <button className="list-item ripple" onClick={searchUpdate} disabled={checking}>
               <span className="list-icon"><Icon name="download" /></span>
@@ -132,6 +94,55 @@ export default function SettingsPage() {
         </>
         )}
       </main>
+    </>
+  )
+}
+
+/** « Google Drive, avec Ordinateur du salon » : l'état se lit sans ouvrir l'écran. */
+function syncText(status: SyncStatus | null): string {
+  if (!status?.link) return 'Retrouver le même arbre sur un autre ordinateur, par Google Drive ou un dossier partagé'
+  const where = isDriveLink(status.link) ? 'Google Drive' : 'Dossier partagé'
+  if (!status.reachable) return `${where} : interrompue, à vérifier`
+  return status.devices.length ? `${where}, avec ${status.devices.join(', ')}` : `${where} : active`
+}
+
+/** L'arbre ouvert : une ligne par chose à faire, une seule chose par écran. */
+function ThisTree() {
+  const { data } = useTree()
+  const { status } = useSync()
+  const [renaming, setRenaming] = useState(false)
+  const rows: Array<{ to: string; icon: IconName; title: string; help: string } | false> = [
+    syncAvailable && { to: 'synchronisation', icon: 'sync', title: 'Synchronisation', help: syncText(status) },
+    { to: 'sauvegarde', icon: 'save', title: 'Sauvegarde', help: 'Garder une copie complète à l’abri, ou en reprendre une' },
+    { to: 'envoyer', icon: 'share', title: 'Exporter ou partager', help: 'Pour Geneanet, pour un site familial, ou pour un proche' },
+    { to: 'historique', icon: 'history', title: 'Historique des modifications', help: 'Revoir et annuler les changements faits dans l’arbre' },
+  ]
+  return (
+    <>
+      <h2 className="section-title">{data.tree.name}</h2>
+      <ul className="list">
+        {rows.map((r) => r && (
+          <li key={r.to}>
+            <Link to={`/arbre/${data.tree.id}/${r.to}`} className="list-item ripple">
+              <span className="list-icon"><Icon name={r.icon} /></span>
+              <span className="text">
+                <span className="headline">{r.title}</span>
+                <span className="supporting">{r.help}</span>
+              </span>
+              <Icon name="chevron-right" />
+            </Link>
+          </li>
+        ))}
+        <li>
+          <button className="list-item ripple" onClick={() => setRenaming(true)}>
+            <span className="list-icon"><Icon name="edit" /></span>
+            <span className="text">
+              <span className="headline">Renommer l’arbre</span>
+            </span>
+          </button>
+        </li>
+      </ul>
+      {renaming && <RenameTreeDialog onClose={() => setRenaming(false)} />}
     </>
   )
 }

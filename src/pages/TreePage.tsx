@@ -2,6 +2,8 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import AddRelativeDialog from '../components/AddRelativeDialog'
 import Avatar from '../components/Avatar'
+import BarPanel from '../components/BarPanel'
+import { Segmented, ViewChoice } from '../components/Choices'
 import Icon from '../components/Icon'
 import { LEAD_HELP, LeadCard, LeadChip, LeadDialog, LeadListDialog, LeadTag, useLeads } from '../components/leads'
 import type { IconName } from '../components/icons'
@@ -10,10 +12,11 @@ import PersonForm, { emptyPerson } from '../components/PersonForm'
 import PersonSearch from '../components/PersonSearch'
 import ProbableLegend from '../components/ProbableLegend'
 import { useProbable } from '../components/sources'
-import SidePane, { drawingWidth, isSmallScreen } from '../components/SidePane'
+import SidePane, { PaneFold, drawingWidth, isSmallScreen } from '../components/SidePane'
 import TimeAxis, { TimeLines } from '../components/TimeAxis'
 import TopAppBar from '../components/TopAppBar'
 import VisitedTrail from '../components/VisitedTrail'
+import ZoomActions from '../components/ZoomActions'
 import { useChangePreview } from '../components/ChangePreview'
 import { birthYears } from '../lib/birthYears'
 import { factsOf, type CardFact } from '../lib/cardFacts'
@@ -73,7 +76,7 @@ function countSiblings(index: FamilyIndex, id: string): string {
   const all = siblings(index, id)
   const people = (half: boolean) => all.filter((s) => isHalfSibling(index, id, s) === half).map((s) => index.byId.get(s)!)
   const known = [...some(people(false), 'frère', 'sœur'), ...some(people(true), 'demi-frère', 'demi-sœur')]
-  return known.length ? `${known.join(', ')}.` : 'Aucun connu pour cette personne.'
+  return known.length ? known.join(', ') : 'Aucun connu pour cette personne'
 }
 
 const ARRANGEMENTS: Array<{ value: TreeArrangement; label: string }> = [
@@ -100,7 +103,6 @@ const placeholderIcon: Record<PlaceholderKind, IconName> = {
 
 export default function TreePage() {
   const { data, index, canEdit, documentsOf } = useTree()
-  const { change } = useChangePreview()
   const probable = useProbable()
   const [params] = useSearchParams()
   const navigate = useNavigate()
@@ -467,6 +469,14 @@ export default function TreePage() {
 
   const firstName = focus.first_names.split(' ')[0]
   const docCount = documentsOf(focus.id).length
+  /** options allumées, comptées sur le bouton « Affichage » : on sait pourquoi l'arbre a changé d'aspect */
+  const activeOptions = [
+    shownFacts.places && 'lieux',
+    shownFacts.trades && 'métiers',
+    treeView === 'lignee' && showLeads && !onlyHers && allLeads.length > 0 && 'pistes',
+    byDates && 'dates',
+    treeView === 'lignee' && unfoldAll && 'tout déplié',
+  ].filter((o) => o !== false)
   const drawnLeads = new Set([...layout.nodes, ...layout.edges].flatMap((x) => x.lead ?? [])).size
 
   return (
@@ -475,234 +485,101 @@ export default function TreePage() {
         title="Arbre"
         actions={
           <>
-            <button className="icon-button" onClick={() => zoomAt(zoom / 1.2)} aria-label="Dézoomer" title="Dézoomer (Ctrl + molette)">
-              <Icon name="zoom-out" />
-            </button>
-            <button className="icon-button" onClick={() => zoomAt(zoom * 1.2)} aria-label="Zoomer" title="Zoomer (Ctrl + molette)">
-              <Icon name="zoom-in" />
-            </button>
-            <span className="zoom-level" aria-live="polite">{Math.round(zoom * 100)} %</span>
-            <button className="icon-button" onClick={showAll} aria-label="Vue d’ensemble" title="Réduire pour voir tout le dessin">
-              <Icon name="fit-screen" />
-              <span className="bar-label-wide">Vue d’ensemble</span>
-            </button>
-            <button className="icon-button" onClick={() => { resetZoom(); setRecenter((r) => r + 1) }} aria-label="Recentrer" title="Recentrer">
-              <Icon name="focus" />
-              <span className="bar-label-wide">Recentrer</span>
-            </button>
-          </>
-        }
-      >
-        <PersonSearch onPick={setFocus} />
-      </TopAppBar>
-
-      <div className="tree-page">
-        <SidePane options="Affichage" head={<>
-          {treeCount > 1 && (
-            <Link to="/" className="tree-switch" title="Changer d’arbre">
-              <Icon name="tree" size={20} />
-              <span className="tree-switch-name">{data.tree.name}</span>
-              <span className="tree-switch-action">Changer</span>
-            </Link>
-          )}
-          <div className="focus-summary" {...personTarget(focus.id)}>
-            <Avatar person={focus} size={112} />
-            <h2>{fullName(focus)}</h2>
-            {lifeSpan(focus) && <p className="supporting-text">{lifeSpan(focus)}</p>}
-            {focus.birth_place && <p className="supporting-text">Naissance : {focus.birth_place}</p>}
-            {probable.has(focus.id) && <span className="probable-tag" title={PROBABLE_HELP}>Probable</span>}
-          </div>
-          <Link className="button primary" to={`/arbre/${data.tree.id}/personne/${focus.id}`}>
-            <Icon name="person" />
-            Voir sa fiche
-            {docCount > 0 && <span className="count">· {docCount} document{docCount > 1 ? 's' : ''}</span>}
-          </Link>
-          </>}>
-          {canEdit && data.tree.root_person_id !== focus.id && (
-            <button
-              className="text"
-              onClick={() =>
-                change(`${fullName(focus)} affiché à l’ouverture`, [{ op: 'set_root_person', person_id: focus.id }], {
-                  doneText: `${fullName(focus)} s’affichera à l’ouverture de l’arbre.`,
-                })
-              }
-            >
-              <Icon name="home" />
-              Afficher à l’ouverture
-            </button>
-          )}
-
-          <div className="tree-arrangement">
-            <p className="supporting-text" id="view-label">Montrer</p>
-            <div className="view-choice" role="radiogroup" aria-labelledby="view-label">
-              {([
-                { value: 'lignee', label: 'Ancêtres et descendants' },
-                { value: 'cousins', label: 'Oncles, tantes et cousins', help: near.uncles.length ? countRelatives(near) : 'Aucun connu pour cette personne' },
-                { value: 'complet', label: 'Voir l’arbre complet', help: `${data.persons.length.toLocaleString('fr-FR')} personne${data.persons.length > 1 ? 's' : ''}` },
-              ] as Array<{ value: TreeView; label: string; help?: string }>).map((v) => (
-                <button
-                  key={v.value}
-                  role="radio"
-                  aria-checked={treeView === v.value}
-                  className={treeView === v.value ? 'on' : ''}
-                  disabled={v.value === 'cousins' && near.uncles.length === 0}
-                  onClick={() => treeView !== v.value && showView(v.value)}
-                >
-                  <span className="view-choice-mark">{treeView === v.value && <Icon name="check" size={20} />}</span>
-                  <span>
-                    {v.label}
-                    {v.help && <small>{v.help}</small>}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {treeView !== 'complet' && (
-            <div className="tree-leads">
-              <label className="switch-row">
-                <span>Afficher ses frères et sœurs</span>
-                <input type="checkbox" role="switch" className="switch" checked={withSiblings} onChange={(e) => toggleSiblings(e.target.checked)} />
-              </label>
-              <p className="supporting-text">
-                {firstName || fullName(focus)} : {countSiblings(index, focus.id)}
-              </p>
-            </div>
-          )}
-
-          {treeView === 'lignee' && <div className="tree-arrangement">
-            <p className="supporting-text" id="arrangement-label">Ranger l’arbre par</p>
-            <div className="segmented" role="radiogroup" aria-labelledby="arrangement-label">
-              {ARRANGEMENTS.map((a) => (
-                <button
-                  key={a.value}
-                  role="radio"
-                  aria-checked={arrangement === a.value}
-                  className={arrangement === a.value ? 'on' : ''}
-                  onClick={() => {
-                    setTreeArrangement(a.value)
-                    setArrangement(a.value)
-                  }}
-                >
-                  {arrangement === a.value && <Icon name="check" size={18} />}
-                  {a.label}
-                </button>
-              ))}
-            </div>
-            {scale && (
-              <p className="supporting-text">
-                Plus une carte est haute, plus la naissance est ancienne.
-                {layout.nodes.some((n) => n.dating?.kind === 'estimated') &&
-                  ' Une année suivie d’un « ? » est estimée d’après la famille.'}
-              </p>
-            )}
-            {byDates && !scale && (
-              <p className="supporting-text">Aucune date dans cette famille : l’arbre reste rangé par générations.</p>
-            )}
-            {oldest && !oldest.isFocus && (
-              <button className="text" onClick={() => goTo(oldest)}>
-                <Icon name="expand-less" />
-                Aller au plus ancien ({yearOf(index.byId.get(oldest.personId!)!.birth_date)})
-              </button>
-            )}
-          </div>}
-
-          <div className="tree-leads">
+            <ZoomActions
+              zoom={zoom}
+              onOut={() => zoomAt(zoom / 1.2)}
+              onIn={() => zoomAt(zoom * 1.2)}
+              onAll={showAll}
+              onCenter={() => { resetZoom(); setRecenter((r) => r + 1) }}
+            />
+            <BarPanel label="Affichage" icon="tune" active={activeOptions}>
             <label className="switch-row">
-              <span>Afficher les lieux</span>
+              <span>
+                Lieux
+                <small className="switch-help">
+                  {shownFacts.places ? '« Enfants » : où ses enfants sont nés, donc où la personne a sans doute vécu' : 'Naissance, mariage, décès, lieux de vie'}
+                </small>
+              </span>
               <input type="checkbox" role="switch" className="switch" checked={shownFacts.places} onChange={(e) => toggleFacts({ places: e.target.checked })} />
             </label>
-            <p className="supporting-text">
-              {shownFacts.places
-                ? '« Enfants » : où ses enfants sont nés, donc où la personne a sans doute vécu.'
-                : 'Naissance, mariage, décès et lieux de vie.'}
-            </p>
             <label className="switch-row">
-              <span>Afficher les métiers</span>
+              <span>Métiers</span>
               <input type="checkbox" role="switch" className="switch" checked={shownFacts.trades} onChange={(e) => toggleFacts({ trades: e.target.checked })} />
             </label>
             {cards && detail !== 'full' && (
+              <button className="tonal" onClick={() => { resetZoom(); setRecenter((r) => r + 1) }}>
+                <Icon name="zoom-in" />
+                Agrandir pour les lire
+              </button>
+            )}
+
+            {treeView !== 'lignee' && (
+              <p className="supporting-text">Les pistes et le rangement par dates sont dans « Ancêtres et descendants ».</p>
+            )}
+            {allLeads.length > 0 && treeView === 'lignee' && (
               <>
-                <p className="supporting-text">L’arbre est trop petit pour les lire.</p>
-                <button className="tonal" onClick={() => { resetZoom(); setRecenter((r) => r + 1) }}>
-                  <Icon name="zoom-in" />
-                  Agrandir pour lire
+                <label className="switch-row">
+                  <span>
+                    Pistes
+                    <small className="switch-help">
+                      {!showLeads || onlyHers
+                        ? 'Des personnes possibles, pas encore prouvées'
+                        : `${drawnLeads || 'Aucune'} autour de ${firstName || fullName(focus)}, ${allLeads.length} dans l’arbre`}
+                    </small>
+                  </span>
+                  <input type="checkbox" role="switch" className="switch" checked={showLeads && !onlyHers} onChange={(e) => toggleLeads(e.target.checked)} />
+                </label>
+                <button className="text" onClick={() => setListing(true)}>
+                  <Icon name="lightbulb" />
+                  Liste des pistes ({allLeads.length})
                 </button>
               </>
             )}
-          </div>
 
-          {allLeads.length > 0 && treeView === 'lignee' && (
-            <div className="tree-leads">
-              {onlyHers ? (
-                <>
-                  <p>
-                    <strong>{leads.length > 0 ? `Pistes de ${fullName(focus)}` : `Aucune piste pour ${fullName(focus)}`}</strong>
-                  </p>
-                  <button className="tonal" onClick={() => toggleLeads(false)}>
-                    <Icon name="visibility-off" />
-                    Masquer {leads.length > 1 ? 'ses pistes' : leads.length ? 'sa piste' : 'les pistes'}
-                  </button>
-                  {allLeads.length > leads.length && (
-                    <button className="text" onClick={() => toggleLeads(true)}>
-                      <Icon name="lightbulb" />
-                      Voir toutes les pistes ({allLeads.length})
-                    </button>
-                  )}
-                </>
-              ) : (
-                <>
-                  <label className="switch-row">
-                    <span>Afficher les pistes</span>
-                    <input type="checkbox" role="switch" className="switch" checked={showLeads} onChange={(e) => toggleLeads(e.target.checked)} />
-                  </label>
+            {treeView === 'lignee' && (
+              <>
+                <p className="pane-label">Ranger par</p>
+                <Segmented
+                  label="Ranger par"
+                  options={ARRANGEMENTS}
+                  value={arrangement}
+                  onChange={(a) => {
+                    setTreeArrangement(a)
+                    setArrangement(a)
+                  }}
+                />
+                {scale && (
                   <p className="supporting-text">
-                    {!showLeads
-                      ? 'Des personnes possibles, pas encore prouvées.'
-                      : drawnLeads > 0
-                        ? `${drawnLeads} autour de ${fullName(focus)}, sur ${allLeads.length} dans l’arbre.`
-                        : `Aucune autour de ${fullName(focus)}, mais ${allLeads.length} dans l’arbre.`}
+                    Plus une carte est haute, plus la naissance est ancienne.
+                    {layout.nodes.some((n) => n.dating?.kind === 'estimated') &&
+                      ' Une année suivie d’un « ? » est estimée d’après la famille.'}
                   </p>
-                  <button className="text" onClick={() => setListing(true)}>
-                    <Icon name="lightbulb" />
-                    Liste des pistes ({allLeads.length})
+                )}
+                {byDates && !scale && (
+                  <p className="supporting-text">Aucune date dans cette famille : l’arbre reste rangé par générations.</p>
+                )}
+                {oldest && !oldest.isFocus && (
+                  <button className="text" onClick={() => goTo(oldest)}>
+                    <Icon name="expand-less" />
+                    Aller au plus ancien ({yearOf(index.byId.get(oldest.personId!)!.birth_date)})
                   </button>
-                </>
-              )}
-              {drawnLeads > 0 && (
-                <p className="probable-legend-row" title={LEAD_HELP}>
-                  <span className="legend-swatch lead" aria-hidden />
-                  <span>
-                    <LeadTag /> pas prouvée, pas comptée dans l’arbre
-                  </span>
-                </p>
-              )}
-            </div>
-          )}
-
-          <div className="tree-unfold">
-            <p className="supporting-text">
-              {layout.persons} personne{layout.persons > 1 ? 's' : ''} affichée{layout.persons > 1 ? 's' : ''}, sur{' '}
-              {layout.generations} génération{layout.generations > 1 ? 's' : ''}.
-              {treeView === 'cousins' && ' Ses parents et grands-parents montrent le lien entre eux.'}
-              {layout.titles && ` L’arbre est rangé en ${layout.titles.length} familles : « Suite de sa famille » mène de l’une à l’autre.`}
-              {treeView !== 'lignee' && ' Le classement par dates et les pistes sont dans « Ancêtres et descendants ».'}
-              {folded > 0 && !unfoldAll && ' Touchez une flèche au bord de l’arbre pour déplier une branche.'}
-            </p>
-            {treeView === 'lignee' && (unfoldAll || expanded.size > 0) ? (
-              <button
-                className="tonal"
-                onClick={() => {
-                  setUnfoldAll(false)
-                  setExpanded(new Set())
-                  resetZoom()
-                  setRecenter((r) => r + 1)
-                }}
-              >
-                <Icon name="unfold-less" />
-                Replier l’arbre
-              </button>
-            ) : null}
+                )}
+                {(unfoldAll || expanded.size > 0) && (
+                  <button
+                    className="tonal"
+                    onClick={() => {
+                      setUnfoldAll(false)
+                      setExpanded(new Set())
+                      resetZoom()
+                      setRecenter((r) => r + 1)
+                    }}
+                  >
+                    <Icon name="unfold-less" />
+                    Replier les branches
+                  </button>
+                )}
+              </>
+            )}
             {!unfoldAll && folded > 0 && (
               <button
                 className="tonal"
@@ -712,23 +589,87 @@ export default function TreePage() {
                 }}
               >
                 <Icon name="unfold-more" />
-                Tout déplier ({folded} de plus)
+                Déplier toutes les branches ({folded})
               </button>
             )}
-          </div>
-          <ProbableLegend count={probable.size} />
-          {layout?.edges.some((e) => e.second) && (
-            <div className="probable-legend">
+          <PaneFold id="aide" title="Légende et aide">
+            <ProbableLegend count={probable.size} />
+            {drawnLeads > 0 && (
+              <p className="probable-legend-row" title={LEAD_HELP}>
+                <span className="legend-swatch lead" aria-hidden />
+                <span>
+                  <LeadTag /> pas prouvée, pas comptée dans l’arbre
+                </span>
+              </p>
+            )}
+            {layout.edges.some((e) => e.second) && (
               <p className="probable-legend-row">
                 <span className="legend-swatch second" aria-hidden />
                 <span>Lien vers une personne déjà dessinée ailleurs (souvent un mariage entre cousins)</span>
               </p>
-            </div>
+            )}
+            <ul className="pane-tips">
+              <li>Touchez une personne pour afficher sa famille.</li>
+              {folded > 0 && !unfoldAll && <li>Touchez une flèche au bord de l’arbre pour déplier une branche.</li>}
+              {layout.titles && <li>L’arbre est rangé en {layout.titles.length} familles : « Suite de sa famille » mène de l’une à l’autre.</li>}
+              {treeView === 'cousins' && <li>Ses parents et grands-parents montrent le lien entre eux.</li>}
+              <li>Faites glisser pour vous déplacer. Pour zoomer : pincez avec deux doigts, ou Ctrl + molette.</li>
+              <li>Clic droit sur une personne, ou appui long avec le doigt : ses raccourcis.</li>
+            </ul>
+            <p className="supporting-text">
+              {layout.persons} personne{layout.persons > 1 ? 's' : ''} affichée{layout.persons > 1 ? 's' : ''}, sur{' '}
+              {layout.generations} génération{layout.generations > 1 ? 's' : ''}.
+            </p>
+          </PaneFold>
+            </BarPanel>
+          </>
+        }
+      >
+        <PersonSearch onPick={setFocus} />
+      </TopAppBar>
+
+      <div className="tree-page">
+        <SidePane options="Qui voir" head={<>
+          {treeCount > 1 && (
+            <Link to="/" className="tree-switch" title="Changer d’arbre">
+              <Icon name="tree" size={20} />
+              <span className="tree-switch-name">{data.tree.name}</span>
+              <span className="tree-switch-action">Changer</span>
+            </Link>
           )}
-          <p className="supporting-text hint">
-            Touchez une personne pour afficher sa famille. Faites glisser pour vous déplacer. Pour zoomer : pincez avec deux
-            doigts, ou Ctrl + molette. Clic droit sur une personne, ou appui long avec le doigt : ses raccourcis.
-          </p>
+          <div className="focus-summary" {...personTarget(focus.id)}>
+            <Avatar person={focus} size={64} />
+            <h2>{fullName(focus)}</h2>
+            {lifeSpan(focus) && <p className="supporting-text">{lifeSpan(focus)}</p>}
+            {probable.has(focus.id) && <span className="probable-tag" title={PROBABLE_HELP}>Probable</span>}
+          </div>
+          <Link className="button primary" to={`/arbre/${data.tree.id}/personne/${focus.id}`}>
+            <Icon name="person" />
+            Voir sa fiche
+            {docCount > 0 && <span className="count">· {docCount} document{docCount > 1 ? 's' : ''}</span>}
+          </Link>
+          </>}>
+          <div className="tree-choices">
+            <ViewChoice
+              label="Qui voir dans l’arbre"
+              value={treeView}
+              onChange={showView}
+              options={[
+                { value: 'lignee', label: 'Ancêtres et descendants' },
+                { value: 'cousins', label: 'Oncles, tantes et cousins', help: near.uncles.length ? countRelatives(near) : 'Aucun connu pour cette personne', disabled: near.uncles.length === 0 },
+                { value: 'complet', label: 'Tout l’arbre', help: `${data.persons.length.toLocaleString('fr-FR')} personne${data.persons.length > 1 ? 's' : ''}` },
+              ]}
+            />
+            {treeView !== 'complet' && (
+              <label className="switch-row">
+                <span>
+                  Ses frères et sœurs
+                  <small className="switch-help">{countSiblings(index, focus.id)}</small>
+                </span>
+                <input type="checkbox" role="switch" className="switch" checked={withSiblings} onChange={(e) => toggleSiblings(e.target.checked)} />
+              </label>
+            )}
+          </div>
         </SidePane>
 
         <div className={`tree-stage${scale ? ' has-axis' : ''}`}>
@@ -736,7 +677,7 @@ export default function TreePage() {
             {treeView !== 'lignee' && (
               <div className="view-bar">
                 <p>
-                  <strong>{treeView === 'complet' ? 'Arbre complet' : `Oncles, tantes et cousins de ${firstName || fullName(focus)}`}</strong>
+                  <strong>{treeView === 'complet' ? 'Tout l’arbre' : `Oncles, tantes et cousins de ${firstName || fullName(focus)}`}</strong>
                   {treeView === 'complet' && detail === 'dot' && <span>Touchez une famille pour l’agrandir.</span>}
                 </p>
                 {treeView === 'complet' && detail === 'dot' && (
@@ -748,6 +689,17 @@ export default function TreePage() {
                 <button className="text" onClick={() => showView('lignee')}>
                   <Icon name="close" />
                   <span>Quitter<span className="view-bar-more"> cette vue</span></span>
+                </button>
+              </div>
+            )}
+            {onlyHers && treeView === 'lignee' && (
+              <div className="view-bar">
+                <p>
+                  <strong>{leads.length > 0 ? `Pistes de ${firstName || fullName(focus)}` : `Aucune piste pour ${firstName || fullName(focus)}`}</strong>
+                </p>
+                <button className="text" onClick={() => toggleLeads(false)}>
+                  <Icon name="close" />
+                  Masquer
                 </button>
               </div>
             )}

@@ -12,7 +12,7 @@ On peut fabriquer une archive à la main (ou avec un script) : seul `arbre.json`
 identifiants sont régénérés. Ceux des personnes sont retenus s’ils ont la forme d’un UUID : un script qui redonne le même UUID à
 la même personne permet de la reconnaître à la mise à jour suivante, quoi qu’il ait corrigé sur sa fiche.
 
-**Mettre à jour un arbre existant** (*Sauvegarde et partage › Mettre à jour cet arbre*, `src-tauri/src/update.rs`) : la même archive peut aussi entrer dans un arbre déjà ouvert. Les personnes sont reconnues par leurs identifiants, puis par prénoms, noms, dates, notes identiques, puis par leurs proches déjà reconnus ; les sources par titre, cote et adresse ; les documents par leur contenu (sans la marque de provenance APP11 des JPEG), le titre départageant deux documents de même image ; les citations par source, personne, événement et page. Ce qui manque est ajouté, les champs vides ou moins précis sont complétés, rien n’est supprimé ; le tout passe par l’aperçu et l’historique (docs/HISTORIQUE.md). Une archive sans
+**Mettre à jour un arbre existant** (*Réglages › Sauvegarde › Reprendre une sauvegarde dans cet arbre*, `src-tauri/src/update.rs`) : la même archive peut aussi entrer dans un arbre déjà ouvert. Les personnes sont reconnues par leurs identifiants, puis par prénoms, noms, dates, notes identiques, puis par leurs proches déjà reconnus ; les sources par titre, cote et adresse ; les documents par leur contenu (sans la marque de provenance APP11 des JPEG), le titre départageant deux documents de même image ; les citations par source, personne, événement et page. Ce qui manque est ajouté, les champs vides ou moins précis sont complétés, rien n’est supprimé ; le tout passe par l’aperçu et l’historique (docs/HISTORIQUE.md). Une archive sans
 `arbre.json` est lue à partir du premier fichier `.ged` qu’elle contient.
 
 ## `arbre.json`
@@ -139,7 +139,7 @@ L’écran *Recherches* : ce qui n’est pas encore rangé dans l’arbre. Absen
 
 Une piste s’affiche dans l’arbre si son hypothèse est `ouverte` et désigne une place précise (`person_id` et une `relation`
 autre que `autre`) ; `notes` dit alors ce qu’il manque pour la prouver. Des identifiants stables (UUID) d’une sauvegarde à
-l’autre évitent que « Mettre à jour cet arbre » propose deux fois la même piste ; une piste écartée ou confirmée ici le reste.
+l’autre évitent que reprendre une sauvegarde propose deux fois la même piste ; une piste écartée ou confirmée ici le reste.
 
 ### Sources structurées (`sources`, facultatif)
 

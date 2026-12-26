@@ -15,7 +15,7 @@ l'APK de la version suivante par-dessus : les données sont gardées, à conditi
 
 - Pas de mises à jour intégrées (le module de mises à jour n'existe que sur ordinateur : dépendances
   `cfg(not(android/ios))` dans `Cargo.toml`, capacité `capabilities/desktop.json`, `isMobile` côté interface).
-- Pas de « Dossier des données » ni de synchronisation par dossier partagé : Android ne donne pas accès à un dossier libre.
+- Pas de bouton pour ouvrir le dossier des données, ni de synchronisation par dossier partagé : Android ne donne pas accès à un dossier libre.
   Pour passer un arbre de l'ordinateur au téléphone : sauvegarde .zip, puis « Importer un fichier » sur le téléphone.
 - Les fenêtres « Enregistrer » et « Ouvrir » d'Android renvoient des adresses `content://…` : `src-tauri/src/files.rs`
   passe par un fichier temporaire et le module fs de Tauri (sauvegarde, GEDCOM, site familial, copie d'un document, import).

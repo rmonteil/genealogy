@@ -10,7 +10,7 @@ sorties ; ne pas les y ajouter. Un test par sortie le vérifie.
 
 ## Site familial en lecture seule
 
-Écran **Sauvegarde et partage › Exporter ou partager** (voir « Exporter tout l'arbre ou une branche » plus bas ; module `src-tauri/src/site.rs`).
+Écran **Réglages › Exporter ou partager** (voir « Exporter tout l'arbre ou une branche » plus bas ; module `src-tauri/src/site.rs`).
 
 Le `.zip` contient un dossier `<nom de l'arbre>/` avec :
 
@@ -66,13 +66,13 @@ Aperçu depuis une sauvegarde (après `npm run build`) :
 
 ## Exporter tout l'arbre ou une branche
 
-Un seul écran pour tout fichier destiné à d'autres (`src/pages/BranchPage.tsx`, module `src-tauri/src/branch.rs`) : **Sauvegarde et partage ›
+Un seul écran pour tout fichier destiné à d'autres (`src/pages/BranchPage.tsx`, module `src-tauri/src/branch.rs`) : **Réglages ›
 Exporter ou partager**, ou fiche d'une personne › ⋮ › **Envoyer sa branche…**. L'arbre de départ n'est jamais modifié. Il n'y a pas
 d'autre commande d'export : seule la sauvegarde complète est à part.
 
 - **Qui** (`scope`) : `tout`, ou à partir d'une personne `ancetres` (la personne et ses ascendants), `famille` (ses ancêtres et tous leurs
   descendants, avec les conjoints, mais pas les ancêtres de ces conjoints), `descendants` (avec les conjoints).
-- **Format** : GEDCOM (Geneanet…), site familial, sauvegarde `.zip` (à importer, ou « Mettre à jour cet arbre »).
+- **Format** : GEDCOM (Geneanet…), site familial, sauvegarde `.zip` (à importer, ou « Reprendre une sauvegarde dans cet arbre »).
 - **À retirer**, coché par défaut (une option absente vaut « retirer ») : les détails des personnes vivantes (`living`) ; leur nom
   (coché pour un GEDCOM, proposé pour le site, jamais pour le `.zip`) ; les notes des fiches et des sources et les phrases des personnes
   remarquables (`remove_notes`) ; les témoignages de la famille, sources de type `temoignage` (`remove_testimony`).
@@ -91,7 +91,7 @@ Essai sur une vraie sauvegarde : `SAUVEGARDE=arbre.zip PERSONNE=Prénom cargo te
 
 Deux façons, au même fonctionnement : **Google Drive** (connexion au compte Google, voir plus bas) ou un **dossier partagé**.
 
-Écran **Sauvegarde et partage › Synchroniser entre ordinateurs** et, sur l'écran des arbres, **Rejoindre un arbre partagé**
+Écran **Réglages › Synchronisation** et, sur l'écran des arbres, **Rejoindre un arbre partagé**
 (module `src-tauri/src/sync.rs`, interface `src/lib/sync.tsx`). Pas de serveur ni de compte : l'utilisateur choisit un dossier
 déjà partagé entre les ordinateurs (Dropbox, Google Drive, OneDrive, dossier réseau, clé USB qu'on promène…).
 Ordinateur seulement : Android ne donne pas accès à un dossier libre.

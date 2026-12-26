@@ -32,6 +32,7 @@ import StatsPage from './pages/StatsPage'
 import StoryPage from './pages/StoryPage'
 import BranchPage from './pages/BranchPage'
 import BackupPage from './pages/BackupPage'
+import SyncPage from './pages/SyncPage'
 import TimelinePage from './pages/TimelinePage'
 import CheckPage from './pages/CheckPage'
 import MergePage from './pages/MergePage'
@@ -134,6 +135,7 @@ function AppRoutes() {
         <Route path="sources" element={<SourcesPage />} />
         <Route path="historique" element={<HistoryPage />} />
         <Route path="sauvegarde" element={<BackupPage />} />
+        <Route path="synchronisation" element={<SyncPage />} />
         <Route path="envoyer" element={<BranchPage />} />
         <Route path="reglages" element={<SettingsPage />} />
       </Route>
@@ -156,7 +158,7 @@ const APP_DESTINATIONS: Destination[] = [
   { to: 'carte', label: 'Carte', icon: 'map', iconOn: 'map-fill' },
   { to: 'recherches', label: 'Recherches', icon: 'lightbulb', iconOn: 'lightbulb-fill' },
   { to: 'verifier', label: 'Vérifier', icon: 'fact-check', iconOn: 'fact-check-fill', also: ['fusionner'] },
-  { to: 'reglages', label: 'Réglages', icon: 'settings', iconOn: 'settings-fill', also: ['sauvegarde', 'envoyer', 'historique'] },
+  { to: 'reglages', label: 'Réglages', icon: 'settings', iconOn: 'settings-fill', also: ['synchronisation', 'sauvegarde', 'envoyer', 'historique'] },
 ]
 /** Site familial : seulement ce qui se consulte. */
 const SITE_DESTINATIONS: Destination[] = [

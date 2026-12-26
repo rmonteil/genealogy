@@ -128,7 +128,7 @@ export function JoinTreeDialog({ onClose }: { onClose: () => void }) {
             <>
               <p className="supporting-text">
                 Arbres partagés avec le compte <strong>{google.account.email}</strong>
-                {trees?.length === 0 && ' : aucun pour l’instant. Partagez d’abord l’arbre sur l’autre ordinateur (Réglages › Sauvegarde et partage).'}
+                {trees?.length === 0 && ' : aucun pour l’instant. Partagez d’abord l’arbre sur l’autre ordinateur (Réglages › Synchronisation).'}
               </p>
               {trees === null && !error && <p className="supporting-text">Recherche…</p>}
               {trees && trees.length > 0 && (

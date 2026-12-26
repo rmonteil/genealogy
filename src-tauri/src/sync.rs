@@ -21,7 +21,9 @@
 //!
 //! Notes personnelles : elles suivent par Google Drive (le compte de l'utilisateur), jamais par
 //! un dossier partagé, qui peut servir avec quelqu'un d'autre. Modifiées des deux côtés, elles
-//! sont réunies ligne à ligne : aucun texte n'est perdu.
+//! sont réunies ligne à ligne : aucun texte n'est perdu. À chaque réception, elles sont recalculées
+//! depuis l'état de départ en rejouant toutes les modifications, dans le même ordre partout
+//! ([`replay_notes`]) : les ordinateurs qui ont reçu les mêmes fichiers ont les mêmes notes.
 
 use crate::db::{self, err, new_id, now, Res, Tree};
 use crate::history::{self, RowChange};
@@ -115,7 +117,27 @@ struct Entry {
     created_at: String,
     device_id: String,
     device_name: String,
+    /// place parmi toutes les modifications (voir [`Entry::rank`]) ; absente avant la 0.17.0
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    order: Option<(String, u32)>,
     rows: Vec<RowChange>,
+}
+
+impl Entry {
+    /// Ordre commun à tous les ordinateurs. Une modification vient après toutes celles que son
+    /// ordinateur connaissait en l'envoyant, même à la même milliseconde ou si une horloge est décalée.
+    fn rank(&self) -> (&str, u32, &str) {
+        let (at, n) = self.order.as_ref().map_or((self.created_at.as_str(), 0), |(at, n)| (at.as_str(), *n));
+        (at, n, &self.uid)
+    }
+}
+
+/// Place d'une modification faite à `created_at`, après `last`.
+fn next_order(last: &Option<(String, u32)>, created_at: &str) -> Option<(String, u32)> {
+    match last {
+        Some((at, n)) if created_at <= at.as_str() => Some((at.clone(), n + 1)),
+        _ => Some((created_at.to_string(), 0)),
+    }
 }
 
 fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Res<T> {
@@ -460,6 +482,10 @@ pub fn send(conn: &Connection, docs_dir: &Path, tree_id: &str) -> Res<usize> {
     let mut sent = 0;
     // au rattrapage, les notes partent toutes ensemble, dans leur état actuel, après la boucle
     let send_notes = l.drive_folder().is_some() && l.notes_sent;
+    let mut order = None;
+    if l.drive_folder().is_some() && (!changes.is_empty() || !l.notes_sent) {
+        order = read_entries(&l, |_| true)?.iter().map(|e| (e.rank().0.to_string(), e.rank().1)).max();
+    }
     for (id, uid, label, created_at) in &changes {
         let all = history::raw_rows(conn, *id)?;
         let private_only = !send_notes && !all.is_empty() && all.iter().all(|r| r.tbl == personal_notes::TABLE);
@@ -472,6 +498,7 @@ pub fn send(conn: &Connection, docs_dir: &Path, tree_id: &str) -> Res<usize> {
         let rows = if send_notes { all } else { without_notes(all) };
         sent += 1;
         copy_documents(&rows, docs_dir, &shared_docs)?;
+        order = next_order(&order, created_at);
         let stamp: String = created_at.chars().filter(char::is_ascii_alphanumeric).collect();
         write_json(
             &dir.join(format!("{stamp}-{uid}.json")),
@@ -481,6 +508,7 @@ pub fn send(conn: &Connection, docs_dir: &Path, tree_id: &str) -> Res<usize> {
                 created_at: created_at.clone(),
                 device_id: l.device_id.clone(),
                 device_name: l.device_name.clone(),
+                order: order.clone(),
                 rows: rows.clone(),
             },
         )?;
@@ -500,6 +528,7 @@ pub fn send(conn: &Connection, docs_dir: &Path, tree_id: &str) -> Res<usize> {
                 &Entry {
                     uid: uid.clone(),
                     label: "Notes personnelles déjà écrites".into(),
+                    order: next_order(&order, &created_at),
                     created_at,
                     device_id: l.device_id.clone(),
                     device_name: l.device_name.clone(),
@@ -522,18 +551,19 @@ pub fn send(conn: &Connection, docs_dir: &Path, tree_id: &str) -> Res<usize> {
 // Recevoir
 // ---------------------------------------------------------------------
 
-/// Les modifications des autres ordinateurs pas encore reçues, de la plus ancienne à la plus récente.
-fn new_entries(conn: &Connection, l: &Link) -> Res<Vec<Entry>> {
-    let seen: HashSet<String> = {
-        let mut st = conn.prepare("select uid from sync_seen where tree_id = ?1").map_err(err)?;
-        let rows = st.query_map([&l.tree_id], |r| r.get(0)).map_err(err)?;
-        rows.collect::<rusqlite::Result<_>>().map_err(err)?
-    };
-    let root = Path::new(&l.folder).join("appareils");
+fn seen_uids(conn: &Connection, tree_id: &str) -> Res<HashSet<String>> {
+    let mut st = conn.prepare("select uid from sync_seen where tree_id = ?1").map_err(err)?;
+    let rows = st.query_map([tree_id], |r| r.get(0)).map_err(err)?;
+    rows.collect::<rusqlite::Result<_>>().map_err(err)
+}
+
+/// Les modifications déposées dans le dossier par les ordinateurs, celui-ci compris, dont
+/// l'identifiant est retenu par `keep`.
+fn read_entries(l: &Link, keep: impl Fn(&str) -> bool) -> Res<Vec<Entry>> {
     let mut out = Vec::new();
-    let Ok(devices) = std::fs::read_dir(&root) else { return Ok(out) };
+    let Ok(devices) = std::fs::read_dir(Path::new(&l.folder).join("appareils")) else { return Ok(out) };
     for dev in devices.flatten() {
-        if dev.file_name().to_string_lossy() == l.device_id.as_str() || !dev.path().is_dir() {
+        if !dev.path().is_dir() {
             continue;
         }
         let Ok(files) = std::fs::read_dir(dev.path()) else { continue };
@@ -542,19 +572,52 @@ fn new_entries(conn: &Connection, l: &Link) -> Res<Vec<Entry>> {
             if name == "appareil.json" || !name.ends_with(".json") {
                 continue;
             }
-            // l'uid est à la fin du nom : inutile de relire les fichiers déjà reçus
+            // l'uid est à la fin du nom : inutile de lire les fichiers dont on ne veut pas
             let stem = &name[..name.len() - ".json".len()];
-            if stem.len() >= 36 && stem.is_char_boundary(stem.len() - 36) && seen.contains(&stem[stem.len() - 36..]) {
+            if stem.len() >= 36 && stem.is_char_boundary(stem.len() - 36) && !keep(&stem[stem.len() - 36..]) {
                 continue;
             }
             let e: Entry = read_json(&f.path())?;
-            if !seen.contains(&e.uid) {
+            if keep(&e.uid) {
                 out.push(e);
             }
         }
     }
-    out.sort_by(|a, b| (&a.created_at, &a.uid).cmp(&(&b.created_at, &b.uid)));
     Ok(out)
+}
+
+/// Les modifications des autres ordinateurs pas encore reçues, de la plus ancienne à la plus récente.
+fn new_entries(conn: &Connection, l: &Link) -> Res<Vec<Entry>> {
+    let seen = seen_uids(conn, &l.tree_id)?;
+    let mut out = read_entries(l, |uid| !seen.contains(uid))?;
+    out.retain(|e| e.device_id != l.device_id);
+    out.sort_by(|a, b| (&a.created_at, a.rank()).cmp(&(&b.created_at, b.rank())));
+    Ok(out)
+}
+
+/// Notes personnelles voulues ici une fois `entries` reçues : l'état de départ (base.json), puis
+/// toutes les modifications connues, d'ici et d'ailleurs, dans l'ordre commun. Ce que cet ordinateur
+/// a écrit doit déjà être envoyé.
+fn replay_notes(conn: &Connection, l: &Link, entries: &[Entry]) -> Res<Vec<RowChange>> {
+    let mut known = seen_uids(conn, &l.tree_id)?;
+    known.extend(entries.iter().map(|e| e.uid.clone()));
+    let mut all = read_entries(l, |uid| known.contains(uid))?;
+    all.sort_by(|a, b| a.rank().cmp(&b.rank()));
+    let base: Base = read_json(&Path::new(&l.folder).join("base.json"))?;
+    let mut notes: Vec<RowChange> = Vec::new();
+    let mut index: HashMap<String, usize> = HashMap::new();
+    for r in base.rows.iter().chain(all.iter().flat_map(|e| &e.rows)).filter(|r| r.tbl == personal_notes::TABLE) {
+        let i = *index.entry(r.key.to_string()).or_insert_with(|| {
+            notes.push(RowChange { op: "update".into(), before: None, after: None, ..r.clone() });
+            notes.len() - 1
+        });
+        notes[i].after = merge_note(r, notes[i].after.take());
+    }
+    for n in &mut notes {
+        n.before = history::current_row(conn, &n.tbl, &n.key)?;
+    }
+    notes.retain(|n| n.before != n.after);
+    Ok(notes)
 }
 
 #[derive(Serialize, Debug, Clone)]
@@ -572,7 +635,8 @@ struct Plan {
     conflicts: Vec<RowChange>,
 }
 
-fn plan(conn: &Connection, tree_id: &str, entries: &[Entry]) -> Res<Plan> {
+fn plan(conn: &Connection, l: &Link, entries: &[Entry]) -> Res<Plan> {
+    let tree_id = l.tree_id.as_str();
     let times: HashMap<(String, String), String> = {
         let mut st = conn
             .prepare("select tbl, key, changed_at from sync_row_times where tree_id = ?1")
@@ -586,21 +650,10 @@ fn plan(conn: &Connection, tree_id: &str, entries: &[Entry]) -> Res<Plan> {
     let mut conflicts = Vec::new();
     // première fois qu'on voit une ligne : on compare l'état local à l'état attendu par l'envoyeur
     let mut checked: HashMap<(String, String), bool> = HashMap::new();
-    // notes personnelles : état d'ici et état voulu, dans l'ordre d'arrivée
-    let mut notes: Vec<(RowChange, Option<Value>)> = Vec::new();
     for e in entries {
         for r in &e.rows {
             if r.tbl == personal_notes::TABLE {
-                let i = match notes.iter().position(|(n, _)| n.key == r.key) {
-                    Some(i) => i,
-                    None => {
-                        let here = history::current_row(conn, &r.tbl, &r.key)?;
-                        notes.push((RowChange { before: here.clone(), ..r.clone() }, here));
-                        notes.len() - 1
-                    }
-                };
-                notes[i].1 = merge_note(r, notes[i].1.take());
-                continue;
+                continue; // à part, ci-dessous
             }
             let k = (r.tbl.clone(), r.key.to_string());
             let keep_local = match checked.get(&k) {
@@ -627,10 +680,8 @@ fn plan(conn: &Connection, tree_id: &str, entries: &[Entry]) -> Res<Plan> {
             }
         }
     }
-    for (n, wanted) in notes {
-        if n.before == wanted {
-            continue;
-        }
+    let notes = if l.drive_folder().is_some() && !entries.is_empty() { replay_notes(conn, l, entries)? } else { Vec::new() };
+    for n in notes {
         // personne supprimée ici entre-temps : ses notes n'ont plus de fiche où aller
         let person = n.key.get("person_id").and_then(Value::as_str).unwrap_or_default();
         let known = match rows.iter().rfind(|r| r.tbl == "persons" && r.key.get("id").and_then(Value::as_str) == Some(person)) {
@@ -639,8 +690,8 @@ fn plan(conn: &Connection, tree_id: &str, entries: &[Entry]) -> Res<Plan> {
                 .query_row("select exists(select 1 from persons where id = ?1)", [person], |r| r.get(0))
                 .map_err(err)?,
         };
-        if wanted.is_none() || known {
-            rows.push(RowChange { after: wanted, ..n });
+        if n.after.is_none() || known {
+            rows.push(n);
         }
     }
     Ok(Plan { rows, conflicts })
@@ -680,11 +731,19 @@ pub struct Incoming {
     pub conflicts: Vec<RowChange>,
 }
 
-/// Aperçu des modifications reçues, sans rien changer.
-pub fn incoming(conn: &mut Connection, tree_id: &str) -> Res<Incoming> {
-    let l = require_link(conn, tree_id)?;
+/// Avant de recevoir par Google Drive : dépose ce qui a été fait ici, pour que [`replay_notes`] le voie.
+fn send_before_receiving(conn: &Connection, docs_dir: &Path, tree_id: &str) -> Res<Link> {
+    if require_link(conn, tree_id)?.drive_folder().is_some() {
+        send(conn, docs_dir, tree_id)?;
+    }
+    require_link(conn, tree_id)
+}
+
+/// Aperçu des modifications reçues, sans rien changer à l'arbre.
+pub fn incoming(conn: &mut Connection, docs_dir: &Path, tree_id: &str) -> Res<Incoming> {
+    let l = send_before_receiving(conn, docs_dir, tree_id)?;
     let entries = new_entries(conn, &l)?;
-    let p = plan(conn, tree_id, &entries)?;
+    let p = plan(conn, &l, &entries)?;
     let (_, rows) = history::preview(conn, |c| history::apply_rows(c, &p.rows))?;
     Ok(Incoming {
         entries: entries
@@ -720,13 +779,13 @@ fn receive_label(entries: &[Entry]) -> String {
 /// Enregistre les modifications reçues (celles de l'aperçu : `uids`) en une entrée
 /// d'historique annulable. Renvoie l'entrée créée, ou None si rien n'a changé ici.
 pub fn receive(conn: &mut Connection, docs_dir: &Path, tree_id: &str, uids: &[String]) -> Res<Option<history::ChangeSummary>> {
-    let l = require_link(conn, tree_id)?;
+    let l = send_before_receiving(conn, docs_dir, tree_id)?;
     let wanted: HashSet<&str> = uids.iter().map(String::as_str).collect();
     let entries: Vec<Entry> = new_entries(conn, &l)?.into_iter().filter(|e| wanted.contains(e.uid.as_str())).collect();
     if entries.is_empty() {
         return Ok(None);
     }
-    let p = plan(conn, tree_id, &entries)?;
+    let p = plan(conn, &l, &entries)?;
     copy_documents(&p.rows, &Path::new(&l.folder).join("documents"), docs_dir)?;
     let devices: Vec<&str> = entries.iter().map(|e| e.device_id.as_str()).collect::<HashSet<_>>().into_iter().collect();
     let source = format!("sync:{}", devices.join(","));
@@ -868,14 +927,14 @@ mod tests {
         assert_eq!(tb.id, tree.id);
         assert_eq!(field(&b, &p.id, "first_names"), "Jean");
         assert!(docs_b.path().join(&sp).exists());
-        assert_eq!(incoming(&mut b, &tree.id).unwrap().entries.len(), 0);
+        assert_eq!(incoming(&mut b, docs_b.path(), &tree.id).unwrap().entries.len(), 0);
 
         // A modifie, envoie ; B voit l'aperçu puis enregistre
         set(&mut a, &p.id, "first_names", "Jean-Pierre");
         assert_eq!(status(&a, &tree.id).unwrap().pending_out, 1);
         assert_eq!(send(&a, docs_a.path(), &tree.id).unwrap(), 1);
         assert_eq!(status(&a, &tree.id).unwrap().pending_out, 0);
-        let inc = incoming(&mut b, &tree.id).unwrap();
+        let inc = incoming(&mut b, docs_b.path(), &tree.id).unwrap();
         assert_eq!(inc.entries.len(), 1);
         assert_eq!(inc.rows.len(), 1);
         assert!(inc.conflicts.is_empty());
@@ -893,7 +952,7 @@ mod tests {
         assert_eq!(field(&b, &p.id, "first_names"), "Jean");
         // et l'annulation, faite sur B, repart vers A
         assert_eq!(send(&b, docs_b.path(), &tree.id).unwrap(), 1);
-        let inc = incoming(&mut a, &tree.id).unwrap();
+        let inc = incoming(&mut a, docs_a.path(), &tree.id).unwrap();
         receive(&mut a, docs_a.path(), &tree.id, &inc.entries.iter().map(|e| e.uid.clone()).collect::<Vec<_>>()).unwrap();
         assert_eq!(field(&a, &p.id, "first_names"), "Jean");
 
@@ -902,10 +961,10 @@ mod tests {
         set(&mut b, &p.id, "occupation", "Boulanger");
         send(&a, docs_a.path(), &tree.id).unwrap();
         send(&b, docs_b.path(), &tree.id).unwrap();
-        let inc_a = incoming(&mut a, &tree.id).unwrap();
+        let inc_a = incoming(&mut a, docs_a.path(), &tree.id).unwrap();
         assert_eq!(inc_a.conflicts.len(), 1);
         receive(&mut a, docs_a.path(), &tree.id, &inc_a.entries.iter().map(|e| e.uid.clone()).collect::<Vec<_>>()).unwrap();
-        let inc_b = incoming(&mut b, &tree.id).unwrap();
+        let inc_b = incoming(&mut b, docs_b.path(), &tree.id).unwrap();
         assert_eq!(inc_b.conflicts.len(), 1);
         assert!(inc_b.rows.is_empty()); // la version de B, plus récente, est gardée
         receive(&mut b, docs_b.path(), &tree.id, &inc_b.entries.iter().map(|e| e.uid.clone()).collect::<Vec<_>>()).unwrap();

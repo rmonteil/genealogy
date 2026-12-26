@@ -22,6 +22,9 @@ Les mêmes gestes sur tous les écrans
   **Livre de famille et fiches**.
 - Sur téléphone, la **carte** prend tout l'écran ; « Lieux et filtres » ouvre la liste.
 
+- **Notes personnelles** : modifiées sur plusieurs ordinateurs reliés par Google Drive, elles finissent maintenant identiques partout. Celles
+  qui étaient restées différentes se remettent d'accord à la prochaine modification reçue, avec l'aperçu habituel.
+
 ## 0.16.1
 
 Mises à jour réparées sur téléphone

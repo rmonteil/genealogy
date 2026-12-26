@@ -939,7 +939,7 @@ mod tests {
         assert_eq!(drive.pull(&ma).await.unwrap(), 1); // A découvre l'ordinateur de B
         assert_eq!(sync::status(&a, &tree.id).unwrap().devices, ["Bureau"]);
         assert_eq!(drive.pull(&mb).await.unwrap(), 2); // la modification, et appareil.json de A réécrit
-        let inc = sync::incoming(&mut b, &tree.id).unwrap();
+        let inc = sync::incoming(&mut b, &docs_b, &tree.id).unwrap();
         assert_eq!(inc.entries.len(), 1);
         let uids: Vec<String> = inc.entries.iter().map(|e| e.uid.clone()).collect();
         sync::receive(&mut b, &docs_b, &tree.id, &uids).unwrap().unwrap();

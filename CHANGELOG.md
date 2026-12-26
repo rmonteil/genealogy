@@ -1,6 +1,6 @@
 # Nouveautés
 
-## Prochaine version
+## 0.18.0
 
 Qui a pu connaître qui
 - Dans l'arbre, **Affichage**, puis **Ranger par : Durées de vie** : chaque carte va de la naissance au décès, avec les années à gauche.

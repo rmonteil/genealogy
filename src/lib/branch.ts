@@ -44,7 +44,7 @@ export const FORMATS: Record<BranchFormat, { label: string; help: string; receiv
     label: 'Pour l’application Arbre de famille',
     help: 'la personne pourra continuer l’arbre de son côté.',
     receive:
-      'La personne qui le reçoit ouvre l’application et choisit «\u00a0Importer\u00a0» sur l’écran des arbres. Si elle a déjà un arbre\u00a0: Réglages › Sauvegarde et partage › «\u00a0Mettre à jour cet arbre\u00a0».',
+      'La personne qui le reçoit ouvre l’application et choisit «\u00a0Importer\u00a0» sur l’écran des arbres. Si elle a déjà un arbre\u00a0: Réglages › Sauvegarde › «\u00a0Reprendre une sauvegarde dans cet arbre\u00a0».',
   },
   site: {
     label: 'Un site à consulter',

@@ -57,13 +57,11 @@ export default function UpdateFromBackup() {
   const treeUrl = `/arbre/${data.tree.id}`
   return (
     <>
-      <h2 className="section-title">Mettre à jour cet arbre</h2>
+      <h2 className="section-title">Reprendre une sauvegarde dans cet arbre</h2>
       <div className="settings-block stretch">
         <p>
-          Ajoute à cet arbre ce que contient une sauvegarde (.zip) faite ailleurs, par exemple les recherches préparées par
-          Claude : nouvelles personnes, dates et lieux plus précis, documents, sources et lectures d’actes. Les personnes déjà
-          présentes sont reconnues, même si leur nom ou une date a été corrigé depuis. Rien n’est supprimé, et vous verrez tous les
-          changements avant de les enregistrer.
+          Ajoute ce que contient une sauvegarde (.zip) faite ailleurs, par exemple des recherches préparées par Claude. Les personnes
+          déjà présentes sont reconnues, rien n’est supprimé, et vous verrez les changements avant de les enregistrer.
         </p>
         <label className="switch-row">
           <span>Quand une information diffère, prendre celle de la sauvegarde</span>

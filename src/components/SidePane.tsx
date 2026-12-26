@@ -32,3 +32,28 @@ export default function SidePane({ head, options, children }: { head: ReactNode;
     </aside>
   )
 }
+
+/**
+ * Partie du panneau repliée au départ : ce qui sert de temps en temps. Elle reste comme on l'a laissée.
+ * `note` : sous le titre quand c'est replié, dit ce qu'on y trouve ou ce qui est allumé.
+ */
+export function PaneFold({ id, title, note, children }: { id: string; title: string; note?: string; children: ReactNode }) {
+  const key = `pane.${id}`
+  const [open, setOpen] = useState(() => localStorage.getItem(key) === '1')
+  const toggle = () => {
+    localStorage.setItem(key, open ? '0' : '1')
+    setOpen(!open)
+  }
+  return (
+    <section className="pane-fold">
+      <button className="pane-fold-title" aria-expanded={open} onClick={toggle}>
+        <span>
+          {title}
+          {note && !open && <small>{note}</small>}
+        </span>
+        <Icon name={open ? 'expand-less' : 'expand-more'} />
+      </button>
+      {open && <div className="pane-fold-body">{children}</div>}
+    </section>
+  )
+}

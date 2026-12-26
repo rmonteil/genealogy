@@ -1,5 +1,16 @@
 # Nouveautés
 
+## Prochaine version
+
+Des menus remis en ordre
+- **À gauche de l'arbre**, seulement l'essentiel : la personne, sa fiche, et qui voir. Lieux, métiers, pistes, rangement par dates et
+  dépliage des branches sont dans **Options d'affichage** ; les explications dans **Légende et aide**. Chaque partie reste ouverte ou
+  fermée comme vous l'avez laissée.
+- « Afficher à l'ouverture » est devenu **Ouvrir l'arbre sur cette personne** : clic droit sur une personne, puis « Plus d'actions ».
+- **Réglages** : « Sauvegarde et partage » est séparé en **Synchronisation**, **Sauvegarde** et **Exporter ou partager**.
+- « Mes arbres » s'appelle **Ouvrir un autre arbre** ; c'est là qu'on supprime un arbre (menu ⋮).
+- « Dossier des données » est en bas de l'écran **Sauvegarde** : il ne sert qu'en cas de dépannage.
+
 ## 0.16.0
 
 Vos notes personnelles sur tous vos ordinateurs

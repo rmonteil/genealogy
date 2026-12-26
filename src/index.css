@@ -923,16 +923,26 @@ dialog[open] {
   padding-block: calc(8 * var(--s));
 }
 
+/* la personne choisie, sur une ligne : portrait à gauche, le reste à côté */
 .focus-summary {
   display: grid;
-  justify-items: center;
-  gap: calc(4 * var(--s));
-  text-align: center;
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-items: start;
+  align-content: center;
+  column-gap: calc(12 * var(--s));
+}
+
+.focus-summary > * {
+  grid-column: 2;
+}
+
+.focus-summary > .avatar {
+  grid-area: 1 / 1 / span 3;
+  align-self: center;
 }
 
 .focus-summary h2 {
-  font: var(--md-headline-small);
-  margin-top: calc(8 * var(--s));
+  font: var(--md-title-large);
 }
 
 .focus-summary p {
@@ -952,16 +962,6 @@ dialog[open] {
 }
 
 .hint {
-  margin: 0;
-}
-
-/* Déplier l'arbre : texte d'aide et boutons du panneau */
-.tree-unfold {
-  display: grid;
-  gap: calc(8 * var(--s));
-}
-
-.tree-unfold p {
   margin: 0;
 }
 
@@ -1230,13 +1230,83 @@ dialog[open] {
   opacity: 0.6;
 }
 
-.tree-arrangement {
+/* Panneau de l'arbre : qui voir, toujours visible ; le reste dans des parties repliées */
+.tree-choices {
   display: grid;
   gap: calc(8 * var(--s));
 }
 
-.tree-arrangement p {
+.pane-label {
   margin: 0;
+  font: var(--md-title-small);
+}
+
+.tree-choices .switch-row {
+  padding: calc(4 * var(--s)) calc(12 * var(--s));
+}
+
+.side-pane .switch-help {
+  display: block;
+  font: var(--md-body-small);
+  color: var(--md-on-surface-variant);
+}
+
+.pane-fold {
+  border-top: 1px solid var(--md-outline-variant);
+}
+
+.pane-fold + .pane-fold {
+  margin-top: calc(-12 * var(--s));
+}
+
+.pane-fold-title {
+  justify-content: space-between;
+  gap: calc(8 * var(--s));
+  width: 100%;
+  height: auto;
+  min-height: calc(56 * var(--u));
+  padding: calc(8 * var(--s)) calc(12 * var(--s));
+  border: 0;
+  border-radius: var(--md-shape-md);
+  background: transparent;
+  color: var(--md-on-surface);
+  text-align: left;
+  white-space: normal;
+}
+
+.pane-fold-title small {
+  display: block;
+  font: var(--md-body-small);
+  color: var(--md-on-surface-variant);
+}
+
+.pane-fold-body {
+  display: grid;
+  gap: calc(12 * var(--s));
+  padding: calc(4 * var(--s)) calc(12 * var(--s)) calc(16 * var(--s));
+}
+
+.pane-fold-body p {
+  margin: 0;
+}
+
+.pane-fold-body > button {
+  height: auto;
+  min-height: calc(48 * var(--u));
+  white-space: normal;
+}
+
+.pane-fold-body .probable-legend {
+  padding: 0;
+  background: none;
+}
+
+.pane-tips {
+  display: grid;
+  gap: calc(8 * var(--s));
+  margin: 0;
+  padding-left: 1.2em;
+  font: var(--md-body-medium);
 }
 
 /* Année approximative ou estimée, à cheval sur le bord haut de la carte (qui tombe sur l'année) */
@@ -3971,18 +4041,6 @@ main.page:has(~ button.fab) {
   color: var(--md-on-tertiary-container);
 }
 
-.tree-leads {
-  display: grid;
-  gap: calc(8 * var(--s));
-  padding: calc(12 * var(--s));
-  border-radius: var(--md-shape-md);
-  background: var(--md-surface-container-low);
-}
-
-.tree-leads p {
-  margin: 0;
-}
-
 .lead-sheet p,
 .lead-sheet .facts {
   margin: 0;
@@ -4086,7 +4144,7 @@ main.page:has(~ button.fab) {
   }
 }
 
-/* Bilan de « Mettre à jour cet arbre » (Sauvegarde et partage) */
+/* Bilan de « Reprendre une sauvegarde dans cet arbre » (Sauvegarde) */
 .update-report {
   display: grid;
   gap: calc(8 * var(--s));

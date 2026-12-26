@@ -96,6 +96,13 @@ describe('raccourcis d’une personne', () => {
     expect(labels({ research: vi.fn() }).more).toContain('Chercher avec l’IA…')
   })
 
+  it('propose d’ouvrir l’arbre sur cette personne, sauf si c’est déjà elle', () => {
+    expect(labels().more).not.toContain('Ouvrir l’arbre sur cette personne')
+    const openOn = vi.fn()
+    personShortcuts(context({ openOn })).more.find((i) => i.label === 'Ouvrir l’arbre sur cette personne')!.onSelect!()
+    expect(openOn).toHaveBeenCalled()
+  })
+
   it('ne propose pas un parent déjà connu', () => {
     const c = context()
     const add = personShortcuts(c).main.find((i) => i.label === 'Ajouter un proche')!

@@ -214,6 +214,11 @@ button.list-item,
     grid-template-rows: minmax(0, 1fr) auto;
   }
 
+  /* panneau ouvert : on vient y choisir, il prend plus de place que le dessin */
+  .tree-page:has(> .side-pane:not(.is-folded)) {
+    grid-template-rows: minmax(0, 1fr) minmax(0, 2fr);
+  }
+
   .side-pane.is-folded > :not(.pane-head) {
     display: none;
   }

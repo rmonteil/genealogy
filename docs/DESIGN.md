@@ -13,7 +13,15 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
 - **Navigation** : rail à gauche à partir de 600 px, barre en bas sur téléphone, **8 entrées au plus** :
   Arbre, Lignées, Découvrir, Documents, Carte, Recherches, Vérifier, Réglages. Pas de nouvel onglet : un nouvel outil
   va dans l'écran qui lui correspond (souvent une carte dans Découvrir) et allume l'onglet parent (`also` dans `src/App.tsx`).
-  Sauvegarde et Historique sont dans Réglages › Cet arbre, Personnes remarquables dans Découvrir.
+  Personnes remarquables est dans Découvrir.
+- **Réglages** : Affichage, puis l'arbre ouvert (sous son nom), puis l'application. Une ligne par chose à faire, un seul sujet par
+  écran : Synchronisation, Sauvegarde (copie pour soi), Exporter ou partager (fichier pour d'autres), Historique, Renommer. Deux
+  lignes ne doivent pas pouvoir se confondre à la lecture de leur seul titre. Supprimer un arbre se fait dans la liste des arbres (⋮).
+  Le dossier où l'application enregistre ses données est en bas de Sauvegarde : personne n'en a besoin au quotidien.
+- **Panneau de l'arbre** : ce qui est toujours visible tient sans défiler à 1366 × 820 en taille « Moyen » : la personne, sa fiche, et qui voir.
+  Le reste va dans un `<PaneFold>` : « Options d'affichage » (comment l'arbre est dessiné ; le titre replié dit ce qui est allumé) ou
+  « Légende et aide ». Une nouvelle option s'ajoute là, jamais au premier niveau. Une vue passagère (cousins, tout l'arbre, pistes d'une
+  personne) a son bandeau au-dessus du dessin pour en sortir. Ce qui concerne une personne va dans ses raccourcis.
 - **Titres** : le titre de l'écran reprend le mot de l'onglet. Un écran dont la barre d'app est une recherche passe
   quand même `title` à `<TopAppBar>` (titre caché pour les lecteurs d'écran).
   Chaque écran commence par une `<TopAppBar>` ; un écran enfant (fiche) a une flèche de retour, jamais de lien « ← Retour ».
@@ -41,7 +49,7 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
 - **Lieux et métiers sur les cartes** (`src/lib/cardFacts.ts`) : éteints par défaut, écrits comme sur la fiche, jamais coupés. La carte
   grandit (`cardHeight`, `LayoutNode.h`) : dans l'arbre à l'écran, utiliser `heightOfNode(n)` et non `CARD_H`. Il n'y a pas de champ
   « résidence » : la ligne « Enfants » dit où les enfants sont nés, sans affirmer que la personne y habitait.
-- **Ce que montre l'arbre** (`?vue=`, « Montrer » dans le panneau) : ancêtres et descendants (par défaut), `cousins`, `complet`.
+- **Ce que montre l'arbre** (`?vue=`, « Qui voir dans l'arbre » dans le panneau) : ancêtres et descendants (par défaut), `cousins`, `complet`.
   Les deux dernières viennent de `familyLayout.ts` et ont un bandeau avec « Quitter cette vue ». Dans l'arbre complet, le dessin
   part toujours de la personne principale et ne change pas quand on choisit quelqu'un : on s'y repère comme sur une affiche. Vu de
   loin, c'est un seul SVG (`WholeMap`) : une carte par personne rendrait chaque zoom lent. Pas de pistes, de dates ni de cases
@@ -94,7 +102,7 @@ Pour qui l'on dessine, et comment concilier : `docs/PERSONAS.md`.
   Un grand arbre se découpe en feuilles A4 (`src/lib/mosaic.ts`) : 10 mm de marge, 10 mm de recouvrement, repères de coupe et de collage.
   `src/lib/familyLayout.ts` dispose une branche entière ; qui a sa place à deux endroits n'est dessiné qu'une fois, avec une carte de rappel ailleurs.
 - Fichiers : les actions sur l’ordinateur passent par les fenêtres du système (choisir un fichier, enregistrer sous) ;
-  on dit où le fichier est enregistré, sans jargon (« Sauvegarde complète », « Dossier des données »).
+  on dit où le fichier est enregistré, sans jargon (« Enregistrer une sauvegarde », « Ouvrir ce dossier »).
 
 ## Vérification avant PR
 

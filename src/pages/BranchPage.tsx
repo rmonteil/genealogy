@@ -26,7 +26,7 @@ export default function BranchPage() {
   const { data, index } = useTree()
   const { snackbar } = useUi()
   const [params, setParams] = useSearchParams()
-  // depuis la fiche d'une personne : sa branche ; depuis « Sauvegarde et partage » : tout l'arbre
+  // depuis la fiche d'une personne : sa branche ; depuis les Réglages : tout l'arbre
   const [whole, setWhole] = useState(!params.get('p'))
   const [part, setPart] = useState<BranchScope>('ancetres')
   const asked = params.get('forme') ?? ''
@@ -109,7 +109,7 @@ export default function BranchPage() {
 
   return (
     <>
-      <TopAppBar title="Exporter ou partager" backTo={`/arbre/${data.tree.id}/sauvegarde`} />
+      <TopAppBar title="Exporter ou partager" backTo={`/arbre/${data.tree.id}/reglages`} />
       <main className="page narrow branch-page">
         <p className="supporting-text">Prépare un fichier à envoyer ou à mettre en ligne. Votre arbre ne change pas.</p>
 

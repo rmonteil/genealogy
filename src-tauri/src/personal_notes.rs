@@ -1,7 +1,8 @@
 //! Notes personnelles : ce que l'utilisateur écrit pour lui seul sur une personne.
 //!
-//! Elles ne sortent de l'application que par la sauvegarde complète (`arbre.json` du .zip) :
-//! ni GEDCOM, ni site familial, ni impression, ni branche envoyée, ni synchronisation.
+//! Elles ne sortent de l'application que par la sauvegarde complète (`arbre.json` du .zip) et par
+//! la synchronisation Google Drive (le compte de l'utilisateur, demandé par lui) : ni GEDCOM, ni
+//! site familial, ni impression, ni branche envoyée, ni dossier partagé.
 //!
 //! Pour que ce soit vrai sans avoir à y penser, elles ne sont pas dans [`crate::db::TreeData`] :
 //! tout ce qui produit un fichier, un rapport ou un texte à partir de l'arbre ne les voit pas.
@@ -10,9 +11,9 @@
 use crate::db::{err, Res};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-/// Nom de la table, que la synchronisation laisse de côté (sync.rs).
+/// Nom de la table, traitée à part par la synchronisation (sync.rs).
 pub const TABLE: &str = "personal_notes";
 
 const SCHEMA: &str = r#"
@@ -43,7 +44,7 @@ pub fn get(conn: &Connection, person_id: &str) -> Res<String> {
         .map_err(err)
 }
 
-/// Toutes celles d'un arbre : pour la sauvegarde complète, et rien d'autre.
+/// Toutes celles d'un arbre, pour la sauvegarde complète.
 pub fn load_all(conn: &Connection, tree_id: &str) -> Res<Vec<PersonalNote>> {
     let mut st = conn.prepare("select person_id, text from personal_notes where tree_id = ?1 order by person_id").map_err(err)?;
     let rows = st.query_map([tree_id], |r| Ok(PersonalNote { person_id: r.get(0)?, text: r.get(1)? })).map_err(err)?;
@@ -79,6 +80,29 @@ pub fn complete(conn: &Connection, tree_id: &str, person_id: &str, more: &str) -
     }
     set(conn, tree_id, person_id, &format!("{here}\n{}", missing.trim()))?;
     Ok(true)
+}
+
+/// Notes modifiées ici (`here`) et sur un autre ordinateur (`before` → `after`) : les lignes que
+/// l'autre a retirées partent, celles qu'il a ajoutées arrivent, tout ce qui a été écrit ici reste.
+/// Deux ordinateurs obtiennent les mêmes lignes ; dans le même ordre aussi, sauf modifications très croisées.
+pub fn merge_lines(before: &str, here: &str, after: &str) -> String {
+    let set = |s: &str| s.lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect::<HashSet<_>>();
+    let (b, h, a) = (set(before), set(here), set(after));
+    let kept: Vec<&str> = here.lines().filter(|l| !b.contains(l.trim()) || a.contains(l.trim())).collect();
+    let block = |lines: Vec<&str>| lines.join("\n").trim().to_string();
+    let added = block(after.lines().filter(|l| l.trim().is_empty() || !(b.contains(l.trim()) || h.contains(l.trim()))).collect());
+    if added.is_empty() {
+        return block(kept);
+    }
+    // une ligne corrigée là-bas garde sa place ; sinon, les ajouts d'ici et de là-bas se suivent dans
+    // l'ordre alphabétique, le même quel que soit l'ordinateur qui réunit
+    let replaced = here.lines().position(|l| b.contains(l.trim()) && !a.contains(l.trim()));
+    let own = |l: &str| !l.trim().is_empty() && !b.contains(l.trim()) && !a.contains(l.trim());
+    let first = kept.iter().position(|l| own(l));
+    let at = replaced.or(first.filter(|i| added.as_str() < kept[*i].trim())).unwrap_or(kept.len());
+    let mut out = kept;
+    out.insert(at, &added);
+    block(out)
 }
 
 /// Fait entrer les notes d'une sauvegarde. `pid` : identifiant dans la sauvegarde → dans l'arbre.
@@ -219,7 +243,7 @@ mod tests {
     }
 
     #[test]
-    fn absentes_de_la_synchronisation() {
+    fn absentes_d_un_dossier_partage() {
         let (mut a, t, p) = tree();
         let (dir, docs) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
         let link = sync::share(&a, docs.path(), &t, dir.path(), "Salon").unwrap();
@@ -247,6 +271,122 @@ mod tests {
         let all = files(dir.path());
         assert!(all.iter().any(|s| s.contains("Histoire publique")));
         assert!(all.iter().all(|s| !s.contains(SECRET) && !s.contains(TABLE)));
+    }
+
+    const DRIVE: Option<&str> = Some("gdrive:dossier");
+
+    /// Deux ordinateurs reliés par Google Drive ; le dossier local commun tient lieu de Drive.
+    fn drive(a: &Connection, t: &str, docs: &Path, dir: &Path) -> Connection {
+        let folder = dir.join("copie");
+        sync::share_into(a, docs, t, &folder, "Salon", DRIVE).unwrap();
+        let mut b = open();
+        sync::join(&mut b, docs, &folder, "Bureau").unwrap();
+        sync::set_remote(&b, t, DRIVE).unwrap();
+        b
+    }
+
+    fn receive(c: &mut Connection, docs: &Path, t: &str) -> usize {
+        let uids: Vec<String> = sync::incoming(c, t).unwrap().entries.into_iter().map(|e| e.uid).collect();
+        sync::receive(c, docs, t, &uids).unwrap();
+        uids.len()
+    }
+
+    #[test]
+    fn suivent_par_google_drive() {
+        let (mut a, t, p) = tree();
+        let (dir, docs) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let docs = docs.path();
+        let mut b = drive(&a, &t, docs, dir.path());
+        assert_eq!(get(&b, &p).unwrap(), SECRET, "elles sont dans l'état de départ");
+        assert_eq!(sync::status(&a, &t).unwrap().pending_out + sync::status(&b, &t).unwrap().pending_out, 0);
+
+        // modifiées, puis effacées, dans les deux sens
+        write(&mut a, &t, &p, "Du salon");
+        assert_eq!((sync::send(&a, docs, &t).unwrap(), receive(&mut b, docs, &t)), (1, 1));
+        assert_eq!(get(&b, &p).unwrap(), "Du salon");
+        write(&mut b, &t, &p, "");
+        assert_eq!((sync::send(&b, docs, &t).unwrap(), receive(&mut a, docs, &t)), (1, 1));
+        assert_eq!(get(&a, &p).unwrap(), "");
+        // recevoir s'annule comme le reste
+        let last = history::list(&a, &t, 1, 0).unwrap()[0].id;
+        history::undo(&mut a, &t, &[last], "Annuler").unwrap();
+        assert_eq!(get(&a, &p).unwrap(), "Du salon");
+    }
+
+    #[test]
+    fn celles_deja_ecrites_partent_une_fois_et_rien_ne_se_perd() {
+        let (mut a, t, p) = tree();
+        let (dir, docs) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let docs = docs.path();
+        let mut b = drive(&a, &t, docs, dir.path());
+        // reliés par une version qui laissait les notes de côté : chacun a les siennes
+        for (c, text) in [(&mut a, "Du salon"), (&mut b, "Du bureau\n\nSuite du bureau")] {
+            c.execute("delete from personal_notes", []).unwrap();
+            write(c, &t, &p, text);
+            c.execute("update sync_links set notes_sent = 0, sent_upto = (select max(id) from history_changes)", []).unwrap();
+            assert_eq!(sync::status(c, &t).unwrap().pending_out, 1);
+        }
+        assert_eq!(sync::send(&a, docs, &t).unwrap(), 1);
+        assert_eq!((sync::status(&a, &t).unwrap().pending_out, sync::send(&a, docs, &t).unwrap()), (0, 0), "une seule fois");
+        assert_eq!(sync::send(&b, docs, &t).unwrap(), 1);
+        // le bureau continue d'écrire avant de recevoir celles du salon
+        write(&mut b, &t, &p, "Du bureau\n\nSuite corrigée");
+        sync::send(&b, docs, &t).unwrap();
+        receive(&mut a, docs, &t);
+        receive(&mut b, docs, &t);
+        let both = "Du bureau\n\nSuite corrigée\nDu salon";
+        assert_eq!((get(&a, &p).unwrap().as_str(), get(&b, &p).unwrap().as_str()), (both, both));
+
+        // la suite repart de ce texte commun
+        write(&mut a, &t, &p, "Tout repris");
+        sync::send(&a, docs, &t).unwrap();
+        receive(&mut b, docs, &t);
+        assert_eq!(get(&b, &p).unwrap(), "Tout repris");
+    }
+
+    /// Des notes reçues sur une personne supprimée ici n'empêchent pas de recevoir le reste.
+    #[test]
+    fn notes_recues_sur_une_personne_supprimee() {
+        let (mut a, t, p) = tree();
+        let (dir, docs) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let docs = docs.path();
+        let mut b = drive(&a, &t, docs, dir.path());
+        history::apply_ops(&mut a, &t, "Suppression", "local", &[Op::DeletePerson { id: p.clone() }]).unwrap();
+        write(&mut b, &t, &p, "Écrit entre-temps");
+        sync::send(&a, docs, &t).unwrap();
+        sync::send(&b, docs, &t).unwrap();
+        receive(&mut a, docs, &t);
+        receive(&mut b, docs, &t);
+        for c in [&a, &b] {
+            assert!(db::load_tree(c, &t).unwrap().persons.is_empty() && load_all(c, &t).unwrap().is_empty());
+        }
+    }
+
+    /// Passer de Google Drive à un dossier partagé : elles n'y vont pas.
+    #[test]
+    fn de_google_drive_a_un_dossier_partage() {
+        let (mut a, t, p) = tree();
+        let (dir, docs) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        drive(&a, &t, docs.path(), dir.path());
+        sync::unlink(&a, &t).unwrap();
+        let shared = tempfile::tempdir().unwrap();
+        sync::share(&a, docs.path(), &t, shared.path(), "Salon").unwrap();
+        write(&mut a, &t, &p, &format!("{SECRET}, suite"));
+        assert_eq!(sync::send(&a, docs.path(), &t).unwrap(), 0);
+        assert!(files(shared.path()).iter().all(|s| !s.contains(SECRET) && !s.contains(TABLE)));
+    }
+
+    #[test]
+    fn reunir_ligne_a_ligne() {
+        // écrites chacun de son côté : même résultat des deux côtés
+        assert_eq!(merge_lines("", "b", "a"), "a\nb");
+        assert_eq!(merge_lines("", "a", "b"), "a\nb");
+        // la même ligne corrigée des deux côtés : les deux versions restent
+        assert_eq!(merge_lines("x\ny\nz", "x\ny1\nz", "x\ny2\nz"), "x\ny1\nz\ny2");
+        // retiré là-bas, ajouté ici
+        assert_eq!(merge_lines("x\ny", "x\ny\nici", "x"), "x\nici");
+        assert_eq!(merge_lines("x", "x\nici", ""), "ici");
+        assert_eq!(merge_lines("x", "", "x\nlà"), "là");
     }
 
     #[test]

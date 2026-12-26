@@ -18,6 +18,10 @@
 //! d'abord en aperçu, puis, une fois validés, en une entrée d'historique annulable
 //! (« Reçu de … »). Quand une même ligne a été modifiée des deux côtés, la modification
 //! la plus récente l'emporte, sur tous les ordinateurs. Voir docs/PARTAGE.md.
+//!
+//! Notes personnelles : elles suivent par Google Drive (le compte de l'utilisateur), jamais par
+//! un dossier partagé, qui peut servir avec quelqu'un d'autre. Modifiées des deux côtés, elles
+//! sont réunies ligne à ligne : aucun texte n'est perdu.
 
 use crate::db::{self, err, new_id, now, Res, Tree};
 use crate::history::{self, RowChange};
@@ -67,6 +71,13 @@ pub fn init(conn: &Connection) -> Res<()> {
         .map_err(err)?;
     if !has_remote {
         conn.execute_batch("alter table sync_links add column remote text").map_err(err)?;
+    }
+    // Google Drive : les notes personnelles écrites avant qu'elles soient synchronisées sont parties
+    let has_notes_sent: bool = conn
+        .query_row("select exists(select 1 from pragma_table_info('sync_links') where name = 'notes_sent')", [], |r| r.get(0))
+        .map_err(err)?;
+    if !has_notes_sent {
+        conn.execute_batch("alter table sync_links add column notes_sent integer not null default 0").map_err(err)?;
     }
     Ok(())
 }
@@ -178,6 +189,9 @@ pub struct Link {
     pub linked_at: String,
     /// « gdrive:<id du dossier> » pour Google Drive, sinon rien (dossier partagé ordinaire)
     pub remote: Option<String>,
+    /// Google Drive : les notes personnelles déjà écrites sont parties (voir `notes_to_catch_up`)
+    #[serde(skip)]
+    pub notes_sent: bool,
 }
 
 impl Link {
@@ -197,6 +211,7 @@ pub fn link(conn: &Connection, tree_id: &str) -> Res<Option<Link>> {
             sent_upto: r.get("sent_upto")?,
             linked_at: r.get("linked_at")?,
             remote: r.get("remote")?,
+            notes_sent: r.get("notes_sent")?,
         })
     })
     .optional()
@@ -278,10 +293,26 @@ fn copy_documents(rows: &[RowChange], from: &Path, to: &Path) -> Res<()> {
     Ok(())
 }
 
-/// Les notes personnelles restent sur cet ordinateur : le dossier peut être partagé avec d'autres.
-fn shareable(mut rows: Vec<RowChange>) -> Vec<RowChange> {
+/// Les notes personnelles ne vont pas dans un dossier partagé, qui peut servir avec d'autres personnes.
+fn without_notes(mut rows: Vec<RowChange>) -> Vec<RowChange> {
     rows.retain(|r| r.tbl != personal_notes::TABLE);
     rows
+}
+
+/// Notes personnelles à envoyer une fois : celles écrites sur cet ordinateur avant que Google Drive
+/// ne les synchronise. Vide pour un dossier partagé, ou si c'est déjà fait.
+fn notes_to_catch_up(conn: &Connection, l: &Link) -> Res<Vec<RowChange>> {
+    if l.drive_folder().is_none() || l.notes_sent {
+        return Ok(Vec::new());
+    }
+    let mut rows = history::snapshot(conn, &l.tree_id)?;
+    rows.retain(|r| r.tbl == personal_notes::TABLE);
+    Ok(rows)
+}
+
+fn mark_notes_sent(conn: &Connection, tree_id: &str) -> Res<()> {
+    conn.execute("update sync_links set notes_sent = 1 where tree_id = ?1", [tree_id]).map_err(err)?;
+    Ok(())
 }
 
 /// Partage un arbre : crée `<parent>/<nom de l'arbre>/` avec l'état actuel de l'arbre.
@@ -299,16 +330,17 @@ pub fn share(conn: &Connection, docs_dir: &Path, tree_id: &str, parent: &Path, d
         folder = parent.join(format!("{} ({n})", folder_name(&data.tree.name)));
         n += 1;
     }
-    share_into(conn, docs_dir, tree_id, &folder, device_name)
+    share_into(conn, docs_dir, tree_id, &folder, device_name, None)
 }
 
-/// Partage un arbre dans `folder` exactement (créé s'il n'existe pas).
-pub fn share_into(conn: &Connection, docs_dir: &Path, tree_id: &str, folder: &Path, device_name: &str) -> Res<Link> {
+/// Partage un arbre dans `folder` exactement (créé s'il n'existe pas). `remote` : voir [`Link::remote`].
+pub fn share_into(conn: &Connection, docs_dir: &Path, tree_id: &str, folder: &Path, device_name: &str, remote: Option<&str>) -> Res<Link> {
     if link(conn, tree_id)?.is_some() {
         return Err("Cet arbre est déjà synchronisé.".into());
     }
     let data = db::load_tree(conn, tree_id)?;
-    let rows = shareable(history::snapshot(conn, tree_id)?);
+    let rows = history::snapshot(conn, tree_id)?;
+    let rows = if remote.is_some() { rows } else { without_notes(rows) };
     let shared_docs = folder.join("documents");
     std::fs::create_dir_all(&shared_docs).map_err(err)?;
     copy_documents(&rows, docs_dir, &shared_docs)?;
@@ -324,7 +356,12 @@ pub fn share_into(conn: &Connection, docs_dir: &Path, tree_id: &str, folder: &Pa
             created_at: at,
         },
     )?;
-    insert_link(conn, tree_id, folder, device_name)
+    insert_link(conn, tree_id, folder, device_name)?;
+    if remote.is_some() {
+        set_remote(conn, tree_id, remote)?;
+        mark_notes_sent(conn, tree_id)?; // elles sont dans base.json
+    }
+    require_link(conn, tree_id)
 }
 
 /// Note que le dossier de l'arbre est la copie locale d'un dossier distant (Google Drive).
@@ -367,6 +404,7 @@ pub fn join(conn: &mut Connection, docs_dir: &Path, folder: &Path, device_name: 
     history::apply_rows(&tx, &base.rows)?;
     remember_times(&tx, &m.tree_id, &base.rows, &base.created_at)?;
     insert_link(&tx, &m.tree_id, folder, device_name)?;
+    mark_notes_sent(&tx, &m.tree_id)?; // arbre tout neuf ici : aucune note plus ancienne à envoyer
     tx.commit().map_err(err)?;
     db::load_tree(conn, &m.tree_id).map(|d| d.tree)
 }
@@ -390,12 +428,13 @@ fn remember_times(conn: &Connection, tree_id: &str, rows: &[RowChange], at: &str
 
 /// Nombre de modifications locales pas encore envoyées.
 fn pending_out(conn: &Connection, l: &Link) -> Res<i64> {
-    conn.query_row(
+    let changes: i64 = conn.query_row(
         "select count(*) from history_changes where tree_id = ?1 and id > ?2 and source not like 'sync:%'",
         params![l.tree_id, l.sent_upto],
         |r| r.get(0),
     )
-    .map_err(err)
+    .map_err(err)?;
+    Ok(changes + i64::from(!notes_to_catch_up(conn, l)?.is_empty()))
 }
 
 /// Dépose dans le dossier partagé les modifications faites sur cet ordinateur. Renvoie leur nombre.
@@ -419,16 +458,18 @@ pub fn send(conn: &Connection, docs_dir: &Path, tree_id: &str) -> Res<usize> {
     let shared_docs = Path::new(&l.folder).join("documents");
     let mut last = l.sent_upto;
     let mut sent = 0;
+    // au rattrapage, les notes partent toutes ensemble, dans leur état actuel, après la boucle
+    let send_notes = l.drive_folder().is_some() && l.notes_sent;
     for (id, uid, label, created_at) in &changes {
         let all = history::raw_rows(conn, *id)?;
-        let private_only = !all.is_empty() && all.iter().all(|r| r.tbl == personal_notes::TABLE);
+        let private_only = !send_notes && !all.is_empty() && all.iter().all(|r| r.tbl == personal_notes::TABLE);
         last = *id;
         if private_only {
             conn.execute("update sync_links set sent_upto = ?2 where tree_id = ?1", params![tree_id, last])
                 .map_err(err)?;
             continue;
         }
-        let rows = shareable(all);
+        let rows = if send_notes { all } else { without_notes(all) };
         sent += 1;
         copy_documents(&rows, docs_dir, &shared_docs)?;
         let stamp: String = created_at.chars().filter(char::is_ascii_alphanumeric).collect();
@@ -449,7 +490,29 @@ pub fn send(conn: &Connection, docs_dir: &Path, tree_id: &str) -> Res<usize> {
         conn.execute("update sync_links set sent_upto = ?2 where tree_id = ?1", params![tree_id, last])
             .map_err(err)?;
     }
-    if last != l.sent_upto || !dir.join("appareil.json").exists() {
+    if l.drive_folder().is_some() && !l.notes_sent {
+        let rows = notes_to_catch_up(conn, &l)?;
+        if !rows.is_empty() {
+            let (uid, created_at) = (new_id(), now());
+            let stamp: String = created_at.chars().filter(char::is_ascii_alphanumeric).collect();
+            write_json(
+                &dir.join(format!("{stamp}-{uid}.json")),
+                &Entry {
+                    uid: uid.clone(),
+                    label: "Notes personnelles déjà écrites".into(),
+                    created_at,
+                    device_id: l.device_id.clone(),
+                    device_name: l.device_name.clone(),
+                    rows,
+                },
+            )?;
+            conn.execute("insert or ignore into sync_seen (tree_id, uid) values (?1, ?2)", params![tree_id, uid])
+                .map_err(err)?;
+            sent += 1;
+        }
+        mark_notes_sent(conn, tree_id)?;
+    }
+    if last != l.sent_upto || sent > 0 || !dir.join("appareil.json").exists() {
         write_device_file(&l)?;
     }
     Ok(sent)
@@ -523,8 +586,22 @@ fn plan(conn: &Connection, tree_id: &str, entries: &[Entry]) -> Res<Plan> {
     let mut conflicts = Vec::new();
     // première fois qu'on voit une ligne : on compare l'état local à l'état attendu par l'envoyeur
     let mut checked: HashMap<(String, String), bool> = HashMap::new();
+    // notes personnelles : état d'ici et état voulu, dans l'ordre d'arrivée
+    let mut notes: Vec<(RowChange, Option<Value>)> = Vec::new();
     for e in entries {
         for r in &e.rows {
+            if r.tbl == personal_notes::TABLE {
+                let i = match notes.iter().position(|(n, _)| n.key == r.key) {
+                    Some(i) => i,
+                    None => {
+                        let here = history::current_row(conn, &r.tbl, &r.key)?;
+                        notes.push((RowChange { before: here.clone(), ..r.clone() }, here));
+                        notes.len() - 1
+                    }
+                };
+                notes[i].1 = merge_note(r, notes[i].1.take());
+                continue;
+            }
             let k = (r.tbl.clone(), r.key.to_string());
             let keep_local = match checked.get(&k) {
                 Some(v) => *v,
@@ -550,7 +627,39 @@ fn plan(conn: &Connection, tree_id: &str, entries: &[Entry]) -> Res<Plan> {
             }
         }
     }
+    for (n, wanted) in notes {
+        if n.before == wanted {
+            continue;
+        }
+        // personne supprimée ici entre-temps : ses notes n'ont plus de fiche où aller
+        let person = n.key.get("person_id").and_then(Value::as_str).unwrap_or_default();
+        let known = match rows.iter().rfind(|r| r.tbl == "persons" && r.key.get("id").and_then(Value::as_str) == Some(person)) {
+            Some(r) => r.after.is_some(),
+            None => conn
+                .query_row("select exists(select 1 from persons where id = ?1)", [person], |r| r.get(0))
+                .map_err(err)?,
+        };
+        if wanted.is_none() || known {
+            rows.push(RowChange { after: wanted, ..n });
+        }
+    }
     Ok(Plan { rows, conflicts })
+}
+
+/// Notes d'une personne après une modification reçue. Si elles ont aussi changé ici, on garde les
+/// lignes des deux côtés (voir [`personal_notes::merge_lines`]).
+fn merge_note(r: &RowChange, here: Option<Value>) -> Option<Value> {
+    if here == r.before || here == r.after {
+        return r.after.clone();
+    }
+    let text = |v: &Option<Value>| v.as_ref().and_then(|v| v["text"].as_str()).unwrap_or_default().to_string();
+    let merged = personal_notes::merge_lines(&text(&r.before), &text(&here), &text(&r.after));
+    if merged.is_empty() {
+        return None;
+    }
+    let mut row = here.or_else(|| r.after.clone())?;
+    row["text"] = merged.into();
+    Some(row)
 }
 
 /// État final d'une ligne après toutes les entrées reçues.

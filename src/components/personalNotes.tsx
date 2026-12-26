@@ -56,7 +56,7 @@ export default function PersonalNotes({ person }: { person: Person }) {
       {error && <p className="error-text" role="alert">Impossible de lire vos notes : {error}</p>}
       {text && <LongText key={person.id} text={text} fold={600} />}
       <p className="supporting-text private-note">
-        <Icon name="visibility-off" size={18} /> Pour vous seulement. Seule la sauvegarde complète les contient.
+        <Icon name="visibility-off" size={18} /> Pour vous seulement, jamais dans un export. La sauvegarde complète et la synchronisation par Google Drive les gardent.
       </p>
       {editing && text !== null && <NotesDialog person={person} initial={text} onClose={() => setEditing(false)} />}
     </section>
@@ -86,8 +86,8 @@ function NotesDialog({ person, initial, onClose }: { person: Person; initial: st
           <textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} aria-describedby={helpId} autoFocus />
         </label>
         <p id={helpId} className="supporting-text">
-          Elles ne partent ni dans le fichier GEDCOM (Geneanet…), ni dans le site familial, ni avec une branche envoyée, ni à l’impression, ni vers
-          vos autres ordinateurs synchronisés. Seule la sauvegarde complète les contient.
+          Elles ne partent ni dans le fichier GEDCOM (Geneanet…), ni dans le site familial, ni avec une branche envoyée, ni à l’impression, ni dans
+          un dossier partagé. Seules la sauvegarde complète et la synchronisation par Google Drive les contiennent.
         </p>
         <div className="form-actions">
           <button type="button" className="text" onClick={onClose}>Annuler</button>

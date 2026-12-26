@@ -903,8 +903,7 @@ mod tests {
         .unwrap();
         let folder_id = drive.create_tree_folder(&tree.id, "L'arbre de Jean").await.unwrap();
         let cache_a = cache_dir(data_a.path(), &tree.id);
-        let la = sync::share_into(&a, &docs_a, &tree.id, &cache_a, "Salon").unwrap();
-        sync::set_remote(&a, &tree.id, Some(&format!("gdrive:{folder_id}"))).unwrap();
+        let la = sync::share_into(&a, &docs_a, &tree.id, &cache_a, "Salon", Some(&format!("gdrive:{folder_id}"))).unwrap();
         assert_eq!(sync::link(&a, &tree.id).unwrap().unwrap().drive_folder(), Some(folder_id.as_str()));
         let ma = Mirror { tree_id: &tree.id, folder_id: &folder_id, cache: &cache_a, own_device: &la.device_id };
         assert_eq!(drive.push(&ma).await.unwrap(), 4); // synchro, base, appareil, document

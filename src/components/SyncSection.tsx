@@ -74,6 +74,7 @@ export default function SyncSection() {
                 <h3 className="section-title flush">Avec Google Drive</h3>
                 <p className="supporting-text">
                   Le plus simple si vous avez un compte Google (Gmail) : connectez le même compte sur chaque ordinateur.
+                  Vos notes personnelles suivent aussi.
                 </p>
                 {!google.account ? (
                   <GoogleConnect connecting={google.connecting} onConnect={google.connect} />
@@ -99,7 +100,7 @@ export default function SyncSection() {
             )}
             <p className="supporting-text">
               Dropbox, OneDrive, Google Drive pour ordinateur, dossier réseau ou clé USB : utile aussi pour partager avec quelqu’un
-              qui a un autre compte. Aucun compte n’est nécessaire.
+              qui a un autre compte. Aucun compte n’est nécessaire. Vos notes personnelles n’y vont pas.
             </p>
             <button className="tonal" disabled={working !== null || !deviceName.trim()} onClick={() => share('dossier')}>
               <Icon name="folder" />

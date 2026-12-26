@@ -70,6 +70,10 @@ pub async fn check(current: &str) -> Result<Option<ApkUpdate>, String> {
     if resp.status() == reqwest::StatusCode::NOT_FOUND {
         return Ok(None); // aucune version publiée
     }
+    if matches!(resp.status().as_u16(), 403 | 429) {
+        // GitHub compte les demandes par adresse Internet, souvent partagée sur le réseau mobile
+        return Err("GitHub reçoit trop de demandes en ce moment. Réessayez dans une heure, ou en Wi-Fi.".into());
+    }
     if !resp.status().is_success() {
         return Err(offline());
     }

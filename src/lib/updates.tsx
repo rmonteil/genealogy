@@ -43,6 +43,31 @@ export function percentOf(done: number, total: number | undefined): number | nul
   return Math.min(100, Math.round((done / total) * 100))
 }
 
+/** Au-delà, la recherche est abandonnée : le bouton des Réglages ne doit jamais rester grisé. */
+export const CHECK_TIMEOUT_MS = 20_000
+/** Délai de la requête elle-même sur ordinateur (15 s aussi côté Rust pour Android). */
+const REQUEST_TIMEOUT_MS = 15_000
+
+class CheckTimeout extends Error {}
+
+/** Attend `promise`, mais échoue après `ms` si elle ne répond pas. */
+export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new CheckTimeout('Délai dépassé')), ms)
+    promise.then(resolve, reject).finally(() => clearTimeout(timer))
+  })
+}
+
+/** Ce qu'on dit quand la recherche échoue. Les messages du module de Tauri, en anglais, ne sont pas montrés. */
+export function checkErrorMessage(e: unknown, mobile: boolean): string {
+  if (e instanceof CheckTimeout) return 'La recherche n’a pas abouti : pas de réponse. Réessayez dans un moment.'
+  const ours = mobile && e instanceof Error ? e.message : ''
+  return ours || 'Impossible de vérifier les mises à jour. Vérifiez la connexion à Internet.'
+}
+
+/** Une recherche ratée ne fait pas oublier une nouvelle version déjà trouvée. */
+const afterFailure = (s: UpdateState): UpdateState => (s.step === 'checking' ? { step: 'idle' } : s)
+
 /** Délai avant la première vérification, pour ne pas ralentir l'ouverture de l'application. */
 const FIRST_CHECK_DELAY_MS = 3000
 
@@ -58,24 +83,24 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     setState((s) => (s.step === 'idle' ? { step: 'checking' } : s))
     if (isMobile) {
       try {
-        const found = await checkApkUpdate()
+        const found = await withTimeout(checkApkUpdate(), CHECK_TIMEOUT_MS)
         apk.current = found
         setState(found ? { step: 'available', version: found.version } : { step: 'idle' })
         if (found) setDismissed(false)
         return found?.version ?? null
       } catch (e) {
-        setState({ step: 'idle' })
+        setState(afterFailure)
         throw e instanceof Error ? e : new Error(String(e))
       }
     }
     try {
-      const found = await check()
+      const found = await withTimeout(check({ timeout: REQUEST_TIMEOUT_MS }), CHECK_TIMEOUT_MS)
       update.current = found
       setState(found ? { step: 'available', version: found.version } : { step: 'idle' })
       if (found) setDismissed(false)
       return found?.version ?? null
     } catch (e) {
-      setState({ step: 'idle' })
+      setState(afterFailure)
       throw e instanceof Error ? e : new Error(String(e))
     }
   }, [])

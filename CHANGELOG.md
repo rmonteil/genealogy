@@ -29,6 +29,15 @@ L'histoire du monde et de chaque pays dans la frise
 - Chaque événement dit d'où il vient : Monde, Europe, France, Italie…
 - Le bouton **Affichage** permet de choisir les pays montrés, et de passer des principaux événements à **tous**.
 
+## 0.16.1
+
+Mises à jour réparées sur téléphone
+- Sur Android, **Rechercher une mise à jour** restait grisé sans jamais finir. La recherche aboutit maintenant, et le bandeau
+  propose la nouvelle version. Installez celle-ci **une dernière fois à la main**.
+- La même panne empêchait la **carte** de chercher les lieux et les **recherches INSEE** d'aboutir sur téléphone.
+- Sur téléphone comme sur ordinateur, une recherche sans réponse s'arrête après 20 secondes et vous le dit.
+- Sur téléphone, les messages courts en bas de l'écran ne sont plus coupés.
+
 ## 0.16.0
 
 Vos notes personnelles sur tous vos ordinateurs

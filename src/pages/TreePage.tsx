@@ -855,7 +855,7 @@ export default function TreePage() {
                     {shownEdges.map((e) => (
                       <g key={e.key} className={lineClass(e, probable)}>
                         {e.over?.map(([from, to, y]) => <path key={from} d={`M${from} ${y}H${to}`} />)}
-                        {e.dot && <circle cx={e.dot[0]} cy={e.dot[1]} r={Math.max(5, 3 / zoom)} />}
+                        {e.dot && detail !== 'dot' && <circle cx={e.dot[0]} cy={e.dot[1]} r={Math.max(5, 3 / zoom)} />}
                       </g>
                     ))}
                   </svg>

@@ -1,6 +1,6 @@
 # Nouveautés
 
-## Prochaine version
+## 0.17.0
 
 La fiche à côté de l'arbre
 - Sur ordinateur, la fiche d'une personne s'ouvre **à droite de l'arbre**, qui garde sa place et son zoom. Touchez quelqu'un d'autre :
@@ -35,8 +35,10 @@ Les mêmes gestes sur tous les écrans
 - Les filtres donnent partout leur nombre, et chaque écran porte le nom du bouton qui y mène : « Rapports à imprimer » s'appelle
   **Livre de famille et fiches**.
 - Sur téléphone, la **carte** prend tout l'écran ; « Lieux et filtres » ouvre la liste.
-- **Notes personnelles** : modifiées sur plusieurs ordinateurs reliés par Google Drive, elles finissent maintenant identiques partout. Celles
-  qui étaient restées différentes se remettent d'accord à la prochaine modification reçue, avec l'aperçu habituel.
+
+Notes personnelles
+- Modifiées sur plusieurs ordinateurs reliés par Google Drive, elles finissent maintenant identiques partout. Celles qui étaient restées
+  différentes se remettent d'accord à la prochaine modification reçue, avec l'aperçu habituel.
 
 ## 0.16.1
 

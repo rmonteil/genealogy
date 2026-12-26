@@ -402,3 +402,16 @@ grandes familles ont leur titre de loin.
 | P1 | Téléphone : messages courts sur la moitié de la largeur, « Fermer » coupé | Tous | Toute la largeur utile |
 
 Pas vérifié : l'ouverture de l'APK dans le navigateur d'un vrai téléphone.
+
+## Organisation d'ensemble
+
+26/12/2026, avant la 0.17.0. Tous les écrans, à 1366 × 900, 800 × 600 en « Maximum », 360 × 740 et 740 × 360, avec un cœur simulé.
+
+| | Constat | Pour qui | Correction |
+|---|---|---|---|
+| P0 | Arbre : la personne, l'affichage et l'aide mélangés dans le panneau de gauche | Tous | À gauche la personne, le reste dans « Affichage » |
+| P0 | Réglages : trois lignes difficiles à distinguer pour les arbres, la sauvegarde et le dossier | Monique, Gérard | Une ligne par sujet, dossier des données dans Sauvegarde |
+| P1 | Choisir une personne, changer de vue, ajouter, imprimer : un geste différent par écran | Tous | Composants communs, « Mêmes gestes partout » dans DESIGN.md |
+| P1 | Carte sur téléphone réduite par sa liste | Léa, Karim | Liste repliée sous « Lieux et filtres » |
+| P1 | La fiche fait perdre sa place dans l'arbre | Tous | Fiche à droite du dessin sur ordinateur |
+| P2 | Icônes décalées dans les choix, les listes et les pastilles | Tous | Une seule règle, alignement à gauche |

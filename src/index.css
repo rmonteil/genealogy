@@ -1181,10 +1181,10 @@ dialog[open] {
 
 @keyframes arrival {
   60% {
-    opacity: 1;
+    outline-color: var(--md-primary);
   }
   100% {
-    opacity: 0;
+    outline-color: transparent;
   }
 }
 
@@ -2978,7 +2978,6 @@ body:has(.update-banner) .snackbar {
   stroke: var(--md-surface-container-low);
   /* « Toutes » agrandit le dessin : les traits suivent, sinon ils disparaissent vus de loin */
   stroke-width: calc(2px * var(--fan-scale, 1));
-  transition: filter var(--md-dur-short) linear;
 }
 
 .fan-slot.side-root path {

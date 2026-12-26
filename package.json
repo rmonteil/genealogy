@@ -9,6 +9,7 @@
     "lint": "oxlint src",
     "preview": "vite preview",
     "test": "vitest run",
+    "verifier:survol": "node scripts/verifier-survol.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

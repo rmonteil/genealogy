@@ -1,5 +1,13 @@
 # Nouveautés
 
+## Prochaine version
+
+Mises à jour plus simples sur téléphone
+- La nouvelle version se télécharge **dans l'application**, avec sa progression, puis l'installation s'ouvre toute seule. Avant, le
+  navigateur pouvait rester bloqué sur « Téléchargement en cours ».
+- La première fois, Android demande d'**autoriser l'application à en installer** : acceptez, puis revenez en arrière.
+- En cas d'échec, le bandeau dit pourquoi et propose de passer par le navigateur.
+
 ## 0.17.0
 
 La fiche à côté de l'arbre

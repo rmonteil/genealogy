@@ -738,15 +738,29 @@ fn app_info(app: tauri::AppHandle, state: S) -> AppInfo {
 /// Sur téléphone : la version publiée plus récente que celle-ci, avec l'adresse de son APK (voir apk.rs).
 #[tauri::command(rename_all = "snake_case")]
 async fn check_apk_update(app: tauri::AppHandle) -> Res<Option<apk::ApkUpdate>> {
-    apk::check(&app.package_info().version.to_string()).await
+    let found = apk::check(&app.package_info().version.to_string()).await?;
+    if let (None, Ok(cache)) = (&found, app.path().app_cache_dir()) {
+        apk::forget(&cache);
+    }
+    Ok(found)
 }
 
-/// Ouvre l'APK d'une nouvelle version dans le navigateur du téléphone, qui le télécharge.
+/// Télécharge l'APK de la nouvelle version, en donnant le pourcentage, puis ouvre l'installation d'Android.
+#[tauri::command(rename_all = "snake_case")]
+async fn install_apk_update(app: tauri::AppHandle, update: apk::ApkUpdate, on_progress: tauri::ipc::Channel<u8>) -> Res<()> {
+    apk::check_origin(&update.url)?;
+    let cache = app.path().app_cache_dir().map_err(err)?;
+    let path = apk::download(&cache, &update, |p| {
+        let _ = on_progress.send(p);
+    })
+    .await?;
+    share::install_apk(&app, &path)
+}
+
+/// En secours, quand l'application n'y arrive pas : le navigateur du téléphone télécharge l'APK.
 #[tauri::command(rename_all = "snake_case")]
 fn open_apk_update(app: tauri::AppHandle, url: String) -> Res<()> {
-    if !url.starts_with(apk::DOWNLOAD_PREFIX) || !url.ends_with(".apk") {
-        return Err("Ce fichier ne vient pas des versions de l’application.".into());
-    }
+    apk::check_origin(&url)?;
     app.opener().open_url(url, None::<&str>).map_err(err)
 }
 
@@ -1152,6 +1166,7 @@ pub fn run() {
             open_pdf,
             app_info,
             check_apk_update,
+            install_apk_update,
             open_apk_update,
             open_data_folder,
             export_archive,

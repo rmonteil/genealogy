@@ -1,6 +1,6 @@
 // Accès aux données : tout passe par le cœur Rust de l'application (src-tauri), qui garde
 // la base SQLite et les fichiers dans le dossier de données de l'ordinateur.
-import { convertFileSrc, invoke } from '@tauri-apps/api/core'
+import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import type {
   Candidate,
@@ -316,11 +316,19 @@ export function updateFromFile(treeId: string, path: string, replace: boolean): 
 }
 
 /** Sur téléphone : nouvelle version publiée avec son APK, ou null si l'application est à jour. */
-export function checkApkUpdate(): Promise<{ version: string; url: string } | null> {
+export type ApkUpdate = { version: string; url: string; size: number; sha256: string | null }
+
+export function checkApkUpdate(): Promise<ApkUpdate | null> {
   return call('check_apk_update')
 }
 
-/** Ouvre l'APK de la nouvelle version dans le navigateur du téléphone, qui le télécharge. */
+/** Télécharge l'APK de la nouvelle version dans l'application, puis ouvre l'installation d'Android. */
+export function installApkUpdate(update: ApkUpdate, onPercent: (percent: number) => void): Promise<void> {
+  const onProgress = new Channel<number>(onPercent)
+  return call('install_apk_update', { update, on_progress: onProgress })
+}
+
+/** En secours : le navigateur du téléphone télécharge l'APK. */
 export function openApkUpdate(url: string): Promise<void> {
   return call('open_apk_update', { url })
 }

@@ -18,7 +18,12 @@ class PartageArgs {
   lateinit var title: String
 }
 
-/** Menu « Partager » du téléphone pour un fichier du cache (appelé par src-tauri/src/share.rs). */
+@InvokeArg
+class InstallerArgs {
+  lateinit var path: String
+}
+
+/** Menu « Partager » et installation d'une mise à jour, pour un fichier du cache (appelé par src-tauri/src/share.rs). */
 @TauriPlugin
 class PartagePlugin(private val activity: Activity) : Plugin(activity) {
   @Command
@@ -38,6 +43,23 @@ class PartagePlugin(private val activity: Activity) : Plugin(activity) {
       invoke.resolve()
     } catch (e: Exception) {
       invoke.reject("Le menu « Partager » n’a pas pu s’ouvrir : ${e.message}")
+    }
+  }
+
+  /** Android demande lui-même, la première fois, d'autoriser l'application à en installer, puis vérifie la signature. */
+  @Command
+  fun installer(invoke: Invoke) {
+    try {
+      val args = invoke.parseArgs(InstallerArgs::class.java)
+      val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", File(args.path))
+      val view = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(uri, "application/vnd.android.package-archive")
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      }
+      activity.startActivity(view)
+      invoke.resolve()
+    } catch (e: Exception) {
+      invoke.reject("L’installation n’a pas pu s’ouvrir : ${e.message}")
     }
   }
 }

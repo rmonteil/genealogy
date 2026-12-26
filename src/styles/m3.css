@@ -283,7 +283,11 @@ button,
   touch-action: manipulation;
 }
 
-/* Survol (souris) et appui : voile de la couleur du contenu, 8 % / 10 %. */
+/*
+ * Survol (souris) et appui : voile de la couleur du contenu, 8 % / 10 %.
+ * C'est la couleur du voile qui change en douceur, jamais son opacité : WebKitGTK (app Linux) met sur une couche à
+ * part ce dont l'opacité, la position ou le filtre s'anime, et redessine alors décalé tout ce qui est autour.
+ */
 button::after,
 .button::after,
 .ripple::after {
@@ -291,10 +295,10 @@ button::after,
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: currentColor;
-  opacity: 0;
+  background-color: transparent;
+  opacity: 0.08;
   pointer-events: none;
-  transition: opacity var(--md-dur-short) linear;
+  transition: background-color var(--md-dur-short) linear;
   z-index: -1;
 }
 
@@ -302,13 +306,14 @@ button::after,
   button:hover:not(:disabled)::after,
   .button:hover::after,
   .ripple:hover::after {
-    opacity: 0.08;
+    background-color: currentColor;
   }
 }
 
 button:active:not(:disabled)::after,
 .button:active::after,
 .ripple:active::after {
+  background-color: currentColor;
   opacity: 0.1;
 }
 

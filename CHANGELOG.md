@@ -40,6 +40,9 @@ Notes personnelles
 - Modifiées sur plusieurs ordinateurs reliés par Google Drive, elles finissent maintenant identiques partout. Celles qui étaient restées
   différentes se remettent d'accord à la prochaine modification reçue, avec l'aperçu habituel.
 
+Correction
+- Passer la souris sur une personne ne fait plus bouger ni clignoter le reste de l'arbre ou des lignées.
+
 ## 0.16.1
 
 Mises à jour réparées sur téléphone

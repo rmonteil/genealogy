@@ -1,6 +1,6 @@
 # Nouveautés
 
-## Prochaine version
+## 0.17.1
 
 Mises à jour plus simples sur téléphone
 - La nouvelle version se télécharge **dans l'application**, avec sa progression, puis l'installation s'ouvre toute seule. Avant, le

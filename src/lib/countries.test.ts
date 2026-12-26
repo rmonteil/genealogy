@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { describeStays, staysOf, territoryOf } from './countries'
+import { describeStays, staysOf, territoryOf, type Territory } from './countries'
 import { buildIndex } from './family'
-import { eventsDuring } from './history'
+import { eventsDuring, markingEvents } from './history'
 import { person } from './test-helpers'
-import { historyNote, lifeTimeline } from './timeline'
+import { chosenItems, historyNote, lifeTimeline, originsOf } from './timeline'
 
 const INGRIA = 'Ingria (province de Turin, Italie)'
 const link = (parent_id: string, child_id: string) => ({ tree_id: 't', parent_id, child_id })
@@ -16,7 +16,10 @@ describe('pays d’un lieu', () => {
     ['Grevenmacher LUXEMBOURG', 'lu'],
     ['132 Grand Rue - Luxembourg ville', 'lu'],
     ['Udange - Arlon, Belgique W (prov de Luxembourg)', 'be'],
-    ['Londres (Royaume-Uni)', 'autre'],
+    ['Londres (Royaume-Uni)', 'gb'],
+    ['Montréal (Québec, Canada)', 'ca'],
+    ['Basse-Terre (Guadeloupe, France)', 'ant'],
+    ['Dublin (Irlande)', 'autre'],
     ['Vienne (Autriche)', 'autre'],
     ['Vienne (Isère)', 'fr'],
     ['Cuvry (Moselle)', 'am'],
@@ -58,7 +61,7 @@ describe('frise selon le pays', () => {
     expect(titles('italien')).toContain('Naissance du royaume d’Italie')
     expect(titles('italien')).not.toContain('Tour Eiffel')
     expect(titles('italien')).not.toContain('Guerre franco-prussienne')
-    expect(history('italien').find((i) => i.title === 'Première Guerre mondiale')).toMatchObject({ year: 1915, country: 'Italie' })
+    expect(history('italien').find((i) => i.title === 'Première Guerre mondiale')).toMatchObject({ year: 1915, origin: 'monde', originText: 'Monde · Italie' })
     expect(note('italien')).toBe('Événements choisis d’après les lieux connus de sa vie : en Italie.')
   })
   it('émigré : le pays change, les deux pays quand la date du départ est inconnue', () => {
@@ -71,7 +74,7 @@ describe('frise selon le pays', () => {
     expect(titles('emigre')).not.toContain('Séparation des Églises et de l’État')
     const ww2 = history('emigre').filter((i) => i.title === 'Seconde Guerre mondiale')
     expect(ww2).toHaveLength(1)
-    expect(ww2[0].country).toBeUndefined()
+    expect(ww2[0].originText).toBe('Monde')
     expect(note('emigre')).toContain('en Italie jusqu’en 1929, puis en France à partir de 1959. Date du départ inconnue')
   })
   it('Moselle annexée : ni école Jules Ferry ni loi de 1905, retour à la France en 1919', () => {
@@ -95,14 +98,46 @@ describe('frise selon le pays', () => {
   it('sans lieu : ceux des parents, sinon la France, sans mention de pays', () => {
     expect(staysOf(index, 'sans-lieu', 1931, 1990)[0].territories).toEqual(['fr'])
     expect(note('inconnu')).toBe('')
-    expect(history('francais').every((i) => !i.country)).toBe(true)
+    expect(new Set(history('francais').map((i) => i.originText))).toEqual(new Set(['Monde · France', 'Monde', 'Europe', 'France']))
     expect(titles('inconnu')).toEqual(titles('francais'))
   })
   it('pays sans liste propre : seulement les repères mondiaux', () => {
     const events = eventsDuring([{ from: 1900, to: 1950, territories: ['autre'] }])
-    expect(events.map((e) => e.title)).toEqual(['Première Guerre mondiale', 'Grippe espagnole', 'Grande crise économique', 'Seconde Guerre mondiale'])
+    expect(events.filter((e) => !e.minor).map((e) => e.title)).toEqual(['Première Guerre mondiale', 'Grippe espagnole', 'Grande crise économique', 'Seconde Guerre mondiale'])
   })
   it('décrit un séjour unique', () => {
     expect(describeStays([{ from: 1800, to: 1850, territories: ['fr'] }])).toBe('')
+  })
+  it('période récente : crises et fin de l’URSS, partout', () => {
+    for (const t of ['fr', 'it', 'es', 'ca', 'gb', 'ant', 'autre'] as const) {
+      const found = eventsDuring([{ from: 1950, to: 2025, territories: [t] }]).map((e) => e.title)
+      expect(found).toEqual(expect.arrayContaining(['Premier choc pétrolier', 'Fin de l’URSS', 'Crise financière mondiale']))
+      expect(new Set(found).size).toBe(found.length)
+    }
+  })
+  it('repères européens : une seule fois, et seulement en Europe', () => {
+    const rome = (territories: Territory[]) => eventsDuring([{ from: 1950, to: 1960, territories }]).filter((e) => e.title === 'Traité de Rome')
+    expect(rome(['it', 'fr'])).toHaveLength(1)
+    expect(rome(['ca'])).toHaveLength(0)
+    expect(rome(['es'])).toHaveLength(0)
+  })
+  it('Guadeloupe : ses propres repères, sans ceux de la métropole', () => {
+    const found = eventsDuring([{ from: 1840, to: 1910, territories: ['ant'] }]).map((e) => e.title)
+    expect(found).toEqual(expect.arrayContaining(['Abolition de l’esclavage', 'Éruption de la montagne Pelée']))
+    expect(found).not.toContain('Guerre franco-prussienne')
+  })
+  it('choix de l’affichage : principaux ou tous, origines éteintes', () => {
+    const items = lifeTimeline(index, 'enfant', [])
+    expect(originsOf(items)).toEqual(['monde', 'europe', 'it', 'fr'])
+    const main = chosenItems(items, { on: true, all: false, hidden: new Set() })
+    const all = chosenItems(items, { on: true, all: true, hidden: new Set() })
+    expect(all.length).toBeGreaterThan(main.length)
+    expect(chosenItems(items, { on: true, all: true, hidden: new Set(['it']) }).some((i) => i.origin === 'it')).toBe(false)
+    expect(chosenItems(items, { on: false, all: true, hidden: new Set() }).every((i) => i.kind !== 'histoire')).toBe(true)
+  })
+  it('récit : au plus huit repères, les mondiaux gardés jusqu’à aujourd’hui', () => {
+    const found = markingEvents([{ from: 1935, to: 2024, territories: ['fr'] }]).map((e) => e.title)
+    expect(found.length).toBeLessThanOrEqual(8)
+    expect(found).toEqual(expect.arrayContaining(['Seconde Guerre mondiale', 'Crise financière mondiale']))
   })
 })

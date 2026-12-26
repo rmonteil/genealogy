@@ -23,6 +23,10 @@ export type Territory =
   | 'es'
   | 'pt'
   | 'pl'
+  /** Guadeloupe et Martinique */
+  | 'ant'
+  | 'ca'
+  | 'gb'
   /** reconnu comme étranger, sans repères propres : seulement les repères mondiaux */
   | 'autre'
 
@@ -39,6 +43,9 @@ export const TERRITORY_LABEL: Record<Territory, string> = {
   es: 'Espagne',
   pt: 'Portugal',
   pl: 'Pologne',
+  ant: 'Guadeloupe et Martinique',
+  ca: 'Canada',
+  gb: 'Royaume-Uni',
   autre: 'Étranger',
 }
 
@@ -55,6 +62,9 @@ const IN_TERRITORY: Record<Territory, string> = {
   es: 'en Espagne',
   pt: 'au Portugal',
   pl: 'en Pologne',
+  ant: 'en Guadeloupe ou en Martinique',
+  ca: 'au Canada',
+  gb: 'au Royaume-Uni',
   autre: 'à l’étranger',
 }
 
@@ -72,12 +82,14 @@ const COUNTRIES = new Map<string, Territory>([
   ...names('pt', 'portugal'),
   ...names('pl', 'pologne, polska, poland'),
   ...names('alg', 'algerie'),
+  ...names('ca', 'canada, quebec'),
+  ...names('gb', 'angleterre, royaume-uni, grande-bretagne, ecosse'),
   ...names(
     'autre',
-    `angleterre, royaume-uni, grande-bretagne, ecosse, irlande, pays-bas, hollande, autriche, hongrie, tchequie,
+    `irlande, pays-bas, hollande, autriche, hongrie, tchequie,
     tchecoslovaquie, slovaquie, slovenie, croatie, serbie, yougoslavie, roumanie, bulgarie, grece, turquie, russie, urss,
     ukraine, bielorussie, lituanie, lettonie, estonie, suede, norvege, danemark, finlande, malte, etats-unis, usa,
-    canada, quebec, mexique, bresil, argentine, chili, uruguay, perou, colombie, maroc, tunisie, egypte, liban, syrie,
+    mexique, bresil, argentine, chili, uruguay, perou, colombie, maroc, tunisie, egypte, liban, syrie,
     armenie, israel, senegal, cameroun, madagascar, vietnam, viet nam, cambodge, laos, chine, japon, inde, australie`,
   ),
 ])
@@ -87,6 +99,7 @@ export const REGIONS = new Map<string, Territory>([
   ...names('am', 'moselle, bas-rhin, haut-rhin, alsace, alsace-moselle'),
   ...names('sav', 'savoie, haute-savoie, nice'),
   ...names('alg', 'alger, oran, constantine'),
+  ...names('ant', 'guadeloupe, martinique'),
   ...names(
     'it',
     `piemont, piemonte, lombardie, lombardia, ligurie, liguria, venetie, veneto, frioul, toscane, toscana, emilie-romagne,
@@ -110,7 +123,7 @@ export const REGIONS = new Map<string, Territory>([
     hautes-pyrenees, pyrenees-orientales, rhone, haute-saone, saone-et-loire, sarthe, paris, seine, seine-maritime,
     seine-inferieure, seine-et-marne, yvelines, seine-et-oise, deux-sevres, somme, tarn, tarn-et-garonne, var, vaucluse,
     vendee, vienne, haute-vienne, vosges, yonne, territoire de belfort, essonne, hauts-de-seine, seine-saint-denis,
-    val-de-marne, val-d'oise, guadeloupe, martinique, guyane, reunion, la reunion, mayotte`,
+    val-de-marne, val-d'oise, guyane, reunion, la reunion, mayotte`,
   ),
 ].map(([name, t]) => [name.replace(/\s+/g, ' ').replace(/-/g, ' '), t]))
 
@@ -172,9 +185,10 @@ export function territoryOf(place: string): Territory | null {
   const tail = found.slice(1).filter((t): t is Territory => t !== null)
   const all = tail.length ? tail : found.filter((t): t is Territory => t !== null)
   if (!all.length) return null
-  const foreign = all.filter((t) => t !== 'fr' && t !== 'am' && t !== 'sav')
+  const foreign = all.filter((t) => t !== 'fr' && t !== 'am' && t !== 'sav' && t !== 'ant')
   if (all.includes('am') && foreign.every((t) => t === 'de')) return 'am'
   if (all.includes('sav') && foreign.every((t) => t === 'it')) return 'sav'
+  if (all.includes('ant') && !foreign.length) return 'ant'
   if (found[0] === 'sav' && all.every((t) => t === 'fr')) return 'sav'
   return foreign[foreign.length - 1] ?? all[0]
 }

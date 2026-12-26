@@ -23,7 +23,7 @@ export interface ParsedPlace {
 }
 
 const TERRITORY_CODE: Partial<Record<Territory, string>> = {
-  fr: 'fr', am: 'fr', sav: 'fr', alg: 'dz', it: 'it', lu: 'lu', be: 'be', de: 'de', ch: 'ch', es: 'es', pt: 'pt', pl: 'pl',
+  fr: 'fr', am: 'fr', sav: 'fr', alg: 'dz', it: 'it', lu: 'lu', be: 'be', de: 'de', ch: 'ch', es: 'es', pt: 'pt', pl: 'pl', ant: 'fr', ca: 'ca', gb: 'gb',
 }
 
 /** Pays rangés sous « autre » dans countries.ts, et anciens États. */

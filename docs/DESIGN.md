@@ -57,7 +57,9 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
   une personne peut-être vivante. Les cases « Ajouter… » n'existent que dans l'arbre par générations.
 - **Frise de vie** (`src/lib/countries.ts`, `src/lib/history.ts`) : les événements historiques suivent le pays où la personne
   vivait, déduit des lieux écrits dans l'arbre (rien en ligne, rien d'enregistré). Départ non daté : les deux pays sont
-  montrés et l'écran le dit. Une vie en France n'affiche aucune mention de pays. Nouveau pays : une liste dans `history.ts`.
+  montrés et l'écran le dit. Chaque événement porte son origine (Monde, Europe, un pays), que l'on peut éteindre dans « Affichage ».
+  Un événement secondaire est `minor` : visible seulement avec « Tous », pour ne pas noyer la vie de la personne. Vérifier chaque
+  date sur une source, rester neutre sur la politique récente. Nouveau pays : un `Territory` et une liste dans `history.ts`.
 - **Noms jamais coupés** dans l'arbre et les lignées : `fitText` (`src/lib/textFit.ts`) choisit la plus grande taille qui fait
   tenir le nom entier dans son cadre ; pas de « … » ni de `line-clamp` sur un nom de personne.
 - **Carte** (`src/lib/geocode.ts`) : un lieu n'est cherché que dans le pays et la région écrits ; une position moins précise

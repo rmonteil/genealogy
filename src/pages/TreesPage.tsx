@@ -74,7 +74,7 @@ export default function TreesPage() {
 
   const appBar = (
     <TopAppBar
-      title="Mes arbres de famille"
+      title={trees?.length ? 'Ouvrir un arbre' : 'Arbre de famille'}
       actions={
         <Link to="/reglages" className="button icon-button" aria-label="Réglages" title="Réglages">
           <Icon name="settings" />
@@ -98,7 +98,7 @@ export default function TreesPage() {
                 <span className="text">
                   <span className="headline">{t.name}</span>
                   <span className="supporting">
-                    {t.person_count} personne{t.person_count > 1 ? 's' : ''}
+                    {t.person_count.toLocaleString('fr-FR')} personne{t.person_count > 1 ? 's' : ''}
                   </span>
                 </span>
               </Link>

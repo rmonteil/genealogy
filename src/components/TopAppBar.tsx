@@ -8,11 +8,14 @@ import Icon from './Icon'
  */
 export default function TopAppBar({
   title,
+  scrolledTitle,
   backTo,
   actions,
   children,
 }: {
   title?: string
+  /** écrit à la place du titre dès que le haut de la page n'est plus visible (nom de la personne) */
+  scrolledTitle?: string
   /** montre la flèche « Retour » : elle ramène à l'écran d'où l'on vient, ou ici si l'on n'en a pas quitté d'autre */
   backTo?: string
   actions?: ReactNode
@@ -21,8 +24,12 @@ export default function TopAppBar({
 }) {
   const goBack = useGoBack(backTo ?? '/')
   const [scrolled, setScrolled] = useState(false)
+  const [passed, setPassed] = useState(false)
   useEffect(() => {
-    const update = () => setScrolled(scrollY > 4)
+    const update = () => {
+      setScrolled(scrollY > 4)
+      setPassed(scrollY > 160)
+    }
     update()
     addEventListener('scroll', update, { passive: true })
     return () => removeEventListener('scroll', update)
@@ -43,7 +50,7 @@ export default function TopAppBar({
             <div className="app-bar-slot">{children}</div>
           </>
         ) : (
-          <h1>{title}</h1>
+          <h1>{passed && scrolledTitle ? scrolledTitle : title}</h1>
         )}
         {actions && <div className="app-bar-actions">{actions}</div>}
       </div>

@@ -6,6 +6,9 @@ import { useNavigate } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import Icon from '../components/Icon'
 import Modal from '../components/Modal'
+import { ViewChoice } from '../components/Choices'
+import ZoomActions from '../components/ZoomActions'
+import SidePane from '../components/SidePane'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
 import { forgetPlace, listPlaces, saveFoundPlace, searchPlace, setPlace, tileUrlTemplate, type Place, type PlaceSuggestion } from '../lib/api'
@@ -137,7 +140,6 @@ export default function MapPage() {
 
   useEffect(() => {
     const m = L.map(mapEl.current!, { zoomControl: false, worldCopyJump: true, minZoom: 2, maxZoom: 18 }).setView([46.5, 2.5], 5)
-    L.control.zoom({ position: 'topright', zoomInTitle: 'Zoomer', zoomOutTitle: 'Dézoomer' }).addTo(m)
     L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(m)
     m.attributionControl.setPrefix(false)
     // fond simplifié du monde, toujours disponible sans Internet. Il a son propre plan, sous celui
@@ -259,15 +261,33 @@ export default function MapPage() {
   return (
     <main className="tree-screen">
       <TopAppBar
-        title="Carte des lieux"
+        title="Carte"
         actions={
-          <button className="icon-button" onClick={fitAll} aria-label="Voir tous les lieux" title="Voir tous les lieux">
-            <Icon name="focus" />
-          </button>
+          <ZoomActions onOut={() => map.current?.zoomOut()} onIn={() => map.current?.zoomIn()} onAll={fitAll} />
         }
       />
       <div className="tree-page">
-        <aside className="side-pane map-pane">
+        <SidePane
+          options="Lieux et filtres"
+          shown={selected}
+          head={groups.length > 0 && (
+            <p className="supporting-text">
+              {located.length.toLocaleString('fr-FR')} lieu{located.length > 1 ? 'x' : ''} sur la carte
+              {waiting.length > 0 && `, ${waiting.length.toLocaleString('fr-FR')} encore à chercher`}. Touchez un rond pour voir qui y a vécu.
+            </p>
+          )}
+        >
+          {root && (
+            <ViewChoice
+              label="Qui voir sur la carte"
+              value={scope}
+              onChange={setScope}
+              options={[
+                { value: 'tous', label: 'Toute la famille' },
+                { value: 'ancetres', label: `Les ancêtres de ${fullName(root)}` },
+              ]}
+            />
+          )}
           <div className="chip-row" role="group" aria-label="Événements affichés">
             {KINDS.map((k) => (
               <button key={k} className={kinds.has(k) ? 'chip on' : 'chip'} aria-pressed={kinds.has(k)} onClick={() => toggleKind(k)}>
@@ -276,15 +296,6 @@ export default function MapPage() {
               </button>
             ))}
           </div>
-          {root && (
-            <label className="field">
-              <span>Personnes</span>
-              <select value={scope} onChange={(e) => setScope(e.target.value as 'tous' | 'ancetres')}>
-                <option value="tous">Toute la famille</option>
-                <option value="ancetres">Les ancêtres de {fullName(root)}</option>
-              </select>
-            </label>
-          )}
 
           {progress && (
             <div className="map-status" role="status">
@@ -321,10 +332,6 @@ export default function MapPage() {
             </div>
           ) : (
             <>
-              <p className="supporting-text">
-                {located.length} lieu{located.length > 1 ? 'x' : ''} sur la carte
-                {waiting.length > 0 && `, ${waiting.length} encore à chercher`}. Touchez un rond pour voir qui y a vécu.
-              </p>
               <ul className="place-list">
                 {groups.map((g) => {
                   const p = places.get(g.key)
@@ -359,7 +366,7 @@ export default function MapPage() {
               )}
             </>
           )}
-        </aside>
+        </SidePane>
         <div className="map-stage">
           <div className="map-canvas" ref={mapEl} />
           {placing && (

@@ -3,10 +3,11 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import DateHeatmap from '../components/DateHeatmap'
 import Icon from '../components/Icon'
-import PersonPicker from '../components/PersonPicker'
+import { Segmented, ViewChoice } from '../components/Choices'
+import PersonField from '../components/PersonField'
 import TopAppBar from '../components/TopAppBar'
 import { bloodline, restrictTree, SCOPES, type BranchScope } from '../lib/branch'
-import { fullName, lifeSpan } from '../lib/family'
+import { fullName } from '../lib/family'
 import { personTarget } from '../lib/personShortcuts'
 import { computeStats, type Count } from '../lib/stats'
 import { useTree } from '../lib/TreeContext'
@@ -85,7 +86,6 @@ export default function StatsPage() {
   const { data: tree, index } = useTree()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const [picking, setPicking] = useState(false)
   const treeUrl = `/arbre/${tree.tree.id}`
   const branchPerson = index.byId.get(params.get('p') ?? '')
   const branchId = branchPerson?.id
@@ -113,42 +113,24 @@ export default function StatsPage() {
       <TopAppBar title="Statistiques" backTo={`${treeUrl}/decouvrir`} />
       <main className="page stats-page">
         <section className="stats-scope card" aria-label="Personnes comptées">
-          <div className="segmented" role="radiogroup" aria-label="Personnes comptées">
-            <button role="radio" aria-checked={!branchPerson} className={branchPerson ? '' : 'on'} onClick={() => setParams({}, { replace: true })}>
-              {!branchPerson && <Icon name="check" size={18} />}
-              Tout l’arbre
-            </button>
-            <button
-              role="radio"
-              aria-checked={Boolean(branchPerson)}
-              className={branchPerson ? 'on' : ''}
-              onClick={() => !branchPerson && (treeRoot ? choose(treeRoot) : setPicking(true))}
-            >
-              {branchPerson && <Icon name="check" size={18} />}
-              Une branche
-            </button>
-          </div>
+          <Segmented
+            label="Personnes comptées"
+            options={[{ value: 'tout', label: 'Tout l’arbre' }, { value: 'branche', label: 'Une branche' }]}
+            value={branchPerson ? 'branche' : 'tout'}
+            onChange={(v) => {
+              if (v === 'tout') setParams({}, { replace: true })
+              else if (!branchPerson) choose(treeRoot ?? tree.persons[0]?.id ?? '')
+            }}
+          />
           {branchPerson && (
             <>
-              <div className="stats-branch" {...personTarget(branchPerson.id)}>
-                <Avatar person={branchPerson} size={56} />
-                <span className="text">
-                  <span className="headline">{fullName(branchPerson)}</span>
-                  {lifeSpan(branchPerson) && <span className="supporting-text">{lifeSpan(branchPerson)}</span>}
-                </span>
-                <button className="tonal" onClick={() => setPicking(true)}>
-                  <Icon name="swap" />
-                  Changer de personne
-                </button>
-              </div>
-              <div className="chip-row" role="radiogroup" aria-label="Partie de la famille">
-                {(Object.keys(SCOPES) as BranchScope[]).map((s) => (
-                  <button key={s} role="radio" aria-checked={scope === s} className={scope === s ? 'chip on' : 'chip'} onClick={() => choose(branchPerson.id, s)}>
-                    {scope === s && <Icon name="check" size={18} />}
-                    {SCOPES[s].label}
-                  </button>
-                ))}
-              </div>
+              <PersonField label="À partir de" title="Statistiques de quelle branche ?" personId={branchPerson.id} onPick={(id) => choose(id)} />
+              <ViewChoice
+                label="Qui compter"
+                options={(Object.keys(SCOPES) as BranchScope[]).map((s) => ({ value: s, label: SCOPES[s].label }))}
+                value={scope}
+                onChange={(s) => choose(branchPerson.id, s)}
+              />
               <p className="supporting-text" aria-live="polite">
                 {plural(s.persons, 'personne')}{'\u00a0'}: {fullName(branchPerson)}, {BLOOD_HELP[scope]}
               </p>
@@ -248,17 +230,6 @@ export default function StatsPage() {
           )}
         </div>
       </main>
-      {picking && (
-        <PersonPicker
-          title="Statistiques de quelle branche ?"
-          currentId={branchId}
-          onClose={() => setPicking(false)}
-          onPick={(id) => {
-            choose(id)
-            setPicking(false)
-          }}
-        />
-      )}
     </>
   )
 }

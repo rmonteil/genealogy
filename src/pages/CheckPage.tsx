@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import DuplicateDocuments from '../components/DuplicateDocuments'
+import { Tabs } from '../components/Choices'
 import Icon from '../components/Icon'
 import TopAppBar from '../components/TopAppBar'
 import { duplicateDocuments, type DuplicateDocument } from '../lib/api'
@@ -165,18 +166,17 @@ export default function CheckPage() {
 
   return (
     <>
-      <TopAppBar title="Vérifier l’arbre" />
+      <TopAppBar title="Vérifier" />
       <main className="page narrow check-page">
-        <div className="segmented" role="tablist" aria-label="Vérifications">
-          <button role="tab" aria-selected={tab === 'incoherences'} className={tab === 'incoherences' ? 'on' : ''} onClick={() => choose('incoherences')}>
-            {tab === 'incoherences' && <Icon name="check" size={18} />}
-            Incohérences ({issueCount})
-          </button>
-          <button role="tab" aria-selected={tab === 'doublons'} className={tab === 'doublons' ? 'on' : ''} onClick={() => choose('doublons')}>
-            {tab === 'doublons' && <Icon name="check" size={18} />}
-            Doublons possibles ({pairCount + documents.length})
-          </button>
-        </div>
+        <Tabs
+          label="Vérifications"
+          value={tab}
+          onChange={choose}
+          options={[
+            { value: 'incoherences', label: `Incohérences (${issueCount.toLocaleString('fr-FR')})` },
+            { value: 'doublons', label: `Doublons possibles (${(pairCount + documents.length).toLocaleString('fr-FR')})` },
+          ]}
+        />
 
         {tab === 'incoherences' ? (
           <>

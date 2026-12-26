@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { Segmented } from '../components/Choices'
 import Icon from '../components/Icon'
 import type { IconName } from '../components/icons'
 import TextSizePicker from '../components/TextSizePicker'
@@ -52,14 +53,7 @@ export default function SettingsPage() {
             {!isMobile && !isSite && ' Au clavier : Ctrl et «\u00a0+\u00a0», ou Ctrl et «\u00a0−\u00a0».'}
           </p>
           <p>Couleurs</p>
-          <div className="segmented" role="radiogroup" aria-label="Couleurs">
-            {THEMES.map((t) => (
-              <button key={t.value} role="radio" aria-checked={theme === t.value} className={theme === t.value ? 'on' : ''} onClick={() => { setTheme(t.value); setThemeState(t.value) }}>
-                {theme === t.value && <Icon name="check" size={18} />}
-                {t.label}
-              </button>
-            ))}
-          </div>
+          <Segmented label="Couleurs" options={THEMES} value={theme} onChange={(t) => { setTheme(t); setThemeState(t) }} />
           <label className="switch-row">
             <span>
               Contraste renforcé

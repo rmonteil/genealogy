@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import { DocumentGrid } from '../components/documents'
 import { REASON_ICONS, useRemarkables } from '../components/highlights'
+import EmptyState from '../components/EmptyState'
 import Icon from '../components/Icon'
 import LongText from '../components/LongText'
 import Menu, { type MenuItem } from '../components/Menu'
@@ -60,7 +61,7 @@ export default function PersonPage() {
       <>
         <TopAppBar title="Fiche introuvable" backTo={treeUrl} />
         <main className="page">
-          <p className="supporting-text">Cette personne n’existe pas ou a été supprimée.</p>
+          <EmptyState icon="person" title="Cette personne n’existe pas ou a été supprimée" />
         </main>
       </>
     )
@@ -127,7 +128,8 @@ export default function PersonPage() {
   return (
     <>
       <TopAppBar
-        title={fullName(person)}
+        title="Fiche"
+        scrolledTitle={fullName(person)}
         backTo={`${treeUrl}?p=${person.id}`}
         actions={
           <>

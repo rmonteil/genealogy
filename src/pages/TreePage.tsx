@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import AddRelativeDialog from '../components/AddRelativeDialog'
 import Avatar from '../components/Avatar'
 import BarPanel from '../components/BarPanel'
+import { Segmented, ViewChoice } from '../components/Choices'
 import Icon from '../components/Icon'
 import { LEAD_HELP, LeadCard, LeadChip, LeadDialog, LeadListDialog, LeadTag, useLeads } from '../components/leads'
 import type { IconName } from '../components/icons'
@@ -15,6 +16,7 @@ import SidePane, { PaneFold, drawingWidth, isSmallScreen } from '../components/S
 import TimeAxis, { TimeLines } from '../components/TimeAxis'
 import TopAppBar from '../components/TopAppBar'
 import VisitedTrail from '../components/VisitedTrail'
+import ZoomActions from '../components/ZoomActions'
 import { useChangePreview } from '../components/ChangePreview'
 import { birthYears } from '../lib/birthYears'
 import { factsOf, type CardFact } from '../lib/cardFacts'
@@ -483,21 +485,13 @@ export default function TreePage() {
         title="Arbre"
         actions={
           <>
-            <button className="icon-button" onClick={() => zoomAt(zoom / 1.2)} aria-label="Dézoomer" title="Dézoomer (Ctrl + molette)">
-              <Icon name="zoom-out" />
-            </button>
-            <button className="icon-button" onClick={() => zoomAt(zoom * 1.2)} aria-label="Zoomer" title="Zoomer (Ctrl + molette)">
-              <Icon name="zoom-in" />
-            </button>
-            <span className="zoom-level" aria-live="polite">{Math.round(zoom * 100)} %</span>
-            <button className="icon-button" onClick={showAll} aria-label="Vue d’ensemble" title="Réduire pour voir tout le dessin">
-              <Icon name="fit-screen" />
-              <span className="bar-label-wide">Vue d’ensemble</span>
-            </button>
-            <button className="icon-button" onClick={() => { resetZoom(); setRecenter((r) => r + 1) }} aria-label="Recentrer" title="Recentrer">
-              <Icon name="focus" />
-              <span className="bar-label-wide">Recentrer</span>
-            </button>
+            <ZoomActions
+              zoom={zoom}
+              onOut={() => zoomAt(zoom / 1.2)}
+              onIn={() => zoomAt(zoom * 1.2)}
+              onAll={showAll}
+              onCenter={() => { resetZoom(); setRecenter((r) => r + 1) }}
+            />
             <BarPanel label="Affichage" icon="tune" active={activeOptions}>
             <label className="switch-row">
               <span>
@@ -544,24 +538,16 @@ export default function TreePage() {
 
             {treeView === 'lignee' && (
               <>
-                <p className="pane-label" id="arrangement-label">Ranger par</p>
-                <div className="segmented" role="radiogroup" aria-labelledby="arrangement-label">
-                  {ARRANGEMENTS.map((a) => (
-                    <button
-                      key={a.value}
-                      role="radio"
-                      aria-checked={arrangement === a.value}
-                      className={arrangement === a.value ? 'on' : ''}
-                      onClick={() => {
-                        setTreeArrangement(a.value)
-                        setArrangement(a.value)
-                      }}
-                    >
-                      {arrangement === a.value && <Icon name="check" size={18} />}
-                      {a.label}
-                    </button>
-                  ))}
-                </div>
+                <p className="pane-label">Ranger par</p>
+                <Segmented
+                  label="Ranger par"
+                  options={ARRANGEMENTS}
+                  value={arrangement}
+                  onChange={(a) => {
+                    setTreeArrangement(a)
+                    setArrangement(a)
+                  }}
+                />
                 {scale && (
                   <p className="supporting-text">
                     Plus une carte est haute, plus la naissance est ancienne.
@@ -664,29 +650,16 @@ export default function TreePage() {
           </Link>
           </>}>
           <div className="tree-choices">
-            <p className="pane-label" id="view-label">Qui voir dans l’arbre</p>
-            <div className="view-choice" role="radiogroup" aria-labelledby="view-label">
-              {([
+            <ViewChoice
+              label="Qui voir dans l’arbre"
+              value={treeView}
+              onChange={showView}
+              options={[
                 { value: 'lignee', label: 'Ancêtres et descendants' },
-                { value: 'cousins', label: 'Oncles, tantes et cousins', help: near.uncles.length ? countRelatives(near) : 'Aucun connu pour cette personne' },
+                { value: 'cousins', label: 'Oncles, tantes et cousins', help: near.uncles.length ? countRelatives(near) : 'Aucun connu pour cette personne', disabled: near.uncles.length === 0 },
                 { value: 'complet', label: 'Tout l’arbre', help: `${data.persons.length.toLocaleString('fr-FR')} personne${data.persons.length > 1 ? 's' : ''}` },
-              ] as Array<{ value: TreeView; label: string; help?: string }>).map((v) => (
-                <button
-                  key={v.value}
-                  role="radio"
-                  aria-checked={treeView === v.value}
-                  className={treeView === v.value ? 'on' : ''}
-                  disabled={v.value === 'cousins' && near.uncles.length === 0}
-                  onClick={() => treeView !== v.value && showView(v.value)}
-                >
-                  <span className="view-choice-mark">{treeView === v.value && <Icon name="check" size={20} />}</span>
-                  <span>
-                    {v.label}
-                    {v.help && <small>{v.help}</small>}
-                  </span>
-                </button>
-              ))}
-            </div>
+              ]}
+            />
             {treeView !== 'complet' && (
               <label className="switch-row">
                 <span>

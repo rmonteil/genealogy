@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import { useChangePreview } from '../components/ChangePreview'
+import EmptyState from '../components/EmptyState'
 import Icon from '../components/Icon'
 import TopAppBar from '../components/TopAppBar'
 import { mergePersons, previewMergePersons } from '../lib/api'
@@ -71,7 +72,10 @@ export default function MergePage() {
       <>
         <TopAppBar title="Fusionner deux fiches" backTo={`${treeUrl}/verifier?vue=doublons`} />
         <main className="page">
-          <p className="supporting-text">Une des deux fiches n’existe plus.</p>
+          <EmptyState icon="merge" title="Une des deux fiches n’existe plus">
+            <p>Elle a peut-être déjà été fusionnée ou supprimée.</p>
+            <button className="tonal" onClick={() => navigate(`${treeUrl}/verifier?vue=doublons`, { replace: true })}>Voir les doublons possibles</button>
+          </EmptyState>
         </main>
       </>
     )

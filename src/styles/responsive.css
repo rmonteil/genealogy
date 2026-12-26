@@ -173,11 +173,17 @@ button.list-item,
     width: min(16rem, 100%);
   }
 
-  /* Imprimer l'arbre : réglages puis aperçu, l'un sous l'autre (l'aperçu était écrasé à 48 px de large) */
-  .content .page.print-page {
+  /* Parenté : les deux personnes l'une sous l'autre */
+  .kin-slots {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .kin-swap {
+    justify-self: center;
+    transform: rotate(90deg);
+  }
+
+  /* Imprimer l'arbre : l'aperçu a sa taille, toute la page défile */
   .content .print-preview {
     position: static;
     min-height: 0;
@@ -318,6 +324,11 @@ button.list-item,
   /* cinq boutons : en grande taille, le titre serait coupé ; l'onglet allumé dit déjà « Arbre » */
   .tree-screen > .app-bar {
     container-type: inline-size;
+  }
+
+  .tree-screen .app-bar.split .app-bar-hidden-title {
+    font: var(--md-title-medium);
+    line-height: var(--appbar-h);
   }
 
   @container (max-width: 19rem) {
@@ -469,6 +480,12 @@ button.list-item,
     display: none;
   }
 
+  /* un mot plus long que son bouton est coupé avec un tiret au lieu de déborder */
+  .segmented button {
+    padding-inline: calc(4 * var(--s));
+    hyphens: auto;
+  }
+
   .segmented button.on {
     box-shadow: inset 0 0 0 2px var(--md-primary);
     font-weight: 700;
@@ -494,16 +511,6 @@ button.list-item,
 
   .content .timeline-card {
     padding: calc(10 * var(--s)) calc(12 * var(--s));
-  }
-
-  /* Parenté : les deux personnes l'une sous l'autre */
-  .kin-slots {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .kin-swap {
-    justify-self: center;
-    transform: rotate(90deg);
   }
 
   .kin-sentence {
@@ -536,17 +543,16 @@ button.list-item,
     grid-column: 1 / -1;
   }
 
-  /* Personnes remarquables : les raisons sur une ligne qui défile, pour voir quelqu'un sans descendre */
-  .content .remarkable-page .chip-row.filters {
+  /* Filtres : sur une ligne qui défile, pour voir la liste sans descendre */
+  .content .page > .chip-row.filters {
     flex-wrap: nowrap;
     overflow-x: auto;
     padding-bottom: calc(8 * var(--s));
   }
 
-  .content .remarkable-page .chip-row.filters .chip {
+  .content .chip-row.filters .chip {
     flex: none;
   }
-
 
   .report-preview .report-paper {
     min-height: 0;

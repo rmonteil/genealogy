@@ -76,9 +76,9 @@ export default function ResearchTab({ onKept }: { onKept: () => Promise<void> })
         L’IA cherche sur les pages publiques d’Internet et donne ses sources. Elle peut se tromper : tout reste à vérifier, et rien
         n’entre dans l’arbre sans votre accord. Elle ne cherche jamais une personne vivante.
       </p>
-      <button className="primary ia-new" onClick={() => setPicking(true)}>
+      <button className="fab" onClick={() => setPicking(true)}>
         <Icon name="search" />
-        Chercher une personne
+        <span>Chercher une personne</span>
       </button>
 
       {next.length > 0 && (

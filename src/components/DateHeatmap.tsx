@@ -6,15 +6,15 @@ import { dateGrid, datedEvents, DAYS_IN_MONTH, gridLevel, type DateEvent } from 
 import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import type { TreeData } from '../lib/types'
-import Icon from './Icon'
+import { Segmented } from './Choices'
 
 type Filter = 'tout' | DateEvent
 
-const FILTERS: Array<{ id: Filter; label: string }> = [
-  { id: 'tout', label: 'Tout' },
-  { id: 'naissance', label: 'Naissances' },
-  { id: 'mariage', label: 'Mariages' },
-  { id: 'deces', label: 'Décès' },
+const FILTERS: Array<{ value: Filter; label: string }> = [
+  { value: 'tout', label: 'Tout' },
+  { value: 'naissance', label: 'Naissances' },
+  { value: 'mariage', label: 'Mariages' },
+  { value: 'deces', label: 'Décès' },
 ]
 
 /** « 3 naissances », « 1 mariage », « 2 événements » */
@@ -62,23 +62,16 @@ export default function DateHeatmap({ data }: { data: TreeData }) {
         jour-là, toutes années confondues. Touchez un carré pour voir qui.
       </p>
 
-      <div className="segmented heatmap-filter" role="radiogroup" aria-label="Événements comptés">
-        {FILTERS.map((f) => (
-          <button
-            key={f.id}
-            role="radio"
-            aria-checked={filter === f.id}
-            className={filter === f.id ? 'on' : ''}
-            onClick={() => {
-              setFilter(f.id)
-              setPicked(null)
-            }}
-          >
-            {filter === f.id && <Icon name="check" size={18} />}
-            {f.label}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        label="Événements comptés"
+        className="heatmap-filter"
+        options={FILTERS}
+        value={filter}
+        onChange={(f) => {
+          setFilter(f)
+          setPicked(null)
+        }}
+      />
 
       {grid.total === 0 ? (
         <p className="supporting-text">Aucune date complète (jour, mois et année) pour l’instant.</p>

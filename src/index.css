@@ -1189,12 +1189,6 @@ dialog[open] {
 }
 
 /* fiche choisie dans un formulaire, avec son bouton « Changer » */
-.picked-person {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: calc(8 * var(--s));
-}
 
 .tree-stage.has-axis {
   grid-template-columns: 3.75rem minmax(0, 1fr);
@@ -1893,11 +1887,6 @@ dialog[open] {
   .shell .content > main.page.person-page {
     max-width: 72rem;
   }
-
-  /* l'aperçu avant impression prend la place qui reste */
-  .shell .content > main.page.print-page {
-    max-width: 96rem;
-  }
 }
 
 /* ---------- Espace de travail (trouvailles et hypothèses) ---------- */
@@ -2102,21 +2091,6 @@ dialog[open] {
   flex-wrap: wrap;
 }
 
-.ws-picked {
-  display: flex;
-  gap: calc(12 * var(--s));
-  align-items: center;
-  padding: calc(12 * var(--s)) calc(16 * var(--s));
-  border-radius: var(--md-shape-md);
-  background: var(--md-secondary-container);
-  color: var(--md-on-secondary-container);
-}
-
-.ws-picked .text {
-  flex: 1;
-  min-width: 0;
-}
-
 /* ---------- Personnes remarquables ---------- */
 
 .wiki-button {
@@ -2130,13 +2104,8 @@ dialog[open] {
   opacity: 0.8;
 }
 
-.remarkable-page .supporting-text,
-.remarkable-add {
+.remarkable-page section > .supporting-text {
   padding: 0 var(--gutter);
-}
-
-.remarkable-page .chip-row.filters {
-  padding: calc(16 * var(--s)) 0 0;
 }
 
 .remarkable-page .section-title {
@@ -2552,7 +2521,7 @@ body:has(.update-banner) .snackbar {
   }
 }
 
-.map-pane .field select {
+.side-pane .field select {
   width: 100%;
 }
 
@@ -2756,25 +2725,13 @@ body:has(.update-banner) .snackbar {
 .kin-slots {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
-  align-items: center;
+  align-items: start;
   gap: calc(8 * var(--s));
   padding: 0 var(--gutter);
 }
 
-.kin-slot {
-  display: grid;
-  gap: calc(8 * var(--s));
-  align-self: stretch;
-  align-content: start;
-}
-
-.kin-slot-label {
-  font: var(--md-label-large);
-  color: var(--md-on-surface-variant);
-}
-
-.kin-slot .list-item {
-  padding-left: 0;
+.kin-swap {
+  align-self: center;
 }
 
 .kin-result {
@@ -2867,17 +2824,6 @@ body:has(.update-banner) .snackbar {
 }
 
 /* ---------- Lignées : éventail, sablier, descendance, liste Sosa ---------- */
-
-.lineage-views {
-  display: grid;
-  gap: calc(4 * var(--s));
-}
-
-.lineage-views .list-item {
-  min-height: calc(48 * var(--u));
-  border-radius: var(--md-shape-full);
-  gap: calc(12 * var(--s));
-}
 
 .fan-chart {
   display: block;
@@ -3143,11 +3089,6 @@ body:has(.update-banner) .snackbar {
   border-top: 1px dashed var(--md-outline-variant);
 }
 
-.field-static {
-  display: grid;
-  gap: 2px;
-}
-
 /* ---------- Aperçu et historique des modifications ---------- */
 
 .visually-hidden {
@@ -3376,9 +3317,6 @@ body:has(.update-banner) .snackbar {
   display: grid;
   gap: calc(16 * var(--s));
   align-content: start;
-}
-.check-page > .segmented {
-  justify-self: start;
 }
 .check-list {
   list-style: none;
@@ -3892,7 +3830,6 @@ body:has(.update-banner) .snackbar {
   outline: none;
 }
 
-
 /* texte et boutons d'une section de fiche alignés sur son titre (titre et listes ont la marge --gutter) */
 .person-page > section > .supporting-text,
 .person-page > section > .chip-row,
@@ -3906,18 +3843,90 @@ body:has(.update-banner) .snackbar {
 }
 
 /* place pour le bouton flottant sous la fin de la liste */
-main.page:has(~ button.fab) {
+main.page:has(~ button.fab),
+main.page:has(button.fab) {
   padding-bottom: calc(104 * var(--s));
 }
 
-/* Une seule marge de lecture : dans un écran, textes et commandes commencent à --gutter du bord du contenu
-   (comme les titres de section et les listes) ; seules les cartes et bandeaux vont jusqu'au bord. */
-.page.narrow > p.supporting-text:not(.padded),
-.page.narrow > .segmented,
-.page > .chip-row.filters {
-  width: calc(100% - 2 * var(--gutter));
+/* Une seule marge de lecture : dans un écran, tout commence et finit à --gutter du bord du contenu, cartes et bandeaux compris.
+   Les titres de section, les listes et les blocs de réglages ont déjà cette marge à l'intérieur. */
+.page > :is(p, .segmented, .filters, .banner, .card, .person-field, .empty-state, .show-hidden, .quality-picker, .check-list, .source-list, .ws-list,
+  .merge-heads, .merge-table, .merge-actions, .swap, .error-text):not(.padded) {
+  width: auto;
   margin-inline: var(--gutter);
 }
+
+/* parties d'un écran (Documents et Sources, Recherches, Vérifier) : toujours en haut, à la même hauteur */
+.page > .page-tabs {
+  margin-block: calc(8 * var(--s)) calc(16 * var(--s));
+}
+
+/* les écrans rangés en grille ont déjà leur écart entre deux blocs */
+.page:is(.workspace, .check-page, .sources-page) > .page-tabs {
+  margin-bottom: 0;
+}
+
+.page:is(.workspace, .check-page, .sources-page) > .filters {
+  padding: 0;
+}
+
+/* ---------- Choisir une personne dans un écran ou un formulaire ---------- */
+
+.person-field {
+  container-type: inline-size;
+  display: grid;
+  gap: calc(6 * var(--s));
+  min-width: 0;
+}
+
+.person-field-label {
+  font: var(--md-title-small);
+}
+
+.person-field-box {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--md-shape-md);
+  background: var(--md-surface);
+}
+
+.person-field-box > .list-item {
+  flex: 1;
+  min-width: 0;
+  border-radius: var(--md-shape-md);
+  padding-inline: calc(12 * var(--s));
+  gap: calc(12 * var(--s));
+}
+
+/* jamais de nom coupé */
+.person-field-box .headline {
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+
+.person-field-change {
+  flex: none;
+  font: var(--md-label-large);
+  color: var(--md-primary);
+}
+
+/* place étroite : « Changer » passe sous le nom, qui garde toute la largeur */
+@container (max-width: 22rem) {
+  .person-field-box > .list-item {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .person-field-box .text {
+    flex-basis: calc(100% - (48 * var(--u)) - (12 * var(--s)));
+  }
+
+  .person-field-change {
+    margin-left: calc((48 * var(--u)) + (12 * var(--s)));
+  }
+}
+
 
 /* écran Arbre : arbre ouvert et retour vers « Mes arbres » (quand il y en a plusieurs) */
 .tree-switch {
@@ -4235,10 +4244,8 @@ main.page:has(~ button.fab) {
   min-width: 0;
 }
 .branch-page .section-title {
+  padding-inline: 0;
   margin-top: 0;
-}
-.branch-person {
-  padding-left: 0;
 }
 .branch-total {
   margin: 0;

@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import { useChangePreview } from '../components/ChangePreview'
 import HighlightDialog, { REASON_ICONS, useRemarkables } from '../components/highlights'
+import { Filters } from '../components/Choices'
 import Icon from '../components/Icon'
 import Menu, { type MenuItem } from '../components/Menu'
 import PersonPicker from '../components/PersonPicker'
@@ -107,12 +108,6 @@ export default function RemarkablePage() {
       ],
     )
 
-  const chip = (key: string, label: string, count: number) => (
-    <button key={key} className={filter === key ? 'chip on' : 'chip'} aria-pressed={filter === key} onClick={() => setParams(key ? { raison: key } : {}, { replace: true })}>
-      {label} ({count})
-    </button>
-  )
-
   const picked = editing && index.byId.get(editing.personId)
 
   return (
@@ -133,20 +128,17 @@ export default function RemarkablePage() {
             </p>
           </div>
         )}
-        {canEdit && (
-          <div className="remarkable-add">
-            <button className="tonal" onClick={() => setPicking(true)}>
-              <Icon name="add" />
-              Ajouter une personne
-            </button>
-          </div>
-        )}
         {sections.length + (proposals.length ? 1 : 0) > 1 && (
-          <div className="chip-row filters" role="group" aria-label="Choisir une raison">
-            {chip('', 'Toutes', people)}
-            {sections.map((s) => chip(s.key, reasonLabel(s.key), s.items.length))}
-            {proposals.length > 0 && chip(TO_CONFIRM, 'À confirmer', proposals.length)}
-          </div>
+          <Filters
+            label="Choisir une raison"
+            value={filter}
+            onChange={(key) => setParams(key ? { raison: key } : {}, { replace: true })}
+            options={[
+              { value: '', label: 'Toutes', count: people },
+              ...sections.map((s) => ({ value: s.key as string, label: reasonLabel(s.key), count: s.items.length })),
+              ...(proposals.length > 0 ? [{ value: TO_CONFIRM as string, label: 'À confirmer', count: proposals.length }] : []),
+            ]}
+          />
         )}
 
         {sections
@@ -212,6 +204,12 @@ export default function RemarkablePage() {
           </details>
         )}
       </main>
+      {canEdit && (
+        <button className="fab" onClick={() => setPicking(true)}>
+          <Icon name="add" />
+          <span>Ajouter une personne</span>
+        </button>
+      )}
       {picking && (
         <PersonPicker
           title="Qui mettre en avant ?"

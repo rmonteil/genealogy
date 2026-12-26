@@ -11,6 +11,17 @@ Des menus remis en ordre
 - « Mes arbres » s'appelle **Ouvrir un autre arbre** ; c'est là qu'on supprime un arbre (menu ⋮).
 - « Dossier des données » est en bas de l'écran **Sauvegarde** : il ne sert qu'en cas de dépannage.
 
+Les mêmes gestes sur tous les écrans
+- **Lignées** et **Carte** se présentent comme l'arbre : à gauche, qui et quoi voir ; en haut, le zoom, « Vue d'ensemble » et
+  **Affichage**, où sont maintenant le nombre de générations, la légende et l'aide des lignées.
+- **Documents** et **Sources** sont côte à côte, en haut de l'onglet Documents.
+- Pour **choisir une personne** (lien de parenté, impression, statistiques, export, recherches) : touchez son nom, puis cherchez ou
+  prenez un proche dans la liste.
+- Le bouton pour **ajouter** est toujours en bas à droite, celui pour **imprimer ou enregistrer** toujours en haut à droite.
+- Les filtres donnent partout leur nombre, et chaque écran porte le nom du bouton qui y mène : « Rapports à imprimer » s'appelle
+  **Livre de famille et fiches**.
+- Sur téléphone, la **carte** prend tout l'écran ; « Lieux et filtres » ouvre la liste.
+
 ## 0.16.0
 
 Vos notes personnelles sur tous vos ordinateurs

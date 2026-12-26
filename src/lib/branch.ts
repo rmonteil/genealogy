@@ -100,7 +100,7 @@ export function removedText(s: Pick<BranchSummary, 'hidden' | 'notes' | 'testimo
 
 /** « 230 personnes, 39 documents (15 Mo) » */
 export function contents(s: Pick<BranchSummary, 'persons' | 'documents' | 'bytes'>): string {
-  const persons = `${s.persons} personne${s.persons > 1 ? 's' : ''}`
+  const persons = `${s.persons.toLocaleString('fr-FR')} personne${s.persons > 1 ? 's' : ''}`
   if (!s.documents) return persons
   return `${persons}, ${s.documents} photo${s.documents > 1 ? 's' : ''} ou document${s.documents > 1 ? 's' : ''} (${fileSize(s.bytes)})`
 }

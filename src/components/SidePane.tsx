@@ -14,11 +14,22 @@ export function drawingWidth(): number {
 }
 
 /**
- * Panneau à côté d'un dessin (Arbre, Lignées). Sur petit écran, seuls `head` (la personne et l'action principale)
+ * Panneau à côté d'un dessin (Arbre, Lignées, Carte). Sur petit écran, seuls `head` (la personne et l'action principale)
  * et un bouton pour ouvrir le reste sont montrés : le dessin garde presque tout l'écran.
  */
-export default function SidePane({ head, options, children }: { head: ReactNode; options: string; children: ReactNode }) {
+export default function SidePane({ head, options, shown, children }: {
+  head: ReactNode
+  options: string
+  /** ce que le dessin demande de montrer (un lieu touché sur la carte) : s'ouvre à chaque changement */
+  shown?: string | null
+  children: ReactNode
+}) {
   const [open, setOpen] = useState(false)
+  const [last, setLast] = useState(shown)
+  if (shown !== last) {
+    setLast(shown)
+    if (shown) setOpen(true)
+  }
   return (
     <aside className={open ? 'side-pane' : 'side-pane is-folded'}>
       <div className="pane-head">

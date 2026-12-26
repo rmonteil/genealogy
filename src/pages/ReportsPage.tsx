@@ -1,24 +1,25 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { ViewChoice } from '../components/Choices'
+import EmptyState from '../components/EmptyState'
 import Icon from '../components/Icon'
 import type { IconName } from '../components/icons'
-import PersonSearch from '../components/PersonSearch'
+import PersonField from '../components/PersonField'
 import { EclairList, FamilyBook, PersonSheets } from '../components/print/Reports'
 import PrintPortal from '../components/print/PrintPortal'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
-import { familyName, fullName, lifeSpan } from '../lib/family'
+import { familyName, fullName } from '../lib/family'
 import { descendantList, sosaList } from '../lib/sosa'
-import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 
 type Report = 'livre' | 'fiches' | 'eclairs'
 type Who = 'personne' | 'ancetres' | 'descendants' | 'tous'
 
-const REPORTS: Array<{ id: Report; label: string; icon: IconName; help: string }> = [
-  { id: 'livre', label: 'Livre de famille', icon: 'book', help: 'Le récit de chaque génération : naissances, mariages, décès, enfants.' },
-  { id: 'fiches', label: 'Fiches individuelles', icon: 'badge', help: 'Une page par personne avec tout ce qu’on sait d’elle.' },
-  { id: 'eclairs', label: 'Liste des éclairs', icon: 'pin', help: 'Chaque nom de famille, les lieux où il apparaît et à quelles dates.' },
+const REPORTS: Array<{ value: Report; label: string; icon: IconName; help: string }> = [
+  { value: 'livre', label: 'Livre de famille', icon: 'book', help: 'Le récit de chaque génération : naissances, mariages, décès, enfants.' },
+  { value: 'fiches', label: 'Fiches individuelles', icon: 'badge', help: 'Une page par personne avec tout ce qu’on sait d’elle.' },
+  { value: 'eclairs', label: 'Liste des éclairs', icon: 'pin', help: 'Chaque nom de famille, les lieux où il apparaît et à quelles dates.' },
 ]
 
 /** Écran « Rapports » : choisir un rapport, le voir comme sur papier, l'imprimer ou l'enregistrer en PDF. */
@@ -26,7 +27,7 @@ export default function ReportsPage() {
   const { data, index } = useTree()
   const { snackbar } = useUi()
   const [params, setParams] = useSearchParams()
-  const report = (REPORTS.find((r) => r.id === params.get('r'))?.id ?? 'livre') as Report
+  const report = (REPORTS.find((r) => r.value === params.get('r'))?.value ?? 'livre') as Report
   const [bookKind, setBookKind] = useState<'ascendance' | 'descendance'>('ascendance')
   const [generations, setGenerations] = useState(6)
   const [notes, setNotes] = useState(false)
@@ -60,12 +61,11 @@ export default function ReportsPage() {
   if (!root) {
     return (
       <>
-        <TopAppBar title="Rapports à imprimer" backTo={`/arbre/${data.tree.id}/decouvrir`} />
+        <TopAppBar title="Livre de famille et fiches" backTo={`/arbre/${data.tree.id}/decouvrir`} />
         <main className="page narrow">
-          <div className="empty-state">
-            <Icon name="book" size={48} />
-            <h2>Cet arbre est encore vide</h2>
-          </div>
+          <EmptyState icon="book" title="Cet arbre est encore vide">
+            <p>Ajoutez des personnes depuis l’écran Arbre pour imprimer leur livre et leurs fiches.</p>
+          </EmptyState>
         </main>
       </>
     )
@@ -87,12 +87,11 @@ export default function ReportsPage() {
       snackbar(`Impossible d’ouvrir l’impression : ${(e as Error)?.message ?? e}`)
     }
   }
-  const current = REPORTS.find((r) => r.id === report)!
 
   return (
     <main className="tree-screen">
       <TopAppBar
-        title="Rapports à imprimer"
+        title="Livre de famille et fiches"
         backTo={`/arbre/${data.tree.id}/decouvrir`}
         actions={
           <button className="primary" onClick={print} title="Imprimer ou enregistrer en PDF">
@@ -103,32 +102,15 @@ export default function ReportsPage() {
       />
       <div className="tree-page">
         <aside className="side-pane">
-          <div className="lineage-views" role="tablist" aria-label="Choix du rapport">
-            {REPORTS.map((r) => (
-              <button
-                key={r.id}
-                role="tab"
-                aria-selected={r.id === report}
-                className={r.id === report ? 'list-item on' : 'list-item'}
-                onClick={() => go({ r: r.id })}
-              >
-                <Icon name={r.icon} />
-                <span className="headline">{r.label}</span>
-              </button>
-            ))}
-          </div>
-          <p className="supporting-text hint">{current.help}</p>
+          <PersonField label="À partir de" title="Un rapport à partir de qui ?" personId={root.id} onPick={(id) => go({ p: id })} />
+          <ViewChoice
+            label="Que faut-il imprimer ?"
+            value={report}
+            onChange={(r) => go({ r })}
+            options={REPORTS.map((r) => ({ ...r, help: r.value === report && r.help }))}
+          />
 
           <div className="view-settings">
-            <div className="field-static">
-              <span className="supporting-text">Personne de départ</span>
-              <strong {...personTarget(root.id)}>
-                {fullName(root)}
-                {lifeSpan(root) && <span className="supporting-text"> · {lifeSpan(root)}</span>}
-              </strong>
-            </div>
-            <PersonSearch onPick={(id) => go({ p: id })} />
-
             {report === 'livre' && (
               <>
                 <label className="field">
@@ -157,7 +139,7 @@ export default function ReportsPage() {
                   <option value="personne">Cette personne seulement</option>
                   <option value="ancetres">Cette personne et ses ancêtres</option>
                   <option value="descendants">Cette personne et ses descendants</option>
-                  <option value="tous">Tout l’arbre ({data.persons.length} personnes)</option>
+                  <option value="tous">Tout l’arbre ({data.persons.length.toLocaleString('fr-FR')} personnes)</option>
                 </select>
               </label>
             )}

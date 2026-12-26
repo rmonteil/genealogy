@@ -35,7 +35,7 @@ texte réglable et de grands boutons. Règles d’interface : [`docs/DESIGN.md`]
   OpenStreetMap (Nominatim, une recherche par seconde) puis gardés sur l’ordinateur ; un lieu mal placé ou introuvable
   se corrige à la main. Les morceaux de carte déjà vus sont gardés aussi : sans Internet, la carte reste utilisable
   (fond simplifié du monde pour les zones jamais vues).
-- **Sauvegarde et partage** (onglet *Sauvegarde*) :
+- **Sauvegarde, export et synchronisation** (onglet *Réglages*) :
   - **Sauvegarde complète** en un fichier `.zip` : données, photos et documents. Elle se rouvre sur n’importe quel
     ordinateur avec *Importer un fichier* (écran « Mes arbres »), ce qui sert aussi à transmettre l’arbre à la famille.
   - **Export GEDCOM** (`.ged`, version 5.5.1) pour Geneanet, Heredis, Gramps…
@@ -44,7 +44,7 @@ texte réglable et de grands boutons. Règles d’interface : [`docs/DESIGN.md`]
 
 ## Où sont les données ?
 
-Dans le dossier de données de l’application (*Réglages › Dossier des données* l’ouvre directement) :
+Dans le dossier de données de l’application (*Réglages › Sauvegarde › Ouvrir ce dossier*) :
 
 | Système | Dossier |
 |---|---|

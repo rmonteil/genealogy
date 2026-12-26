@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useChangePreview } from '../components/ChangePreview'
+import { Segmented } from '../components/Choices'
 import Icon from '../components/Icon'
 import TopAppBar from '../components/TopAppBar'
 import { researchAvailable } from '../lib/ResearchContext'
@@ -178,25 +179,12 @@ const SEXES: Array<{ value: Sex; label: string }> = [
   { value: 'U', label: 'Non précisé' },
 ]
 
-function Choice<T extends string>({ label, options, value, onChange }: { label: string; options: Array<{ value: T; label: string }>; value: T; onChange: (v: T) => void }) {
-  return (
-    <div className="segmented" role="radiogroup" aria-label={label}>
-      {options.map((o) => (
-        <button type="button" key={o.value} role="radio" aria-checked={value === o.value} className={value === o.value ? 'on' : ''} onClick={() => onChange(o.value)}>
-          {value === o.value && <Icon name="check" size={18} />}
-          {o.label}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 function EntryFields({ title, entry: e, onChange, askSex, askAlive = true, single, onRemove }: { title: string; entry: Entry; onChange: (e: Entry) => void; askSex?: boolean; askAlive?: boolean; single?: boolean; onRemove?: () => void }) {
   const set = (values: Partial<Entry>) => onChange({ ...e, ...values })
   return (
     <fieldset className={single ? 'start-person single' : 'card start-person'}>
       <legend className={single ? 'visually-hidden' : undefined}>{title}</legend>
-      {askSex && <Choice label={`${title} : femme ou homme`} options={SEXES} value={e.sex} onChange={(sex) => set({ sex })} />}
+      {askSex && <Segmented label={`${title} : femme ou homme`} options={SEXES} value={e.sex} onChange={(sex) => set({ sex })} />}
       <div className="grid-2">
         <label className="field">
           <span>Prénom(s)</span>
@@ -215,7 +203,7 @@ function EntryFields({ title, entry: e, onChange, askSex, askAlive = true, singl
           <input value={e.birth_place} onChange={(x) => set({ birth_place: x.target.value })} placeholder="ex. Figeac, Lot" autoComplete="off" />
         </label>
       </div>
-      {askAlive && <Choice label={`${title} : en vie ou non`} options={ALIVE} value={e.alive} onChange={(alive) => set({ alive })} />}
+      {askAlive && <Segmented label={`${title} : en vie ou non`} options={ALIVE} value={e.alive} onChange={(alive) => set({ alive })} />}
       {askAlive && e.alive === 'decede' && (
         <div className="grid-2">
           <label className="field">

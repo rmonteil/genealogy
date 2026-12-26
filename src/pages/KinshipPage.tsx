@@ -2,18 +2,16 @@ import { Fragment, useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import Icon from '../components/Icon'
-import PersonSearch from '../components/PersonSearch'
+import PersonField from '../components/PersonField'
 import TopAppBar from '../components/TopAppBar'
 import { fullName, lifeSpan } from '../lib/family'
 import { kinship, withArticle } from '../lib/kinship'
 import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
-import type { Person } from '../lib/types'
 
 /** « Quel est mon lien avec X ? » : le nom du lien et le chemin par l'ancêtre commun. */
 export default function KinshipPage() {
   const { data, index } = useTree()
-  const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const treeUrl = `/arbre/${data.tree.id}`
   const pick = (id: string | null) => (id && index.byId.has(id) ? id : null)
@@ -28,29 +26,13 @@ export default function KinshipPage() {
   const pa = a ? index.byId.get(a)! : null
   const pb = b ? index.byId.get(b)! : null
 
-  const slot = (key: 'a' | 'b', p: Person | null, label: string) => (
-    <div className="kin-slot card">
-      <span className="kin-slot-label">{label}</span>
-      {p && (
-        <button className="list-item" {...personTarget(p.id)} onClick={() => navigate(`${treeUrl}/personne/${p.id}`)} title="Ouvrir la fiche">
-          <Avatar person={p} size={56} />
-          <span className="text">
-            <span className="headline">{fullName(p)}</span>
-            {lifeSpan(p) && <span className="supporting">{lifeSpan(p)}</span>}
-          </span>
-        </button>
-      )}
-      <PersonSearch onPick={(id) => set(key, id)} />
-    </div>
-  )
-
   return (
     <>
       <TopAppBar title="Lien de parenté" backTo={`${treeUrl}/decouvrir`} />
       <main className="page narrow kinship-page">
-        <p className="supporting-text padded">Choisissez deux personnes de l’arbre : l’application trouve leur lien et leur ancêtre commun.</p>
+        <p className="supporting-text">Choisissez deux personnes de l’arbre : l’application trouve leur lien et leur ancêtre commun.</p>
         <div className="kin-slots">
-          {slot('a', pa, 'Première personne')}
+          <PersonField label="Première personne" personId={a} onPick={(id) => set('a', id)} />
           <button
             className="icon-button kin-swap"
             aria-label="Inverser les deux personnes"
@@ -60,7 +42,7 @@ export default function KinshipPage() {
           >
             <Icon name="swap" />
           </button>
-          {slot('b', pb, 'Deuxième personne')}
+          <PersonField label="Deuxième personne" personId={b} near={a} onPick={(id) => set('b', id)} />
         </div>
 
         {pa && pb && result && reverse && (

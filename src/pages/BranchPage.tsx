@@ -1,8 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import Avatar from '../components/Avatar'
 import Icon from '../components/Icon'
-import PersonSearch from '../components/PersonSearch'
+import PersonField from '../components/PersonField'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
 import { exportBranch, isMobile, listPlaces, previewBranch, shareBranch, showInFolder } from '../lib/api'
@@ -10,9 +9,7 @@ import {
   contents, FORMATS, hidesNames, livingMode, MAIL_LIMIT, REMOVE_ALL, removedText, SCOPES,
   type BranchFormat, type BranchOptions, type BranchScope, type BranchSummary, type ExportScope, type Removal,
 } from '../lib/branch'
-import { fullName, lifeSpan } from '../lib/family'
 import { placeGroups } from '../lib/places'
-import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 
 /** Ce qui vient d'être envoyé ou enregistré ; `path` seulement sur ordinateur. */
@@ -26,7 +23,7 @@ export default function BranchPage() {
   const { data, index } = useTree()
   const { snackbar } = useUi()
   const [params, setParams] = useSearchParams()
-  // depuis la fiche d'une personne : sa branche ; depuis « Sauvegarde et partage » : tout l'arbre
+  // depuis la fiche d'une personne : sa branche ; depuis les Réglages : tout l'arbre
   const [whole, setWhole] = useState(!params.get('p'))
   const [part, setPart] = useState<BranchScope>('ancetres')
   const asked = params.get('forme') ?? ''
@@ -97,7 +94,7 @@ export default function BranchPage() {
   }, [data, format])
 
   const removed = summary ? removedText(summary, removal, format) : ''
-  const n = (count: number | undefined) => (count === undefined ? '' : ` (${count} personne${count > 1 ? 's' : ''})`)
+  const n = (count: number | undefined) => (count === undefined ? '' : ` (${count.toLocaleString('fr-FR')} personne${count > 1 ? 's' : ''})`)
   const check = (field: keyof Removal, checked: boolean, label: string, help: ReactNode) => (
     <label className={checked ? 'merge-choice on' : 'merge-choice'}>
       <input type="checkbox" checked={checked} onChange={(e) => setRemoval({ ...removal, [field]: e.target.checked })} />
@@ -109,7 +106,7 @@ export default function BranchPage() {
 
   return (
     <>
-      <TopAppBar title="Exporter ou partager" backTo={`/arbre/${data.tree.id}/sauvegarde`} />
+      <TopAppBar title="Exporter ou partager" backTo={`/arbre/${data.tree.id}/reglages`} />
       <main className="page narrow branch-page">
         <p className="supporting-text">Prépare un fichier à envoyer ou à mettre en ligne. Votre arbre ne change pas.</p>
 
@@ -138,22 +135,12 @@ export default function BranchPage() {
         </fieldset>
 
         {!whole && (
-          <section>
-            <h2 className="section-title">À partir de qui ?</h2>
-            {person && (
-              <div className="list-item branch-person" {...personTarget(person.id)}>
-                <Avatar person={person} size={56} />
-                <span className="text">
-                  <span className="headline">{fullName(person)}</span>
-                  {lifeSpan(person) && <span className="supporting">{lifeSpan(person)}</span>}
-                </span>
-              </div>
-            )}
-            <PersonSearch
-              placeholder={person ? 'Choisir quelqu’un d’autre' : undefined}
-              onPick={(id) => setParams((p) => { p.set('p', id); return p }, { replace: true })}
-            />
-          </section>
+          <PersonField
+            label="À partir de"
+            title="Une branche à partir de qui ?"
+            personId={person?.id}
+            onPick={(id) => setParams((p) => { p.set('p', id); return p }, { replace: true })}
+          />
         )}
 
         {!whole && person && (

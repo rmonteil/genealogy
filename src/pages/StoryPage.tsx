@@ -1,12 +1,12 @@
 import { useMemo } from 'react'
 import { useParams } from 'react-router-dom'
-import Avatar from '../components/Avatar'
+import EmptyState from '../components/EmptyState'
 import Icon from '../components/Icon'
+import PersonHead from '../components/PersonHead'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
 import { fullName, lifeSpan } from '../lib/family'
 import { lifeStory } from '../lib/story'
-import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
 import '../styles/histoire.css'
 
@@ -24,7 +24,7 @@ export default function StoryPage() {
     return (
       <>
         <TopAppBar title="Histoire introuvable" backTo={treeUrl} />
-        <main className="page"><p className="supporting-text padded">Cette personne n’existe pas ou a été supprimée.</p></main>
+        <main className="page"><EmptyState icon="person" title="Cette personne n’existe pas ou a été supprimée" /></main>
       </>
     )
   }
@@ -52,13 +52,7 @@ export default function StoryPage() {
         }
       />
       <main className="page narrow story-page">
-        <header className="timeline-head" {...personTarget(person.id)}>
-          <Avatar person={person} size={72} />
-          <div className="timeline-head-text">
-            <h2 className="headline">{fullName(person)}</h2>
-            {lifeSpan(person) && <p className="supporting-text big">{lifeSpan(person)}</p>}
-          </div>
-        </header>
+        <PersonHead person={person} />
         <article className="story">
           {sections.map((s) => (
             <section key={s.title}>

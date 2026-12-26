@@ -1,15 +1,17 @@
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Avatar from '../components/Avatar'
+import BarPanel from '../components/BarPanel'
+import { ViewChoice } from '../components/Choices'
 import Icon from '../components/Icon'
 import type { IconName } from '../components/icons'
-import PersonPicker from '../components/PersonPicker'
 import PersonSearch from '../components/PersonSearch'
 import ProbableLegend from '../components/ProbableLegend'
 import { useProbable } from '../components/sources'
-import SidePane, { isSmallScreen } from '../components/SidePane'
+import SidePane, { PaneFold, isSmallScreen } from '../components/SidePane'
 import TopAppBar from '../components/TopAppBar'
 import VisitedTrail from '../components/VisitedTrail'
+import ZoomActions from '../components/ZoomActions'
 import { BOX_H, BOX_W, computeChart, computeFan, computeFullFan, fanBounds, polar, sectorPath, type ChartLayout, type FanSlot } from '../lib/chartLayout'
 import { familyName, fullName, lifeSpan, partners, yearOf, type FamilyIndex } from '../lib/family'
 import { completeness, generationName, implexes, sosaList, sosaRelation, sosaSide, type SosaEntry } from '../lib/sosa'
@@ -24,11 +26,11 @@ import { intersects, useZoomPan, visibleRect, type ViewRect } from '../lib/useZo
 
 type View = 'eventail' | 'sablier' | 'descendance' | 'sosa'
 
-const VIEWS: Array<{ id: View; label: string; icon: IconName; help: string }> = [
-  { id: 'eventail', label: 'Éventail', icon: 'fan', help: 'Tous les ancêtres en demi-cercle : le côté du père à gauche, celui de la mère à droite.' },
-  { id: 'sablier', label: 'Sablier', icon: 'hourglass', help: 'Les ancêtres à gauche, les descendants à droite, sur beaucoup de générations.' },
-  { id: 'descendance', label: 'Descendance', icon: 'descendants', help: 'Tous les enfants, petits-enfants et au-delà, numérotés génération par génération.' },
-  { id: 'sosa', label: 'Liste Sosa', icon: 'sosa', help: 'Les ancêtres numérotés : le père de n porte 2n, sa mère 2n + 1.' },
+const VIEWS: Array<{ value: View; label: string; icon: IconName; help: string }> = [
+  { value: 'eventail', label: 'Éventail', icon: 'fan', help: 'Tous les ancêtres en demi-cercle : le côté du père à gauche, celui de la mère à droite.' },
+  { value: 'sablier', label: 'Sablier', icon: 'hourglass', help: 'Les ancêtres à gauche, les descendants à droite, sur beaucoup de générations.' },
+  { value: 'descendance', label: 'Descendance', icon: 'descendants', help: 'Tous les enfants, petits-enfants et au-delà, numérotés génération par génération.' },
+  { value: 'sosa', label: 'Liste Sosa', icon: 'sosa', help: 'Les ancêtres numérotés : le père de n porte 2n, sa mère 2n + 1.' },
 ]
 
 /** valeur « Toutes les générations » des listes (enregistrée telle quelle dans les préférences) */
@@ -42,13 +44,11 @@ export default function LineagePage() {
   const probable = useProbable()
   const [params] = useSearchParams()
   const navigate = useNavigate()
-  const view = (VIEWS.find((v) => v.id === params.get('v'))?.id ?? 'eventail') as View
+  const view = (VIEWS.find((v) => v.value === params.get('v'))?.value ?? 'eventail') as View
   const [fanGens, setFanGens] = useState(() => num('gen.fan', isSmallScreen() ? 3 : 4))
   const [hgUp, setHgUp] = useState(() => num('gen.hg.up', 4))
   const [hgDown, setHgDown] = useState(() => num('gen.hg.down', 2))
   const [descGens, setDescGens] = useState(() => num('gen.desc', 10))
-
-  const [picking, setPicking] = useState(false)
 
   const requested = params.get('p')
   const focusId =
@@ -87,8 +87,6 @@ export default function LineagePage() {
     )
   }
 
-  const current = VIEWS.find((v) => v.id === view)!
-
   return (
     <main className="tree-screen">
       <Drawing
@@ -102,49 +100,15 @@ export default function LineagePage() {
         onPick={pick}
         onSearch={(id) => go({ p: id })}
         top={<VisitedTrail focusId={focus.id} trail={trail} onHome={(id) => go({ p: id })} />}
-      >
-        <SidePane options="Vues" head={<>
-          <div className="focus-summary" {...personTarget(focus.id)}>
-            <Avatar person={focus} size={72} />
-            <h2>{fullName(focus)}</h2>
-            {lifeSpan(focus) && <p className="supporting-text">{lifeSpan(focus)}</p>}
-            {probable.has(focus.id) && <span className="probable-tag" title={PROBABLE_HELP}>Probable</span>}
-          </div>
-          <button className="primary" onClick={() => setPicking(true)}>
-            <Icon name="swap" />
-            Changer de personne
-          </button>
-          </>}>
-          <div className="lineage-views" role="tablist" aria-label="Choix de la vue">
-            {VIEWS.map((v) => (
-              <button
-                key={v.id}
-                role="tab"
-                aria-selected={v.id === view}
-                className={v.id === view ? 'list-item on' : 'list-item'}
-                onClick={() => go({ v: v.id })}
-              >
-                <Icon name={v.icon} />
-                <span className="headline">{v.label}</span>
-              </button>
-            ))}
-          </div>
-          <p className="supporting-text hint">{current.help}</p>
-          {view === 'eventail' && fanGens === ALL && (
-            <p className="supporting-text hint">
-              Seuls les ancêtres connus ont une case, et les lignées les mieux connues prennent plus de place. Zoomez pour lire les noms du bord.
-            </p>
-          )}
-
-          <Link className="button tonal" to={`/arbre/${data.tree.id}/personne/${focus.id}`}>
-            <Icon name="person" />
-            Voir sa fiche
-          </Link>
-
-          {view !== 'sosa' && (
-          <div className="view-settings">
+        display={view !== 'sosa' && (
+          <BarPanel label="Affichage" icon="tune" active={[]}>
             {view === 'eventail' && (
               <GenSelect label="Générations affichées" value={fanGens} onChange={store('gen.fan', setFanGens)} options={[3, 4, 5, 6, 7, 8, ALL]} />
+            )}
+            {view === 'eventail' && fanGens === ALL && (
+              <p className="supporting-text">
+                Seuls les ancêtres connus ont une case, et les lignées les mieux connues prennent plus de place. Zoomez pour lire les noms du bord.
+              </p>
             )}
             {view === 'sablier' && (
               <>
@@ -155,29 +119,38 @@ export default function LineagePage() {
             {view === 'descendance' && (
               <GenSelect label="Générations affichées" value={descGens} onChange={store('gen.desc', setDescGens)} options={[1, 2, 3, 4, 5, 6, 8, 10, 15, ALL]} />
             )}
+            <PaneFold id="aide" title="Légende et aide">
+              <ProbableLegend count={probable.size} />
+              <ul className="pane-tips">
+                <li>Touchez une personne pour la mettre au centre, touchez-la encore pour ouvrir sa fiche.</li>
+                <li>Faites glisser pour vous déplacer. Pour zoomer : pincez avec deux doigts, ou Ctrl + molette.</li>
+                <li>Clic droit sur une personne, ou appui long avec le doigt : ses raccourcis.</li>
+              </ul>
+            </PaneFold>
+          </BarPanel>
+        )}
+      >
+        <SidePane options="Autres vues" head={<>
+          <div className="focus-summary" {...personTarget(focus.id)}>
+            <Avatar person={focus} size={64} />
+            <h2>{fullName(focus)}</h2>
+            {lifeSpan(focus) && <p className="supporting-text">{lifeSpan(focus)}</p>}
+            {probable.has(focus.id) && <span className="probable-tag" title={PROBABLE_HELP}>Probable</span>}
           </div>
-          )}
-          <ProbableLegend count={probable.size} />
-          {view !== 'sosa' && (
-            <p className="supporting-text hint">
-              Touchez une personne pour la mettre au centre, touchez-la encore pour ouvrir sa fiche. Pour zoomer : pincez avec deux doigts, ou Ctrl + molette.
-              Clic droit sur une personne, ou appui long avec le doigt : ses raccourcis.
-            </p>
-          )}
+          <Link className="button primary" to={`/arbre/${data.tree.id}/personne/${focus.id}`}>
+            <Icon name="person" />
+            Voir sa fiche
+          </Link>
+          </>}>
+          <ViewChoice
+            label="Comment voir sa lignée"
+            value={view}
+            onChange={(v) => go({ v })}
+            options={VIEWS.map((v) => ({ ...v, help: v.value === view && v.help }))}
+          />
         </SidePane>
 
       </Drawing>
-      {picking && (
-        <PersonPicker
-          title="Lignée de qui ?"
-          currentId={focus.id}
-          onClose={() => setPicking(false)}
-          onPick={(id) => {
-            go({ p: id })
-            setPicking(false)
-          }}
-        />
-      )}
     </main>
   )
 }
@@ -212,6 +185,7 @@ function Drawing({
   onPick,
   onSearch,
   top,
+  display,
   children,
 }: {
   view: View
@@ -225,6 +199,8 @@ function Drawing({
   onSearch: (id: string) => void
   /** au-dessus du dessin : retour aux personnes vues avant */
   top: ReactNode
+  /** bouton « Affichage », à côté du zoom */
+  display: ReactNode
   children: ReactNode
 }) {
   const { index } = useTree()
@@ -281,6 +257,12 @@ function Drawing({
     el.scrollTo({ left: focusX * zoom - el.clientWidth / 2, top: focusY * zoom - el.clientHeight / 2, behavior: 'smooth' })
   }, [size, focusX, focusY, zoom, recenter, zoomRef])
 
+  /** réduit le dessin jusqu'à le voir en entier */
+  const showAll = () => {
+    const el = scroller.current
+    if (el && size) zoomAt(Math.min(cardZoom(), (el.clientWidth - 16) / size.width, (el.clientHeight - 16) / size.height))
+  }
+
   // un très grand dessin part de loin : de plus grands pas pour arriver vite à des noms lisibles
   const step = zoom < 0.5 ? 1.5 : 1.2
 
@@ -291,26 +273,14 @@ function Drawing({
         actions={
           size && (
             <>
-              <button className="icon-button" onClick={() => zoomAt(zoom / step)} aria-label="Dézoomer" title="Dézoomer (Ctrl + molette)">
-                <Icon name="zoom-out" />
-              </button>
-              <button className="icon-button" onClick={() => zoomAt(zoom * step)} aria-label="Zoomer" title="Zoomer (Ctrl + molette)">
-                <Icon name="zoom-in" />
-              </button>
-              <span className="zoom-level" aria-live="polite">
-                {Math.round(zoom * 100)} %
-              </span>
-              <button
-                className="icon-button"
-                onClick={() => {
-                  setRecenter((r) => r + 1)
-                }}
-                aria-label="Recentrer"
-                title="Recentrer"
-              >
-                <Icon name="focus" />
-                <span className="bar-label-wide">Recentrer</span>
-              </button>
+              <ZoomActions
+                zoom={zoom}
+                onOut={() => zoomAt(zoom / step)}
+                onIn={() => zoomAt(zoom * step)}
+                onAll={showAll}
+                onCenter={() => setRecenter((r) => r + 1)}
+              />
+              {display}
             </>
           )
         }
@@ -609,7 +579,7 @@ function SosaView({ rootId, probable }: { rootId: string; probable: Set<string> 
                   <tr key={s.generation}>
                     <td>{genTitle(s.generation)}</td>
                     <td>
-                      {s.known} sur {s.possible}
+                      {s.known} sur {s.possible.toLocaleString('fr-FR')}
                     </td>
                     <td>
                       <span className="sosa-bar" aria-hidden>

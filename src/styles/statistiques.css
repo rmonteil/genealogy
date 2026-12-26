@@ -275,7 +275,6 @@ button.bar-row .bar-label {
 /* Tout l'arbre, ou la branche d'une personne */
 .stats-scope {
   display: grid;
-  justify-items: start;
   gap: calc(16 * var(--s));
   margin: calc(8 * var(--s)) var(--gutter) calc(8 * var(--s));
 }
@@ -284,17 +283,3 @@ button.bar-row .bar-label {
   margin: 0;
 }
 
-.stats-branch {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: calc(12 * var(--s)) calc(16 * var(--s));
-}
-
-.stats-branch .text {
-  display: grid;
-}
-
-.stats-branch .headline {
-  font: var(--md-title-large);
-}

@@ -83,9 +83,9 @@ export default function HistoryPage() {
 
   return (
     <>
-      <TopAppBar title="Historique" backTo={`/arbre/${treeId}/reglages`} />
+      <TopAppBar title="Historique des modifications" backTo={`/arbre/${treeId}/reglages`} />
       <main className="page narrow history-page">
-        <p className="supporting-text padded">
+        <p className="supporting-text">
           Chaque modification de l’arbre est gardée ici. Vous pouvez en annuler une, ou faire revenir l’arbre tel qu’il était avant.
         </p>
         {error && <p className="error-text">{error}</p>}

@@ -13,10 +13,36 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
 - **Navigation** : rail à gauche à partir de 600 px, barre en bas sur téléphone, **8 entrées au plus** :
   Arbre, Lignées, Découvrir, Documents, Carte, Recherches, Vérifier, Réglages. Pas de nouvel onglet : un nouvel outil
   va dans l'écran qui lui correspond (souvent une carte dans Découvrir) et allume l'onglet parent (`also` dans `src/App.tsx`).
-  Sauvegarde et Historique sont dans Réglages › Cet arbre, Personnes remarquables dans Découvrir.
-- **Titres** : le titre de l'écran reprend le mot de l'onglet. Un écran dont la barre d'app est une recherche passe
-  quand même `title` à `<TopAppBar>` (titre caché pour les lecteurs d'écran).
-  Chaque écran commence par une `<TopAppBar>` ; un écran enfant (fiche) a une flèche de retour, jamais de lien « ← Retour ».
+  Personnes remarquables est dans Découvrir.
+- **Réglages** : Affichage, puis l'arbre ouvert (sous son nom), puis l'application. Une ligne par chose à faire, un seul sujet par
+  écran : Synchronisation, Sauvegarde (copie pour soi), Exporter ou partager (fichier pour d'autres), Historique, Renommer. Deux
+  lignes ne doivent pas pouvoir se confondre à la lecture de leur seul titre. Supprimer un arbre se fait dans la liste des arbres (⋮).
+  Le dossier où l'application enregistre ses données est en bas de Sauvegarde : personne n'en a besoin au quotidien.
+- **Écran Arbre** : à gauche, seulement ce qui concerne la personne choisie (sa fiche, qui voir autour d'elle), sans défiler à 1366 × 820
+  en taille « Moyen ». Ce qui est général (comment l'arbre est dessiné, légende, aide) est au-dessus du dessin, à côté du zoom, dans le
+  bouton « Affichage » (`<BarPanel>`), qui compte les options allumées. Une nouvelle option s'ajoute là. Une vue passagère (cousins, tout
+  l'arbre, pistes d'une personne) a son bandeau au-dessus du dessin pour en sortir. Une action sur une personne va dans ses raccourcis.
+- **Mêmes gestes partout** : avant d'écrire un écran, reprendre ces composants plutôt que d'en faire une variante.
+  - *Titre* : le mot de l'onglet, ou de la ligne qui y mène (Découvrir, Réglages), sans le rallonger. Chaque écran commence par une
+    `<TopAppBar>` ; un écran enfant a une flèche de retour, jamais de lien « ← Retour ». Si la barre est une recherche, passer quand même
+    `title` (titre caché). Fiche, frise et histoire d'une personne : `scrolledTitle` remet son nom en haut quand on descend.
+  - *À côté d'un dessin ou d'un aperçu* (Arbre, Lignées, Carte, Livre et fiches, Imprimer) : à gauche, de qui on parle puis
+    `<ViewChoice>`, ce qu'on regarde, avec l'explication du seul choix actif. Dans la barre, `<ZoomActions>`, puis « Affichage »
+    (`<BarPanel>`) pour les réglages du dessin, la légende et l'aide.
+  - *Parties d'un écran* (Documents et Sources, Recherches, Vérifier) : `<Tabs>` tout en haut, puis la phrase d'explication.
+  - *Trier une liste* : `<Filters>` juste au-dessus, au pluriel, chacun avec son nombre, coche sur l'actif. Une puce ne sert à rien
+    d'autre qu'à trier ou à mener ailleurs : une option s'allume avec un `.switch`.
+  - *Une réponse parmi deux à quatre mots courts* : `<Segmented>`. Dès que les mots sont longs : `<ViewChoice>`, ou des
+    `.merge-choice` quand chaque réponse demande une phrase (Exporter).
+  - *Choisir une personne* : `<PersonField>` dans un écran ou un formulaire, `<PersonSearch>` dans la barre d'un dessin,
+    `<PersonPicker>` pour une action qui commence par « qui ? ». Jamais un `<select>` de tout l'arbre.
+  - *Action principale* : ajouter quelque chose à une liste, bouton flottant « Ajouter… » ; obtenir un fichier ou un papier, bouton plein
+    dans la barre d'app ; un formulaire à remplir de haut en bas (Exporter), bouton plein à la fin.
+  - *Rien à montrer* : `<EmptyState>`, ce qui manque puis quoi faire.
+  - *Icônes* : à gauche du texte, à la même distance du bord sur toutes les lignes d'une liste ou d'un choix (un rond vide si le choix n'a
+    pas de dessin). Le décalage de `-8` ne vaut que pour l'icône en tête d'un bouton à large marge.
+  - *Marges* : tout commence et finit à la même distance du bord (`--gutter`), cartes comprises.
+  - *Nombres* : `toLocaleString('fr-FR')` dès qu'ils peuvent dépasser mille.
 - **Retour** (`src/lib/navigation.tsx`) : la flèche ramène à l'écran d'où l'on vient ; `backTo` ne sert que si
   l'application s'est ouverte directement sur l'écran. Choisir une personne dans un dessin est une étape de l'historique
   (`useTrail`), avec « Revenir à… » (`<VisitedTrail>`) au-dessus. Changer une vue ou un filtre n'en est pas une (`replace`).
@@ -41,7 +67,7 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
 - **Lieux et métiers sur les cartes** (`src/lib/cardFacts.ts`) : éteints par défaut, écrits comme sur la fiche, jamais coupés. La carte
   grandit (`cardHeight`, `LayoutNode.h`) : dans l'arbre à l'écran, utiliser `heightOfNode(n)` et non `CARD_H`. Il n'y a pas de champ
   « résidence » : la ligne « Enfants » dit où les enfants sont nés, sans affirmer que la personne y habitait.
-- **Ce que montre l'arbre** (`?vue=`, « Montrer » dans le panneau) : ancêtres et descendants (par défaut), `cousins`, `complet`.
+- **Ce que montre l'arbre** (`?vue=`, « Qui voir dans l'arbre » dans le panneau) : ancêtres et descendants (par défaut), `cousins`, `complet`.
   Les deux dernières viennent de `familyLayout.ts` et ont un bandeau avec « Quitter cette vue ». Dans l'arbre complet, le dessin
   part toujours de la personne principale et ne change pas quand on choisit quelqu'un : on s'y repère comme sur une affiche. Vu de
   loin, c'est un seul SVG (`WholeMap`) : une carte par personne rendrait chaque zoom lent. Pas de pistes, de dates ni de cases
@@ -58,7 +84,6 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
   « Première Guerre mondiale : … » des notes) sans rien enregistrer ; un indice mince n'est qu'une proposition, un nom ne prouve
   rien. Le choix fait à la main l'emporte. Chaque carte dit pourquoi en une phrase, et « Selon la famille » ou « À vérifier »
   quand la fiche le dit. Nouvelle raison : `REASONS`, et son icône dans `src/components/highlights.tsx`.
-- **Choisir une personne** : `<PersonPicker>` (recherche et accès rapide aux proches), jamais un `<select>` de tout l'arbre.
 - **Lire un acte** (`src/components/ActReader.tsx`) : image et texte côte à côte, l'un sous l'autre sur un téléphone tenu droit. Un repère
   dont la place n'est pas sûre n'est pas montré : la ligne entière l'est, et l'écran le dit. Tout ce qui marche au survol marche aussi au
   toucher et au clavier. Voir `docs/LECTURE-ACTES.md`.
@@ -66,7 +91,7 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
   jamais dans un `<p>` brut. Il découpe pour l'affichage sans rien enregistrer ni perdre un mot (un test le vérifie). `fold` montre le
   début puis la liste des parties ; sans `fold`, tout est affiché ; `paper` pour un rapport imprimé (adresses entières).
 - **Images** : `thumbnailUrl` dans les listes et les cartes, l'original seulement dans la visionneuse.
-- **Choix exclusif** : `.segmented` ; filtres : `.chip` ; listes : `.list` > `.list-item`.
+- **Listes** : `.list` > `.list-item`.
 
 ## Écarts assumés par rapport à Robliv (tous les âges)
 
@@ -79,7 +104,7 @@ Pour qui l'on dessine, et comment concilier : `docs/PERSONAS.md`.
 - **Dessins** (`.tree-inner`) : dimensions fixes à l'intérieur, c'est tout le dessin qui est agrandi (`cardZoom`).
 - **Contraste renforcé** : `data-contrast="fort"` ne change que des jetons ; ne pas coder de couleur à part.
 - **Bouton de la barre d'app** : nom écrit à côté de l'icône dès qu'il y a la place (`wide-label` dès 600 px, `bar-label-wide` dès 1200 px).
-- **Petit écran** : à côté d'un dessin, utiliser `<SidePane>`, qui se replie et laisse la place au dessin.
+- **Petit écran** : à côté d'un dessin (Arbre, Lignées, Carte), utiliser `<SidePane>`, qui se replie et laisse la place au dessin.
 - Boutons et boutons icônes de 48 px de haut en « Moyen » (au lieu de 40 px) ; au doigt, jamais moins, même en « Petit ».
 - Un choix actif ne se voit jamais à la couleur seule : coche, contour ou gras.
 - Une fenêtre se ferme par un clic à côté. S'il y a une saisie ou un aperçu pas encore enregistré, elle demande d'abord :
@@ -94,7 +119,7 @@ Pour qui l'on dessine, et comment concilier : `docs/PERSONAS.md`.
   Un grand arbre se découpe en feuilles A4 (`src/lib/mosaic.ts`) : 10 mm de marge, 10 mm de recouvrement, repères de coupe et de collage.
   `src/lib/familyLayout.ts` dispose une branche entière ; qui a sa place à deux endroits n'est dessiné qu'une fois, avec une carte de rappel ailleurs.
 - Fichiers : les actions sur l’ordinateur passent par les fenêtres du système (choisir un fichier, enregistrer sous) ;
-  on dit où le fichier est enregistré, sans jargon (« Sauvegarde complète », « Dossier des données »).
+  on dit où le fichier est enregistré, sans jargon (« Enregistrer une sauvegarde », « Ouvrir ce dossier »).
 
 ## Vérification avant PR
 

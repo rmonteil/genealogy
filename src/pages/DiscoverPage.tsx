@@ -92,8 +92,8 @@ export default function DiscoverPage() {
             <button className="list-item" onClick={() => navigate(`/arbre/${data.tree.id}/rapports`)}>
               <span className="list-icon"><Icon name="book" /></span>
               <span className="text">
-                <span className="headline">Livre de famille et fiches à imprimer</span>
-                <span className="supporting">Le récit de chaque génération, une fiche par personne, la liste des éclairs</span>
+                <span className="headline">Livre de famille et fiches</span>
+                <span className="supporting">À imprimer : le récit de chaque génération, une fiche par personne, la liste des éclairs</span>
               </span>
             </button>
           </li>

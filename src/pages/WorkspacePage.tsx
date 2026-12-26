@@ -8,9 +8,8 @@ import Icon from '../components/Icon'
 import { DismissDialog, LeadDialog, refreshLeads } from '../components/leads'
 import type { IconName } from '../components/icons'
 import Modal from '../components/Modal'
-import { personLabel } from '../components/PersonCard'
-import PersonPicker from '../components/PersonPicker'
-import PersonSearch from '../components/PersonSearch'
+import { Segmented, Tabs } from '../components/Choices'
+import PersonField from '../components/PersonField'
 import ResearchTab from '../components/ResearchTab'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
@@ -127,12 +126,11 @@ export default function WorkspacePage() {
     await Promise.all([reload(), reloadTree()])
   }
 
-  if (error) return <main className="page"><p className="error-text">Impossible de charger l’espace de travail : {error}</p></main>
-  if (!ws) {
+  if (error || !ws) {
     return (
       <>
         <TopAppBar title="Recherches" />
-        <main className="page loading">Chargement…</main>
+        {error ? <main className="page"><p className="error-text">Impossible de charger l’espace de travail : {error}</p></main> : <main className="page loading">Chargement…</main>}
       </>
     )
   }
@@ -143,24 +141,20 @@ export default function WorkspacePage() {
     <>
       <TopAppBar title="Recherches" />
       <main className="page narrow workspace">
+        <Tabs
+          label="Contenu de l’espace de travail"
+          value={tab}
+          onChange={choose}
+          options={[
+            { value: 'trouvailles', label: `Trouvailles (${ws.finds.length.toLocaleString('fr-FR')})` },
+            { value: 'hypotheses', label: `Hypothèses (${openCount.toLocaleString('fr-FR')})` },
+            { value: 'ia', label: running > 0 ? `Avec l’IA (${running} en cours)` : 'Avec l’IA' },
+          ]}
+        />
         {tab !== 'ia' && <p className="supporting-text">
           Déposez ici ce que vous trouvez avant de savoir où le ranger, et notez vos hésitations. Quand c’est clair, rangez
           la trouvaille sur la fiche d’une personne, ou choisissez la bonne piste pour la faire entrer dans l’arbre.
         </p>}
-        <div className="segmented" role="tablist" aria-label="Contenu de l’espace de travail">
-          <button role="tab" aria-selected={tab === 'trouvailles'} className={tab === 'trouvailles' ? 'on' : ''} onClick={() => choose('trouvailles')}>
-            {tab === 'trouvailles' && <Icon name="check" size={18} />}
-            Trouvailles ({ws.finds.length})
-          </button>
-          <button role="tab" aria-selected={tab === 'hypotheses'} className={tab === 'hypotheses' ? 'on' : ''} onClick={() => choose('hypotheses')}>
-            {tab === 'hypotheses' && <Icon name="check" size={18} />}
-            Hypothèses ({openCount})
-          </button>
-          <button role="tab" aria-selected={tab === 'ia'} className={tab === 'ia' ? 'on' : ''} onClick={() => choose('ia')}>
-            {tab === 'ia' && <Icon name="check" size={18} />}
-            Avec l’IA{running > 0 && ` (${running} en cours)`}
-          </button>
-        </div>
 
         {tab === 'ia' ? (
           <ResearchTab onKept={reload} />
@@ -184,7 +178,7 @@ export default function WorkspacePage() {
 
       {tab !== 'ia' && <button className="fab" onClick={() => setDialog(tab === 'trouvailles' ? { type: 'find' } : { type: 'hypothesis' })}>
         <Icon name="add" />
-        <span>{tab === 'trouvailles' ? 'Ajouter une trouvaille' : 'Nouvelle hypothèse'}</span>
+        <span>{tab === 'trouvailles' ? 'Ajouter une trouvaille' : 'Ajouter une hypothèse'}</span>
       </button>}
 
       {dialog?.type === 'find' && (
@@ -462,7 +456,7 @@ function FindDialog({ find, hypotheses, onClose, onSaved }: { find?: Find; hypot
 }
 
 function AttachDialog({ find, onClose, onDone }: { find: Find; onClose: () => void; onDone: () => Promise<void> }) {
-  const { index } = useTree()
+  const { data, index } = useTree()
   const { snackbar } = useUi()
   const [personId, setPersonId] = useState('')
   const [busy, setBusy] = useState(false)
@@ -491,20 +485,7 @@ function AttachDialog({ find, onClose, onDone }: { find: Find; onClose: () => vo
             ? 'Le document rejoindra les documents de la personne. La trouvaille quittera l’espace de travail.'
             : 'Le texte sera ajouté aux notes de la personne. La trouvaille quittera l’espace de travail.'}
         </p>
-        {person ? (
-          <div className="ws-picked">
-            <Icon name="person" />
-            <span className="text">
-              <strong>{fullName(person)}</strong>
-              <span className="supporting-text"> {lifeSpan(person)}</span>
-            </span>
-            <button className="text" onClick={() => setPersonId('')}>
-              Changer
-            </button>
-          </div>
-        ) : (
-          <PersonSearch onPick={setPersonId} />
-        )}
+        <PersonField label="Sur la fiche de" title="Ranger sur quelle fiche ?" personId={personId} near={data.tree.root_person_id} onPick={setPersonId} />
         {error && <p className="error-text" role="alert">{error}</p>}
         <div className="form-actions">
           <button className="text" onClick={onClose}>
@@ -801,7 +782,6 @@ function HypothesisDialog({ hypothesis, onClose, onSaved }: { hypothesis?: Hypot
   const unsaved = useChanged([personId, relation, title, notes])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [picking, setPicking] = useState(false)
   const subject = index.byId.get(personId)
   const suggested = subject && relation !== 'autre' ? `Qui est ${relationPhrase(relation, fullName(subject))} ?` : ''
 
@@ -831,20 +811,7 @@ function HypothesisDialog({ hypothesis, onClose, onSaved }: { hypothesis?: Hypot
     <Modal title={hypothesis ? 'Modifier l’hypothèse' : 'Nouvelle hypothèse'} onClose={onClose} wide unsaved={unsaved} busy={busy}>
       <form className="stack" onSubmit={submit}>
         <div className="grid-2">
-          <div className="field">
-            <span>Qui cherchez-vous à compléter ?</span>
-            <span className="picked-person">
-              <strong>{subject ? personLabel(subject) : 'Aucune personne choisie'}</strong>
-              <button type="button" className="tonal" onClick={() => setPicking(true)}>
-                {subject ? 'Changer' : 'Choisir…'}
-              </button>
-              {subject && (
-                <button type="button" className="icon-button" aria-label="Ne viser personne en particulier" title="Ne viser personne en particulier" onClick={() => setPersonId('')}>
-                  <Icon name="close" />
-                </button>
-              )}
-            </span>
-          </div>
+          <PersonField label="Qui cherchez-vous à compléter ?" personId={personId} near={data.tree.root_person_id} onPick={setPersonId} onClear={() => setPersonId('')} />
           {personId && (
             <label className="field">
               <span>Ce que vous cherchez</span>
@@ -876,17 +843,6 @@ function HypothesisDialog({ hypothesis, onClose, onSaved }: { hypothesis?: Hypot
           </button>
         </div>
       </form>
-      {picking && (
-        <PersonPicker
-          title="Qui cherchez-vous à compléter ?"
-          currentId={personId || undefined}
-          onClose={() => setPicking(false)}
-          onPick={(id) => {
-            setPersonId(id)
-            setPicking(false)
-          }}
-        />
-      )}
     </Modal>
   )
 }
@@ -937,34 +893,15 @@ function CandidateDialog({ hypothesis, candidate, onClose, onSaved }: { hypothes
       <form className="stack" onSubmit={submit}>
         <p className="supporting-text">{hypothesis.title}</p>
         {!candidate && (
-          <div className="segmented" role="radiogroup" aria-label="Qui est cette piste">
-            <button type="button" role="radio" aria-checked={mode === 'new'} className={mode === 'new' ? 'on' : ''} onClick={() => setMode('new')}>
-              {mode === 'new' && <Icon name="check" size={18} />}
-              Pas encore dans l’arbre
-            </button>
-            <button type="button" role="radio" aria-checked={mode === 'existing'} className={mode === 'existing' ? 'on' : ''} onClick={() => setMode('existing')}>
-              {mode === 'existing' && <Icon name="check" size={18} />}
-              Déjà dans l’arbre
-            </button>
-          </div>
+          <Segmented
+            label="Qui est cette piste"
+            options={[{ value: 'new', label: 'Pas encore dans l’arbre' }, { value: 'existing', label: 'Déjà dans l’arbre' }]}
+            value={mode}
+            onChange={setMode}
+          />
         )}
         {mode === 'existing' ? (
-          picked ? (
-            <div className="ws-picked">
-              <Icon name="person" />
-              <span className="text">
-                <strong>{fullName(picked)}</strong>
-                <span className="supporting-text"> {lifeSpan(picked)}</span>
-              </span>
-              {!candidate && (
-                <button type="button" className="text" onClick={() => setPersonId('')}>
-                  Changer
-                </button>
-              )}
-            </div>
-          ) : (
-            <PersonSearch onPick={setPersonId} />
-          )
+          <PersonField label="Cette piste est" title="Qui est cette piste ?" personId={personId} near={hypothesis.person_id} onPick={setPersonId} />
         ) : (
           <>
             <div className="grid-2">

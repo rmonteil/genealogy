@@ -4,8 +4,7 @@ import { deleteTree } from './api'
 import type { Tree } from './types'
 
 /**
- * Supprimer un arbre, avec la même confirmation partout (écran « Sauvegarde et partage »
- * de l'arbre et liste « Mes arbres ») : il faut recopier le nom de l'arbre.
+ * Supprimer un arbre (menu ⋮ de la liste des arbres) : il faut recopier le nom de l'arbre.
  * Renvoie true si l'arbre a été supprimé.
  */
 export function useDeleteTree() {

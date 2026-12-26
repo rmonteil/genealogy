@@ -11,7 +11,7 @@ import { appInfo, isMobile, isSite } from '../lib/api'
 import { siteBundle } from '../lib/site'
 import { isDriveLink, syncAvailable, useSync, type SyncStatus } from '../lib/sync'
 import { useTree } from '../lib/TreeContext'
-import { useUpdates } from '../lib/updates'
+import { checkErrorMessage, useUpdates } from '../lib/updates'
 import { getStrongContrast, getTheme, setStrongContrast, setTheme, type Theme } from '../lib/preferences'
 
 const THEMES: Array<{ value: Theme; label: string }> = [
@@ -29,8 +29,8 @@ export default function SettingsPage() {
     try {
       const version = await updates.checkNow()
       snackbar(version ? `La version ${version} est disponible : utilisez le bandeau pour ${isMobile ? 'la télécharger' : 'l’installer'}.` : 'L’application est à jour.')
-    } catch {
-      snackbar('Impossible de vérifier les mises à jour. Vérifiez la connexion à Internet.')
+    } catch (e) {
+      snackbar(checkErrorMessage(e, isMobile))
     }
   }
   const [info, setInfo] = useState<{ version: string } | null>(null)

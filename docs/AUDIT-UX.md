@@ -391,3 +391,14 @@ couché, 800 × 600 au maximum, portable, 2560 × 1440, tablette sombre ; axe-co
 
 Laissés tels quels : en fenêtre 800 × 600 à la taille « Maximum », le dessin n'a plus que 100 px de haut ; sur téléphone, seules les
 grandes familles ont leur titre de loin.
+
+## Recherche de mise à jour
+
+26/12/2026, avant la 0.16.1. Réglages et bandeau, téléphone (Pixel 5) et ordinateur, avec un cœur qui ne répond jamais.
+
+| | Constat | Pour qui | Correction |
+|---|---|---|---|
+| P0 | Téléphone : bouton grisé sans fin, aucun message | Tous | Recherche réparée, abandon après 20 secondes avec un message |
+| P1 | Téléphone : messages courts sur la moitié de la largeur, « Fermer » coupé | Tous | Toute la largeur utile |
+
+Pas vérifié : l'ouverture de l'APK dans le navigateur d'un vrai téléphone.

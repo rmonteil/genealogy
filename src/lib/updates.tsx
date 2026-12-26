@@ -3,11 +3,11 @@
 // Les paquets sont signés : l'application refuse tout fichier dont la signature ne correspond pas
 // à la clé publique inscrite dans src-tauri/tauri.conf.json.
 // Sur Android, le module de mises à jour de Tauri n'existe pas : on demande au cœur Rust la dernière
-// version publiée et l'adresse de son APK, que le navigateur du téléphone télécharge.
+// version publiée, de télécharger son APK, puis d'ouvrir l'installation d'Android. Le navigateur ne sert qu'en secours.
 import { relaunch } from '@tauri-apps/plugin-process'
 import { check, type Update } from '@tauri-apps/plugin-updater'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { checkApkUpdate, isDesktop, isMobile, openApkUpdate } from './api'
+import { checkApkUpdate, installApkUpdate, isDesktop, isMobile, openApkUpdate, type ApkUpdate } from './api'
 
 export type UpdateState =
   | { step: 'idle' }
@@ -25,6 +25,8 @@ type UpdateApi = {
   /** Cherche une nouvelle version. Renvoie le numéro trouvé, ou null si l'application est à jour. */
   checkNow: () => Promise<string | null>
   install: () => Promise<void>
+  /** Sur téléphone, si l'application n'y arrive pas : télécharger par le navigateur. */
+  openInBrowser: () => Promise<void>
 }
 
 const UpdateContext = createContext<UpdateApi>({
@@ -33,6 +35,7 @@ const UpdateContext = createContext<UpdateApi>({
   dismiss: () => {},
   checkNow: async () => null,
   install: async () => {},
+  openInBrowser: async () => {},
 })
 
 export const useUpdates = () => useContext(UpdateContext)
@@ -75,7 +78,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<UpdateState>({ step: 'idle' })
   const [dismissed, setDismissed] = useState(false)
   const update = useRef<Update | null>(null)
-  const apk = useRef<{ version: string; url: string } | null>(null)
+  const apk = useRef<ApkUpdate | null>(null)
   const busy = useRef(false)
 
   const checkNow = useCallback(async () => {
@@ -108,14 +111,19 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   const install = useCallback(async () => {
     if (isMobile) {
       const found = apk.current
-      if (!found) return
+      if (!found || busy.current) return
+      busy.current = true
+      const { version } = found
       try {
-        await openApkUpdate(found.url)
-        // le téléchargement se poursuit dans le navigateur : le bandeau n'a plus rien à montrer
-        setDismissed(true)
+        setState({ step: 'downloading', version, percent: null })
+        await installApkUpdate(found, (percent) => setState({ step: 'downloading', version, percent }))
+        // Android prend la suite. Si la personne y renonce, le bandeau propose encore d'installer le fichier gardé.
+        setState({ step: 'available', version })
       } catch (e) {
         const message = typeof e === 'string' ? e : (e as Error)?.message ?? String(e)
-        setState({ step: 'error', version: found.version, message })
+        setState({ step: 'error', version, message })
+      } finally {
+        busy.current = false
       }
       return
     }
@@ -147,6 +155,17 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const openInBrowser = useCallback(async () => {
+    const found = apk.current
+    if (!found) return
+    try {
+      await openApkUpdate(found.url)
+      setDismissed(true)
+    } catch (e) {
+      setState({ step: 'error', version: found.version, message: e instanceof Error ? e.message : String(e) })
+    }
+  }, [])
+
   useEffect(() => {
     if (!isDesktop) return
     // Hors connexion ou GitHub injoignable : on se tait, l'application fonctionne normalement.
@@ -155,7 +174,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   }, [checkNow])
 
   return (
-    <UpdateContext.Provider value={{ state, dismissed, dismiss: () => setDismissed(true), checkNow, install }}>
+    <UpdateContext.Provider value={{ state, dismissed, dismiss: () => setDismissed(true), checkNow, install, openInBrowser }}>
       {children}
     </UpdateContext.Provider>
   )

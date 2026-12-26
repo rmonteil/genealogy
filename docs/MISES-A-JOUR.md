@@ -45,9 +45,13 @@ version les reconstruira.
 Le module de mises à jour de Tauri ne fonctionne que sur ordinateur. Sur téléphone (depuis la 0.4.0),
 le cœur Rust (`src-tauri/src/apk.rs`) lit `https://api.github.com/repos/rmonteil/genealogy/releases/latest`
 (seulement les versions publiées), compare son numéro à celui de l'application et, s'il est plus récent,
-le même bandeau propose de télécharger l'APK joint à cette version. Le navigateur du téléphone le
-télécharge ; on ouvre le fichier pour l'installer par-dessus (même clé de signature, docs/ANDROID.md).
-Seuls les fichiers `.apk` des versions de ce dépôt peuvent être ouverts. Les APK 0.3.0 et plus anciens
+le même bandeau propose de l'installer. L'application télécharge elle-même l'APK dans son cache, vérifie sa taille et
+son empreinte SHA-256 (données par GitHub), puis ouvre l'installation d'Android (`PartagePlugin.kt`, commande
+`installer`, permission `REQUEST_INSTALL_PACKAGES`). Android refuse un APK signé par une autre clé (docs/ANDROID.md).
+Le fichier est gardé tant que l'installation n'est pas faite : y renoncer, ou autoriser l'application à installer, ne le
+fait pas télécharger deux fois. Il est effacé quand l'application est à jour. Seuls les fichiers `.apk` des versions
+de ce dépôt sont acceptés. Jusqu'à la 0.17.0, le navigateur du téléphone téléchargeait l'APK : Brave pouvait rester
+bloqué à 100 %. Il ne sert plus qu'en secours, après un échec. Les APK 0.3.0 et plus anciens
 ne savent pas vérifier : la 0.4.0 s'installe une fois à la main.
 
 **De la 0.4.0 à la 0.16.0, la recherche ne finissait jamais sur téléphone** : reqwest passait par le vérificateur de

@@ -28,7 +28,7 @@ export default function SettingsPage() {
   async function searchUpdate() {
     try {
       const version = await updates.checkNow()
-      snackbar(version ? `La version ${version} est disponible : utilisez le bandeau pour ${isMobile ? 'la télécharger' : 'l’installer'}.` : 'L’application est à jour.')
+      snackbar(version ? `La version ${version} est disponible : utilisez le bandeau pour l’installer.` : 'L’application est à jour.')
     } catch (e) {
       snackbar(checkErrorMessage(e, isMobile))
     }

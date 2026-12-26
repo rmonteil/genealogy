@@ -13,7 +13,8 @@ l'APK de la version suivante par-dessus : les données sont gardées, à conditi
 
 ## Ce qui change sur Android
 
-- Pas de mises à jour intégrées (le module de mises à jour n'existe que sur ordinateur : dépendances
+- Mises à jour par un APK que l'application télécharge et fait installer par Android (docs/MISES-A-JOUR.md). Le module de
+  mises à jour de Tauri n'existe que sur ordinateur (dépendances
   `cfg(not(android/ios))` dans `Cargo.toml`, capacité `capabilities/desktop.json`, `isMobile` côté interface).
 - Pas de bouton pour ouvrir le dossier des données, ni de synchronisation par dossier partagé : Android ne donne pas accès à un dossier libre.
   Pour passer un arbre de l'ordinateur au téléphone : sauvegarde .zip, puis « Importer un fichier » sur le téléphone.

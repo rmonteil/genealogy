@@ -50,14 +50,25 @@ mod android {
         });
         app.state::<Sheet>().0.run_mobile_plugin::<()>("partager", args).map_err(err)
     }
+
+    /// Ouvre l'installation d'Android sur un APK du cache (voir apk.rs).
+    pub fn install_apk(app: &AppHandle, path: &Path) -> Res<()> {
+        let args = serde_json::json!({ "path": path.to_string_lossy() });
+        app.state::<Sheet>().0.run_mobile_plugin::<()>("installer", args).map_err(err)
+    }
 }
 
 #[cfg(target_os = "android")]
-pub use android::{init, share_file};
+pub use android::{init, install_apk, share_file};
 
 #[cfg(not(target_os = "android"))]
 pub fn share_file(_app: &AppHandle, _path: &Path, _title: &str) -> Res<()> {
     Err("Le menu « Partager » n’existe que sur téléphone.".into())
+}
+
+#[cfg(not(target_os = "android"))]
+pub fn install_apk(_app: &AppHandle, _path: &Path) -> Res<()> {
+    Err("Cette installation n’existe que sur téléphone.".into())
 }
 
 #[cfg(test)]

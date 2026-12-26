@@ -2427,6 +2427,7 @@ dialog[open] {
   background: transparent;
   color: inherit;
   text-align: left;
+  white-space: normal;
   cursor: pointer;
 }
 
@@ -2467,6 +2468,13 @@ dialog[open] {
   text-decoration: underline;
 }
 
+.update-choices {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
 .update-later {
   flex: none;
   min-height: calc(48 * var(--u));
@@ -2500,6 +2508,18 @@ dialog[open] {
   }
   to {
     transform: translateX(340%);
+  }
+}
+
+@media (max-width: 599px) {
+  /* le message prend toute la largeur, les boutons passent dessous */
+  .update-banner:not(.busy) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .update-main {
+    flex-basis: 100%;
   }
 }
 

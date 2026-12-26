@@ -1661,6 +1661,123 @@ dialog[open] {
   }
 }
 
+/* ---------- Fiche à côté d'un dessin (src/components/PersonSheet.tsx, largeurs reprises dans src/lib/sheet.ts) ---------- */
+
+.tree-page {
+  position: relative;
+  --sheet-w: clamp(calc(360 * var(--u)), 40%, calc(480 * var(--u)));
+}
+
+.tree-page.with-sheet {
+  grid-template-columns: minmax(0, 1fr) var(--sheet-w);
+  padding-left: calc(8 * var(--s));
+}
+
+.tree-page.with-sheet:not(.keeps-pane) > .side-pane {
+  display: none;
+}
+
+.tree-page.keeps-pane {
+  grid-template-columns: min(calc(320 * var(--u)), max(320px, 32vw)) minmax(0, 1fr) var(--sheet-w);
+  padding-left: 0;
+}
+
+.sheet {
+  /* les blocs de la fiche se rangent selon la largeur du panneau, pas celle de la fenêtre */
+  container: fiche / inline-size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  outline: none;
+  border-radius: var(--md-shape-xl);
+  background: var(--md-surface-container-low);
+}
+
+/* fenêtre rétrécie pendant la lecture : la fiche recouvre le dessin */
+.sheet.is-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: 0;
+  background: var(--md-surface);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--s));
+  padding: calc(8 * var(--s)) calc(8 * var(--s)) calc(4 * var(--s));
+}
+
+.sheet-head h2 {
+  flex: 1;
+  min-width: 0;
+  font: var(--md-title-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: calc(24 * var(--s));
+  border-radius: 0 0 var(--md-shape-xl) var(--md-shape-xl);
+}
+
+@container fiche (max-width: 36rem) {
+  .sheet .person-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: calc(16 * var(--s));
+    padding-top: calc(8 * var(--s));
+  }
+
+  .sheet .person-header > .avatar {
+    /* moitié moins grand que sur son propre écran */
+    --u: calc(1rem / 36);
+  }
+
+  /* sous le portrait aussi : les boutons ont toute la largeur */
+  .sheet .person-actions {
+    margin-left: calc((-72 * var(--u)) - (16 * var(--s)));
+  }
+
+  .sheet .doc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* la personne dont on lit la fiche, dans le dessin : contour épais, en plus de la couleur */
+.read-ring {
+  position: absolute;
+  border-radius: var(--md-shape-md);
+  outline: 4px solid var(--md-primary);
+  outline-offset: 3px;
+  pointer-events: none;
+}
+
+.chart-box.is-read {
+  outline: 4px solid var(--md-primary);
+  outline-offset: 2px;
+}
+
+.fan-slot.is-read path {
+  stroke: var(--md-primary);
+  stroke-width: 5;
+}
+
+.sosa-row.is-read {
+  box-shadow: inset 4px 0 0 var(--md-primary);
+  background: var(--md-surface-container-high);
+}
+
 /* ---------- Fiche personne ---------- */
 
 .person-header {
@@ -3859,9 +3976,9 @@ body:has(.update-banner) .snackbar {
 }
 
 /* texte et boutons d'une section de fiche alignés sur son titre (titre et listes ont la marge --gutter) */
-.person-page > section > .supporting-text,
-.person-page > section > .chip-row,
-.person-page > section > .proof-summary {
+.person-details > section > .supporting-text,
+.person-details > section > .chip-row,
+.person-details > section > .proof-summary {
   margin-inline: var(--gutter);
 }
 

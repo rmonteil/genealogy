@@ -2,12 +2,12 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { feature } from 'topojson-client'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import Icon from '../components/Icon'
 import Modal from '../components/Modal'
 import { ViewChoice } from '../components/Choices'
 import ZoomActions from '../components/ZoomActions'
+import PersonSheet, { pageClass } from '../components/PersonSheet'
 import SidePane from '../components/SidePane'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
@@ -18,6 +18,7 @@ import { ancestorsOf, EVENT_LABEL, placeGroups, placeKey, yearsOf, type EventKin
 import { perTree } from '../lib/perTree'
 import { isSite } from '../lib/site'
 import { personTarget } from '../lib/personShortcuts'
+import { useSheet } from '../lib/sheet'
 import { useTree } from '../lib/TreeContext'
 import type { TreeData } from '../lib/types'
 
@@ -50,8 +51,7 @@ const cssVar = (name: string) => getComputedStyle(document.documentElement).getP
 export default function MapPage() {
   const { data, index, canEdit } = useTree()
   const { snackbar } = useUi()
-  const navigate = useNavigate()
-  const treeUrl = `/arbre/${data.tree.id}`
+  const sheet = useSheet()
 
   const [kinds, setKinds] = useState<Set<EventKind>>(() => new Set(KINDS))
   const [scope, setScope] = useState<'tous' | 'ancetres'>('tous')
@@ -266,7 +266,7 @@ export default function MapPage() {
           <ZoomActions onOut={() => map.current?.zoomOut()} onIn={() => map.current?.zoomIn()} onAll={fitAll} />
         }
       />
-      <div className="tree-page">
+      <div className={pageClass(sheet)}>
         <SidePane
           options="Lieux et filtres"
           shown={selected}
@@ -319,7 +319,7 @@ export default function MapPage() {
               group={current}
               place={places.get(current.key)}
               onBack={() => setSelected(null)}
-              onPerson={(id) => navigate(`${treeUrl}/personne/${id}`)}
+              onPerson={sheet.open}
               onFix={canEdit ? () => setFixing(current) : undefined}
             />
           ) : groups.length === 0 ? (
@@ -391,6 +391,7 @@ export default function MapPage() {
             </>
           )}
         </div>
+        <PersonSheet sheet={sheet} />
       </div>
 
       {fixing && (

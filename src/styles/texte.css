@@ -157,7 +157,7 @@
 }
 
 /* où il est posé */
-.person-page > section > .longtext {
+.person-details > section > .longtext {
   margin-inline: var(--gutter);
 }
 .change-fields .longtext {

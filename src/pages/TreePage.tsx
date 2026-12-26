@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
 import AddRelativeDialog from '../components/AddRelativeDialog'
 import Avatar from '../components/Avatar'
 import BarPanel from '../components/BarPanel'
@@ -10,6 +10,7 @@ import type { IconName } from '../components/icons'
 import PersonCard, { cardHeight, DatingTag } from '../components/PersonCard'
 import PersonForm, { emptyPerson } from '../components/PersonForm'
 import PersonSearch from '../components/PersonSearch'
+import PersonSheet, { pageClass } from '../components/PersonSheet'
 import ProbableLegend from '../components/ProbableLegend'
 import { useProbable } from '../components/sources'
 import SidePane, { PaneFold, drawingWidth, isSmallScreen } from '../components/SidePane'
@@ -29,6 +30,7 @@ import { leadsAbout, leadSlots, type Lead } from '../lib/leads'
 import type { CardDetail } from '../components/PersonCard'
 import { trailTo, useTrail } from '../lib/navigation'
 import { personTarget } from '../lib/personShortcuts'
+import { useSheet, useStayPut } from '../lib/sheet'
 import { useTree } from '../lib/TreeContext'
 import { listTrees } from '../lib/api'
 import { cardZoom, getShowLeads, getShowSiblings, getShownFacts, getTreeArrangement, onShowSiblings, setShowLeads, setShowSiblings, setShownFacts, setTreeArrangement, type TreeArrangement } from '../lib/preferences'
@@ -58,6 +60,9 @@ type TreeView = 'lignee' | 'cousins' | 'complet'
 /** dernier arbre complet calculé, et son zoom : gardés le temps d'ouvrir une fiche */
 let lastWhole: { index: object; key: string; layout: TreeLayout } | null = null
 let wholeZoom: { treeId: string; zoom: number } | null = null
+
+/** Ce qu'on voyait en quittant l'arbre (étape de l'historique, zoom, point du dessin au milieu) : on le retrouve en y revenant. */
+let lastPlace: { key: string; zoom: number; x: number; y: number } | null = null
 
 /** « 1 frère », « 2 sœurs » */
 function some(list: Person[], him: string, her: string) {
@@ -107,6 +112,8 @@ export default function TreePage() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const location = useLocation()
+  const arrival = useNavigationType()
+  const sheet = useSheet()
   const [recenter, setRecenter] = useState(0)
   // plusieurs arbres : le nom de l'arbre ouvert et un retour vers « Mes arbres » en tête du panneau
   const [treeCount, setTreeCount] = useState(1)
@@ -303,6 +310,11 @@ export default function TreePage() {
     const moved = centered.current !== wanted
     centered.current = wanted
     // on vient de demander ses frères et sœurs (interrupteur ou clic droit) : ils doivent se voir, avec les parents
+    const back = !before && arrival === 'POP' && lastPlace?.key === location.key ? lastPlace : null
+    if (back) {
+      hadSiblings.current = withSiblings
+      return zoomTo(back.zoom, back.x, back.y)
+    }
     const frame = treeView === 'lignee' && ((withSiblings && !hadSiblings.current) || (moved && params.has('fratrie')))
     hadSiblings.current = withSiblings
     if (frame && focusId) {
@@ -358,8 +370,10 @@ export default function TreePage() {
       el.scrollTop = kept.y * z - keep.sy
       return
     }
-    let x = layout.focusX
-    let y = layout.focusY + CARD_H / 2
+    // l'écran s'ouvre avec une fiche à côté : on se place sur la personne qu'on lit
+    const read = !before && sheet.id !== focusId ? layout.nodes.find((n) => n.personId === sheet.id && !n.repeat) : undefined
+    let x = read?.x ?? layout.focusX
+    let y = (read?.y ?? layout.focusY) + CARD_H / 2
     // choisie de loin (ou dans la recherche) : on s'approche assez pour lire
     if (treeView !== 'lignee' && !moved) return
     if (treeView === 'complet' && z < 0.2) return zoomTo(cardZoom(), x, y)
@@ -383,10 +397,39 @@ export default function TreePage() {
     if (treeView === 'complet') wholeZoom = { treeId: data.tree.id, zoom }
   }, [treeView, zoom, data.tree.id])
 
+  // en quittant l'écran (fiche en grand, téléphone), on retient ce qu'on voyait
+  const leaving = useRef({ key: location.key, width: layout?.width })
+  useLayoutEffect(() => {
+    leaving.current = { key: location.key, width: layout?.width }
+  })
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    return () => {
+      const { key, width } = leaving.current
+      const z = zoomRef.current
+      if (width) lastPlace = { key, zoom: z, x: (el.scrollLeft + el.clientWidth / 2 - offsetX(el.clientWidth, width * z)) / z, y: (el.scrollTop + el.clientHeight / 2) / z }
+    }
+  }, [zoomRef, layout === null])
+
+  useStayPut(scroller, {
+    sheet,
+    zoomRef,
+    width: layout?.width,
+    centerId: focusId,
+    boxOf: (id) => {
+      const n = layout?.nodes.find((x) => x.personId === id && !x.repeat)
+      return n ? { x: n.x - CARD_W / 2, y: n.y, w: CARD_W, h: heightOfNode(n) } : null
+    },
+    // pas dessinée ici (branche repliée, cousin éloigné) : l'arbre va jusqu'à elle
+    onMissing: (id) => id !== focusId && navigate({ search: sheet.keep(`?p=${id}`) }, { replace: true, state: location.state }),
+  })
+
   const trail = useTrail(index, focusId)
   // dans l'arbre complet on y reste ; depuis les oncles et cousins, on passe à la famille de la personne choisie
-  const setFocus = (id: string) => trail.visit(id, treeView === 'complet' ? `?p=${id}&vue=complet` : `?p=${id}`)
-  const showView = (v: TreeView) => navigate({ search: v === 'lignee' ? `?p=${focusId}` : `?p=${focusId}&vue=${v}` }, { state: location.state })
+  // une fiche ouverte à côté suit la personne mise au centre
+  const setFocus = (id: string) => trail.visit(id, `?p=${id}${treeView === 'complet' ? '&vue=complet' : ''}${sheet.id ? `&fiche=${id}` : ''}`)
+  const showView = (v: TreeView) => navigate({ search: sheet.keep(v === 'lignee' ? `?p=${focusId}` : `?p=${focusId}&vue=${v}`) }, { state: location.state })
   /** Garde une carte à sa place à l'écran pendant que le dessin change. */
   const hold = (personId: string) => {
     const el = scroller.current
@@ -404,7 +447,7 @@ export default function TreePage() {
     if (focusId) hold(focusId)
     setShowLeads(on)
     setShow(on)
-    if (onlyHers) navigate({ search: `?p=${focusId}` }, { replace: true, state: location.state })
+    if (onlyHers) navigate({ search: sheet.keep(`?p=${focusId}`) }, { replace: true, state: location.state })
   }
   const toggleSiblings = (on: boolean) => {
     if (!on || treeView === 'cousins') hold(focusId!)
@@ -440,8 +483,9 @@ export default function TreePage() {
   // appuis sur les cartes : fonctions stables, pour ne redessiner que les cartes qui changent
   const pick = (n: LayoutNode) => {
     if (n.repeat) jumpTo(layout?.nodes.find((x) => x.personId === n.personId && !x.repeat))
-    else if (!n.isFocus) setFocus(n.personId!)
-    else navigate(`/arbre/${data.tree.id}/personne/${n.personId}`)
+    // une fiche est ouverte à côté : toucher quelqu'un la remplace, l'arbre reste en place
+    else if (sheet.id || n.isFocus) sheet.open(n.personId!)
+    else setFocus(n.personId!)
   }
   /** Vue d'ensemble : on touche une famille plus qu'une personne ; la carte la plus proche du doigt est agrandie. */
   const pickNear = (e: React.MouseEvent) => {
@@ -452,6 +496,7 @@ export default function TreePage() {
     const n = layout.nodes.reduce((a, b) => (away(b) < away(a) ? b : a))
     if (away(n) * zoom > 60) return
     if (n.repeat || n.isFocus) jumpTo(n)
+    else if (sheet.id) sheet.open(n.personId!)
     else setFocus(n.personId!)
   }
   const actions = { pick, unfold, follow: (n: LayoutNode) => jumpTo(headOf(n.next!)) }
@@ -477,6 +522,8 @@ export default function TreePage() {
     byDates && 'dates',
     treeView === 'lignee' && unfoldAll && 'tout déplié',
   ].filter((o) => o !== false)
+  /** de loin, un repère sur la personne qu'on regarde : celle de la fiche ouverte, sinon celle du centre */
+  const pinned = layout.nodes.find((n) => n.personId === (sheet.id ?? focus.id) && !n.repeat)
   const drawnLeads = new Set([...layout.nodes, ...layout.edges].flatMap((x) => x.lead ?? [])).size
 
   return (
@@ -609,7 +656,8 @@ export default function TreePage() {
               </p>
             )}
             <ul className="pane-tips">
-              <li>Touchez une personne pour afficher sa famille.</li>
+              <li>Touchez une personne pour afficher sa famille, touchez-la encore pour ouvrir sa fiche.</li>
+              {sheet.id && <li>Tant qu’une fiche est ouverte à côté, toucher quelqu’un d’autre montre la sienne sans déplacer l’arbre.</li>}
               {folded > 0 && !unfoldAll && <li>Touchez une flèche au bord de l’arbre pour déplier une branche.</li>}
               {layout.titles && <li>L’arbre est rangé en {layout.titles.length} familles : « Suite de sa famille » mène de l’une à l’autre.</li>}
               {treeView === 'cousins' && <li>Ses parents et grands-parents montrent le lien entre eux.</li>}
@@ -628,7 +676,7 @@ export default function TreePage() {
         <PersonSearch onPick={setFocus} />
       </TopAppBar>
 
-      <div className="tree-page">
+      <div className={pageClass(sheet)}>
         <SidePane options="Qui voir" head={<>
           {treeCount > 1 && (
             <Link to="/" className="tree-switch" title="Changer d’arbre">
@@ -643,11 +691,13 @@ export default function TreePage() {
             {lifeSpan(focus) && <p className="supporting-text">{lifeSpan(focus)}</p>}
             {probable.has(focus.id) && <span className="probable-tag" title={PROBABLE_HELP}>Probable</span>}
           </div>
-          <Link className="button primary" to={`/arbre/${data.tree.id}/personne/${focus.id}`}>
-            <Icon name="person" />
-            Voir sa fiche
-            {docCount > 0 && <span className="count">· {docCount} document{docCount > 1 ? 's' : ''}</span>}
-          </Link>
+          {sheet.id !== focus.id && (
+            <button className="primary" onClick={() => sheet.open(focus.id)}>
+              <Icon name="person" />
+              Voir sa fiche
+              {docCount > 0 && <span className="count">· {docCount} document{docCount > 1 ? 's' : ''}</span>}
+            </button>
+          )}
           </>}>
           <div className="tree-choices">
             <ViewChoice
@@ -761,6 +811,7 @@ export default function TreePage() {
                       person={index.byId.get(n.personId!)!}
                       probable={probable.has(n.personId!)}
                       detail={detail}
+                      read={n.personId === sheet.id}
                       half={withSiblings && treeView !== 'complet' && n.generation === 0 && isHalfSibling(index, focus.id, n.personId!)}
                       facts={cards?.(index.byId.get(n.personId!)!).facts}
                       onPick={onPick}
@@ -778,10 +829,10 @@ export default function TreePage() {
                     aria-hidden
                   />
                 )}
-                {treeView === 'complet' && detail !== 'full' && (
-                  <span className="you-are-here" style={{ left: layout.focusX, top: layout.focusY, '--k': cardZoom() / zoom } as React.CSSProperties} aria-hidden>
+                {treeView === 'complet' && detail !== 'full' && pinned && (
+                  <span className="you-are-here" style={{ left: pinned.x, top: pinned.y, '--k': cardZoom() / zoom } as React.CSSProperties} aria-hidden>
                     <Icon name="place" size={22} />
-                    {firstName || fullName(focus)}
+                    {index.byId.get(pinned.personId!)!.first_names.split(' ')[0] || fullName(index.byId.get(pinned.personId!)!)}
                   </span>
                 )}
                 {shownEdges.map((e) => e.chip && <LeadChip key={e.key} lead={leadById.get(e.lead!)!} at={e.chip} zoom={zoom} onOpen={setOpenedLead} />)}
@@ -789,6 +840,15 @@ export default function TreePage() {
             </div>
           </div>
         </div>
+        <PersonSheet
+          sheet={sheet}
+          actions={sheet.id !== focus.id && (
+            <button className="tonal" onClick={() => setFocus(sheet.id!)}>
+              <Icon name="focus" />
+              Mettre au centre de l’arbre
+            </button>
+          )}
+        />
       </div>
 
       {openedLead && <LeadDialog lead={openedLead} onClose={() => setOpenedLead(null)} />}
@@ -862,6 +922,7 @@ const NodeCard = memo(function NodeCard({
   person: p,
   probable,
   detail,
+  read,
   half,
   facts,
   onPick,
@@ -872,6 +933,8 @@ const NodeCard = memo(function NodeCard({
   person: Person
   probable: boolean
   detail: CardDetail
+  /** sa fiche est ouverte à côté */
+  read: boolean
   /** demi-frère ou demi-sœur de la personne centrale */
   half?: boolean
   facts?: CardFact[]
@@ -884,6 +947,7 @@ const NodeCard = memo(function NodeCard({
     <>
       <PersonCard person={p} focus={n.isFocus} probable={probable} detail={detail} dating={n.dating} facts={facts} repeat={n.repeat} style={cardStyle(n)} onClick={() => onPick(n)} />
       {n.repeat && !far && <span className="dating-tag" style={{ left: n.x - CARD_W / 2 + 8, top: n.y - 12 }}>Aussi ailleurs : y aller</span>}
+      {read && <span className="read-ring" style={cardStyle(n)} aria-hidden />}
       {half && !far && <span className="dating-tag" style={{ left: n.x + CARD_W / 2 - 8, top: n.y - 12, transform: 'translateX(-100%)' }}>{halfSiblingText(p)}</span>}
       {n.next && detail !== 'dot' && (
         <button

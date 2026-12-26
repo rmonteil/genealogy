@@ -34,6 +34,8 @@ export interface ShortcutContext {
   /** personne au centre, si l'écran ouvert est l'arbre ou les lignées */
   centerId?: string
   go: (to: string) => void
+  /** ouvre sa fiche ; absent si elle est déjà ouverte à côté du dessin */
+  showSheet?: () => void
   /** met la personne au centre de l'arbre ou des lignées (`path`) */
   center: (path: string) => void
   /** arbre centré sur la personne, avec ses pistes et seulement les siennes */
@@ -91,7 +93,7 @@ export function personShortcuts(c: ShortcutContext): { main: MenuItem[]; more: M
   const edit = c.canEdit && { label: 'Modifier', icon: 'edit', onSelect: c.edit } as const
 
   const main: Array<MenuItem | false> = [
-    c.pathname !== sheet && { label: 'Voir sa fiche', icon: 'person', onSelect: () => c.go(sheet) },
+    c.pathname !== sheet && !!c.showSheet && { label: 'Voir sa fiche', icon: 'person', onSelect: c.showSheet },
     (c.otherView || !(c.pathname === treeUrl && c.centerId === p.id)) && {
       label: c.otherView ? 'Voir ses ancêtres et descendants' : c.pathname === treeUrl ? 'Mettre au centre de l’arbre' : 'Voir dans l’arbre',
       icon: 'tree',

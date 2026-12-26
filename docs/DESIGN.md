@@ -50,6 +50,12 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
   pouvoir arrêter, écrire « à vérifier » sur chaque résultat. La fonctionnalité s'appelle « Avec l'IA », sans nom de marque.
 - **Fiches** : s'ouvrent en lecture (seulement les informations connues) ; « Modifier » (crayon) dans la barre d'app,
   actions rares ou destructrices dans le menu ⋮.
+- **Fiche à côté d'un dessin** (`src/lib/sheet.ts`, `<PersonSheet>`) : depuis l'arbre, les lignées et la carte, la fiche s'ouvre à droite
+  (`?fiche=` dans l'adresse) et le dessin garde sa place et son zoom. Tant qu'elle est ouverte, toucher quelqu'un change la fiche sans
+  bouger le dessin ; « Mettre au centre » le fait sur demande. Elle prend la place du panneau de gauche, sauf sur un grand écran où les deux
+  tiennent. Sans la place (téléphone, petite fenêtre) et depuis les listes, la fiche a son propre écran, et le retour ramène l'arbre là
+  où on l'avait laissé. Toujours ouvrir une fiche avec `useSheet().open(id)`, qui choisit. Le contenu est le même partout
+  (`<PersonDetails>`) : il doit tenir dans 360 unités de large, avec `@container fiche` et non `@media`.
 - **Confirmations** : dialogue M3 (`useUi().confirm`) avec un verbe précis ; messages brefs en snackbar
   (`useUi().snackbar`). Jamais `alert`, `confirm`, `prompt`.
 - **Arbre par dates** (`src/lib/timeLayout.ts`) : le haut d'une carte tombe sur l'année de naissance, à échelle constante.

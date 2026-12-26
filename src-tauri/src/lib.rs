@@ -920,7 +920,7 @@ async fn sync_send(state: S<'_>, tree_id: String) -> Res<usize> {
 #[tauri::command(rename_all = "snake_case")]
 async fn sync_incoming(state: S<'_>, tree_id: String) -> Res<sync::Incoming> {
     drive_mirror(&state, &tree_id, true, false).await?;
-    sync::incoming(&mut *state.db()?, &tree_id)
+    sync::incoming(&mut *state.db()?, &state.docs_dir, &tree_id)
 }
 
 #[tauri::command(rename_all = "snake_case")]

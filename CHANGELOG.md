@@ -43,9 +43,6 @@ Notes personnelles
 Correction
 - Passer la souris sur une personne ne fait plus bouger ni clignoter le reste de l'arbre ou des lignées.
 
-Correction
-- Passer la souris sur une personne ne fait plus bouger ni clignoter le reste de l'arbre ou des lignées.
-
 ## 0.16.1
 
 Mises à jour réparées sur téléphone

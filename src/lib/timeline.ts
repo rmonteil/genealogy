@@ -1,7 +1,7 @@
 import { parseDate, type ParsedDate } from './dates'
 import { childrenSorted, fullName, orderedParents, partners, unionBetween, type FamilyIndex } from './family'
 import { describeStays, staysOf, TERRITORY_LABEL, type Stay } from './countries'
-import { eventsDuring } from './history'
+import { eventsDuring, type Origin } from './history'
 import type { DocumentRow, UnionKind } from './types'
 
 export type TimelineKind = 'naissance' | 'union' | 'enfant' | 'deces' | 'famille' | 'document' | 'histoire'
@@ -23,8 +23,32 @@ export interface TimelineItem {
   documentId?: string
   /** période : année de fin */
   end?: number
-  /** pays d'un événement historique, quand la vie ne se passe pas entièrement en France */
-  country?: string
+  /** événement historique : d'où il vient */
+  origin?: Origin
+  /** l'origine en toutes lettres : « France », « Monde », « Monde · Italie » (vu d'Italie) */
+  originText?: string
+  /** événement historique secondaire */
+  minor?: boolean
+}
+
+export const originLabel = (o: Origin) => (o === 'monde' ? 'Monde' : o === 'europe' ? 'Europe' : TERRITORY_LABEL[o])
+
+/** Ce que l'on a choisi de voir de l'histoire ; `hidden` : les origines éteintes. */
+export interface HistoryChoice {
+  on: boolean
+  all: boolean
+  hidden: ReadonlySet<Origin>
+}
+
+export function chosenItems(items: TimelineItem[], c: HistoryChoice): TimelineItem[] {
+  return items.filter((i) => !i.origin || (c.on && (c.all || !i.minor) && !c.hidden.has(i.origin)))
+}
+
+/** Origines présentes dans une frise : le monde, l'Europe, puis les pays dans l'ordre de la vie. */
+export function originsOf(items: TimelineItem[]): Origin[] {
+  const found = new Set(items.flatMap((i) => i.origin ?? []))
+  const shared = (['monde', 'europe'] as const).filter((o) => found.has(o))
+  return [...shared, ...[...found].filter((o) => o !== 'monde' && o !== 'europe')]
 }
 
 const unionWord: Record<UnionKind, string> = { mariage: 'Mariage', pacs: 'PACS', union: 'Union', autre: 'Union' }
@@ -112,7 +136,6 @@ export function lifeTimeline(
 
   if (opts.history) {
     const stays = staysBetween(index, personId, items.map((i) => i.year), opts.now)
-    const abroad = describeStays(stays) !== ''
     for (const h of eventsDuring(stays)) {
       const age = birth.year && h.year >= birth.year ? h.year - birth.year : null
       let detail = h.detail
@@ -120,7 +143,7 @@ export function lifeTimeline(
         detail = `${detail ? `${detail} ` : ''}Il avait l’âge d’être mobilisé.`
       }
       items.push({
-        key: `h${h.year}-${h.country ?? 'monde'}-${h.title}`,
+        key: `h${h.year}-${h.origin}-${h.title}`,
         kind: 'histoire',
         year: h.year,
         end: h.end,
@@ -129,7 +152,9 @@ export function lifeTimeline(
         title: h.title,
         detail,
         age,
-        country: abroad && h.country ? TERRITORY_LABEL[h.country] : undefined,
+        origin: h.origin,
+        originText: h.origin === 'monde' && h.country ? `Monde · ${TERRITORY_LABEL[h.country]}` : originLabel(h.origin),
+        minor: h.minor,
       })
     }
   }

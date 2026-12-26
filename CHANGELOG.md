@@ -1,6 +1,6 @@
 # Nouveautés
 
-## Prochaine version
+## 0.16.0
 
 Vos notes personnelles sur tous vos ordinateurs
 - Avec **Google Drive**, elles suivent d'un ordinateur à l'autre, y compris celles déjà écrites. Mettez d'abord l'application à jour partout.

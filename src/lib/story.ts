@@ -126,7 +126,16 @@ export function lifeStory(index: FamilyIndex, personId: string, documents: Docum
   if (family.length) sections.push({ title: 'Sa famille', paragraphs: family })
 
   // ---------- Lieux de vie ----------
-  const homes = (index.homesOf.get(personId) ?? []).map((r) => `${cap(when(r.date) ? `${when(r.date)}, ${il}` : il)} habite ${homeText(r)}.`)
+  // la même adresse deux fois de suite (deux documents) : une seule phrase, « En 1895 et en 1899 »
+  const stays: { where: string; dates: string[] }[] = []
+  for (const r of index.homesOf.get(personId) ?? []) {
+    const last = stays.at(-1)
+    const where = homeText(r)
+    const date = when(r.date)
+    if (last?.where !== where) stays.push({ where, dates: date ? [date] : [] })
+    else if (date && !last.dates.includes(date)) last.dates.push(date)
+  }
+  const homes = stays.map((s) => `${cap(s.dates.length ? `${enumerate(s.dates)}, ${il}` : il)} habite ${s.where}.`)
   if (homes.length) sections.push({ title: f ? 'Où elle a vécu' : p.sex === 'M' ? 'Où il a vécu' : 'Lieux de vie', paragraphs: homes })
 
   // ---------- Dans l'histoire ----------

@@ -511,6 +511,41 @@ button.list-item,
     padding: calc(10 * var(--s)) calc(12 * var(--s));
   }
 
+  /* très gros texte : l'année passe au-dessus de sa carte, sinon les mots sont coupés en deux */
+  .timeline-page,
+  .remarkable-list {
+    container-type: inline-size;
+  }
+
+  @container (max-width: 18rem) {
+    .content .timeline::before {
+      display: none;
+    }
+
+    .content .timeline-item {
+      grid-template-columns: minmax(0, 1fr);
+      gap: calc(4 * var(--s));
+    }
+
+    .content .timeline-year {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 calc(8 * var(--s));
+      text-align: left;
+    }
+  }
+
+  @container (max-width: 14.5rem) {
+    .content .remarkable-head > .list-item {
+      flex-wrap: wrap;
+    }
+
+    .content .remarkable-head .text {
+      flex-basis: 100%;
+    }
+  }
+
   .kin-sentence {
     font: var(--md-title-large);
   }
@@ -550,6 +585,8 @@ button.list-item,
 
   .content .chip-row.filters .chip {
     flex: none;
+    max-width: none;
+    white-space: nowrap;
   }
 
   .report-preview .report-paper {

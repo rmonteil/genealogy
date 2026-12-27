@@ -78,6 +78,21 @@ export interface Highlight {
   text: string
 }
 
+/** Un endroit où une personne a habité (src-tauri/src/residences.rs). */
+export interface Residence {
+  id: string
+  tree_id: string
+  person_id: string
+  /** commune, écrite comme les autres lieux */
+  place: string
+  /** rue et numéro ; vide si on ne connaît que la commune */
+  address: string
+  /** « 1911 », « de 1904 à 1910 » */
+  date: string
+  /** source citée sur la fiche de la même personne ; introuvable = sans source */
+  citation_id: string | null
+}
+
 /** Tout le contenu d'un arbre, chargé en une fois (les arbres familiaux restent petits). */
 export interface TreeData {
   tree: Tree
@@ -88,6 +103,8 @@ export interface TreeData {
   documentPersons: DocumentPerson[]
   /** choix faits à la main ; absents des sites familiaux déjà envoyés */
   highlights?: Highlight[]
+  /** lieux de vie ; absents des sites familiaux déjà envoyés */
+  residences?: Residence[]
 }
 
 // ---------- Espace de travail ----------

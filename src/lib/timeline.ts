@@ -4,7 +4,7 @@ import { describeStays, staysOf, TERRITORY_LABEL, type Stay } from './countries'
 import { eventsDuring, type Origin } from './history'
 import type { DocumentRow, UnionKind } from './types'
 
-export type TimelineKind = 'naissance' | 'union' | 'enfant' | 'deces' | 'famille' | 'document' | 'histoire'
+export type TimelineKind = 'naissance' | 'residence' | 'union' | 'enfant' | 'deces' | 'famille' | 'document' | 'histoire'
 
 export interface TimelineItem {
   key: string
@@ -128,6 +128,9 @@ export function lifeTimeline(
     if (birth.year && dy < birth.year) continue
     if (death.year && dy > death.year) continue
     push('famille', parent.death_date, `Décès de ${word} ${fullName(parent)}`, at(parent.death_place), { otherId: parent.id })
+  }
+  for (const r of index.homesOf.get(personId) ?? []) {
+    push('residence', r.date, r.place ? `Vit à ${r.place}` : 'Lieu de vie', r.address)
   }
   for (const doc of documents) {
     if (doc.doc_date) push('document', doc.doc_date, doc.title || 'Document', doc.description, { documentId: doc.id })

@@ -1,7 +1,7 @@
 import LongText from '../LongText'
 import { formatDate } from '../../lib/dates'
 import { fullName, lifeSpan, orderedParents, partners, siblings, unionBetween, type FamilyIndex } from '../../lib/family'
-import { displayName, eclairs, eventClause, g, period, personStory } from '../../lib/reports'
+import { displayName, eclairs, eventClause, g, homes, period, personStory } from '../../lib/reports'
 import { descendantList, generationName, sosaList, sosaRelation } from '../../lib/sosa'
 import { personTarget } from '../../lib/personShortcuts'
 import { useTree } from '../../lib/TreeContext'
@@ -31,6 +31,7 @@ function Story({ index, person, notes }: { index: FamilyIndex; person: Person; n
       {s.unions.map((u) => (
         <p key={u}>{u}</p>
       ))}
+      {s.homes && <p>{s.homes}</p>}
       {s.death && <p>{s.death}</p>}
       {s.children.length > 0 && (
         <p>
@@ -123,6 +124,7 @@ export function PersonSheets({ personIds, notes, documents }: { personIds: strin
         const docs = documents ? documentsOf(id) : []
         const born = eventClause(p.birth_date, p.birth_place)
         const died = eventClause(p.death_date, p.death_place)
+        const lived = homes(index, id)
         return (
           <section key={id} className="report-sheet">
             <div className="report-sheet-head" {...personTarget(p.id)}>
@@ -150,6 +152,12 @@ export function PersonSheets({ personIds, notes, documents }: { personIds: strin
                   <tr>
                     <th>Profession</th>
                     <td>{p.occupation}</td>
+                  </tr>
+                )}
+                {lived.length > 0 && (
+                  <tr>
+                    <th>{lived.length > 1 ? 'Lieux de vie' : 'Lieu de vie'}</th>
+                    <td>{lived.map((h, i) => <div key={i}>{h}</div>)}</td>
                   </tr>
                 )}
                 {parents.length > 0 && (

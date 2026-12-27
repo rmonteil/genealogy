@@ -9,6 +9,7 @@ import Menu, { type MenuItem } from './Menu'
 import Modal from './Modal'
 import PersonalNotes from './personalNotes'
 import { usePersonActions, usePersonShortcuts } from './PersonMenu'
+import PersonHomes from './residences'
 import { PersonSources, useProbable } from './sources'
 import { useChanged } from '../lib/dialogs'
 import { PROBABLE_HELP } from '../lib/proof'
@@ -196,6 +197,8 @@ export default function PersonDetails({ person, children }: { person: Person; ch
             </div>
           </div>
         </header>
+
+        <PersonHomes key={person.id} person={person} />
 
         {person.notes && (
           <section>

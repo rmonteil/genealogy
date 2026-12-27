@@ -168,6 +168,7 @@ fn restrict(site: &mut SiteData, ids: &HashSet<String>) {
     t.unions.retain(|u| ids.contains(&u.person1_id) && ids.contains(&u.person2_id));
     t.document_persons.retain(|l| ids.contains(&l.person_id));
     t.highlights.retain(|h| ids.contains(&h.person_id));
+    t.residences.retain(|r| ids.contains(&r.person_id));
     site.sources.citations.retain(|c| ids.contains(&c.person_id));
     let cited: HashSet<&str> = site.sources.citations.iter().map(|c| c.source_id.as_str()).collect();
     site.sources.sources.retain(|s| cited.contains(s.id.as_str()));
@@ -194,6 +195,9 @@ fn strip(site: &mut SiteData, opts: &BranchOptions) {
     if opts.remove_testimony {
         let gone: HashSet<String> = site.sources.sources.iter().filter(|s| s.kind == TESTIMONY).map(|s| s.id.clone()).collect();
         site.sources.sources.retain(|s| !gone.contains(&s.id));
+        // un lieu de vie connu seulement par un témoignage part avec lui
+        let told: HashSet<&str> = site.sources.citations.iter().filter(|c| gone.contains(&c.source_id)).map(|c| c.id.as_str()).collect();
+        site.tree.residences.retain(|r| r.citation_id.as_deref().map_or(true, |c| !told.contains(c)));
         site.sources.citations.retain(|c| !gone.contains(&c.source_id));
     }
 }

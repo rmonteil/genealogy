@@ -111,6 +111,23 @@ pub fn to_gedcom(s: &str) -> String {
             }
         }
     }
+    // périodes (lieux de vie)
+    if let Some((a, b)) = lower.strip_prefix("de ").and_then(|r| r.split_once(" à ")) {
+        if let (Some(a), Some(b)) = (exact_to_gedcom(a), exact_to_gedcom(b)) {
+            return format!("FROM {a} TO {b}");
+        }
+    }
+    if let Some((a, b)) = lower.split_once('-') {
+        if let (Some(a), Some(b)) = (exact_to_gedcom(a), exact_to_gedcom(b)) {
+            return format!("FROM {a} TO {b}");
+        }
+    }
+    if let Some(a) = lower.strip_prefix("depuis ").and_then(exact_to_gedcom) {
+        return format!("FROM {a}");
+    }
+    if let Some(b) = lower.strip_prefix("jusqu’en ").or(lower.strip_prefix("jusqu'en ")).and_then(exact_to_gedcom) {
+        return format!("TO {b}");
+    }
     format!("({})", s.replace(['(', ')'], ""))
 }
 
@@ -159,6 +176,25 @@ pub fn from_gedcom(s: &str) -> String {
             }
         }
     }
+    if head.eq_ignore_ascii_case("FROM") {
+        match rest.split_once(" TO ") {
+            Some((a, b)) => {
+                if let (Some(a), Some(b)) = (exact_from_gedcom(a), exact_from_gedcom(b)) {
+                    return format!("de {a} à {b}");
+                }
+            }
+            None => {
+                if let Some(a) = exact_from_gedcom(rest) {
+                    return format!("depuis {a}");
+                }
+            }
+        }
+    }
+    if head.eq_ignore_ascii_case("TO") {
+        if let Some(b) = exact_from_gedcom(rest) {
+            return format!("jusqu’en {b}");
+        }
+    }
     s.to_string()
 }
 
@@ -185,6 +221,15 @@ mod tests {
         assert_eq!(from_gedcom("AUG 1914"), "août 1914");
         assert_eq!(from_gedcom("BET 1850 AND 1855"), "entre 1850 et 1855");
         assert_eq!(from_gedcom("(pendant la guerre)"), "pendant la guerre");
-        assert_eq!(from_gedcom("FROM 1900 TO 1910"), "FROM 1900 TO 1910");
+    }
+
+    #[test]
+    fn periodes() {
+        for (fr, ged) in [("de 1900 à 1910", "FROM 1900 TO 1910"), ("depuis 1898", "FROM 1898"), ("jusqu’en 1917", "TO 1917"), ("de mars 1904 à 1910", "FROM MAR 1904 TO 1910")] {
+            assert_eq!(to_gedcom(fr), ged);
+            assert_eq!(from_gedcom(ged), fr);
+        }
+        assert_eq!(to_gedcom("1904-1910"), "FROM 1904 TO 1910");
+        assert_eq!(to_gedcom("de passage à Paris"), "(de passage à Paris)");
     }
 }

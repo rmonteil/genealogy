@@ -1,18 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { birthYears } from './birthYears'
-import { factsOf } from './cardFacts'
+import { factLead, factsOf } from './cardFacts'
 import { buildIndex } from './family'
 import { CARD_H, CARD_W, computeLayout, heightOfNode, type TreeLayout } from './layout'
 import { person } from './test-helpers'
 import { computeTimeLayout } from './timeLayout'
-import type { Union } from './types'
+import type { Residence, Union } from './types'
 
 const link = (parent_id: string, child_id: string) => ({ tree_id: 't', parent_id, child_id })
 const union = (a: string, b: string, place: string, kind: Union['kind'] = 'mariage'): Union => ({
   id: `${a}-${b}-${place}`, tree_id: 't', person1_id: a, person2_id: b, kind, date: '', place, ended: false,
 })
+const home = (id: string, place: string, address = '', date = ''): Residence => ({ id, tree_id: 't', person_id: 'A', place, address, date, citation_id: null })
 const both = { places: true, trades: true }
-const written = (facts: ReturnType<typeof factsOf>) => facts.map((f) => `${f.label} : ${f.text.replaceAll('\u00a0', ' ')}`)
+const written = (facts: ReturnType<typeof factsOf>) => facts.map((f) => `${factLead(f)} ${f.text}`.replaceAll('\u00a0', ' '))
 
 describe('factsOf', () => {
   const persons = [
@@ -26,7 +27,7 @@ describe('factsOf', () => {
 
   it('réunit les événements d’un même lieu, et n’écrit que les autres lieux des enfants', () => {
     expect(written(factsOf(index, persons[0], both))).toEqual([
-      'Naissance et décès : Figeac (Lot)', 'Mariage : Camburat (Lot)', 'Enfants : Cardaillac (Lot)', 'Métier : Cultivateur',
+      'Naissance et décès : Figeac (Lot)', 'Mariage : Camburat (Lot)', 'Enfants nés à Cardaillac (Lot)', 'Métier : Cultivateur',
     ])
   })
   it('garde les deux interrupteurs indépendants, et rien quand rien n’est connu', () => {
@@ -37,7 +38,22 @@ describe('factsOf', () => {
   it('compte les lieux d’enfants en trop au lieu de les écrire', () => {
     const kids = ['K1', 'K2', 'K3', 'K4', 'K5'].map((k, i) => person(k, 'F', String(1800 + i), '', { birth_place: `Lieu ${i}` }))
     const i = buildIndex({ persons: [persons[1], ...kids], parentLinks: kids.map((k) => link('B', k.id)), unions: [] })
-    expect(written(factsOf(i, persons[1], both))).toEqual(['Enfants : Lieu 0 ; Lieu 1 ; Lieu 2 ; et 2 autres lieux'])
+    expect(written(factsOf(i, persons[1], both))).toEqual(['Enfants nés à Lieu 0 ; Lieu 1 ; Lieu 2 ; et 2 autres lieux'])
+  })
+  it('accorde la ligne d’un seul enfant', () => {
+    const kid = person('K', 'F', '1830', '', { birth_place: 'Hayange (Moselle)' })
+    const i = buildIndex({ persons: [persons[1], kid], parentLinks: [link('B', 'K')], unions: [] })
+    expect(written(factsOf(i, persons[1], both))).toEqual(['Enfant née à Hayange (Moselle)'])
+  })
+  const lived = (residences: Residence[]) =>
+    written(factsOf(buildIndex({ persons, parentLinks: [link('A', 'C')], unions: [], residences }), persons[0], { places: true, trades: false }))
+  it('écrit l’adresse d’un seul lieu de vie, qui remplace les lieux de naissance des enfants', () => {
+    expect(lived([home('1', 'Paris', '5 rue Blanche', '1911')])).toEqual(['Naissance et décès : Figeac (Lot)', 'Lieu de vie : 5 rue Blanche, Paris (1911)'])
+  })
+  it('résume plusieurs lieux de vie par commune, sans répéter celle de sa naissance', () => {
+    expect(lived([home('1', 'Paris', '5 rue Blanche', '1911'), home('2', 'paris', 'rue Mansart', '1912'), home('3', 'Figeac (Lot)', '', '1890')])).toEqual([
+      'Naissance, décès et lieu de vie : Figeac (Lot)', 'Lieu de vie : Paris (2 adresses)',
+    ])
   })
 })
 

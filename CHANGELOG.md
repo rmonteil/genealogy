@@ -1,5 +1,16 @@
 # Nouveautés
 
+## À venir
+
+Les lieux de vie
+- Sur chaque fiche, **Lieux de vie** garde tous les endroits où la personne a habité : la commune, l'adresse si vous la connaissez, la date
+  ou la période, et la source.
+- Ils apparaissent aussi sur les cartes de l'arbre (**Affichage**, puis les lieux), sur la carte, dans la frise, l'histoire de vie et les
+  impressions. Ils sont dans la sauvegarde et dans le fichier GEDCOM.
+- Dans un envoi ou un site, ceux des personnes vivantes sont retirés, ainsi que les adresses de moins de 100 ans.
+- Sur les cartes de l'arbre, « Enfants : Hayange » devient **« Enfants nés à Hayange »**.
+- Si vous utilisez plusieurs ordinateurs, mettez-les **tous** à jour : une version plus ancienne ne sait pas recevoir les lieux de vie.
+
 ## 0.18.0
 
 Qui a pu connaître qui

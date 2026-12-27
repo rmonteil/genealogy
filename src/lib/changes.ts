@@ -4,7 +4,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { fullName } from './family'
 import { reasonLabel } from './highlights'
-import type { PersonInput, TreeData, UnionKind } from './types'
+import type { PersonInput, Residence, TreeData, UnionKind } from './types'
 
 /** Une ligne de la base modifiée : `before` absent pour un ajout, `after` absent pour une suppression. */
 export interface RowChange {
@@ -60,6 +60,9 @@ export type Op =
   | { op: 'rename_tree'; name: string }
   | { op: 'set_highlight'; person_id: string; reason: string; hidden?: boolean; text?: string }
   | { op: 'remove_highlight'; person_id: string; reason: string }
+  | { op: 'add_residence'; residence: Omit<Residence, 'id' | 'tree_id'> & { id?: string } }
+  | { op: 'update_residence'; id: string; values: Partial<Pick<Residence, 'place' | 'address' | 'date' | 'citation_id'>> }
+  | { op: 'remove_residence'; id: string }
   | { op: 'set_personal_note'; person_id: string; text: string }
 
 export interface Applied {
@@ -176,6 +179,8 @@ const FIELD_LABELS: Record<string, string> = {
   ai_reading: 'Lecture de l’acte',
   source_id: 'Source',
   reason: 'Raison',
+  address: 'Adresse',
+  citation_id: 'Source',
 }
 
 /** Colonnes techniques jamais montrées. */
@@ -195,6 +200,7 @@ function namer(rows: RowChange[], data?: TreeData) {
   const persons = new Map<string, string>()
   const docs = new Map<string, string>()
   const sources = new Map<string, string>()
+  const cited = new Map<string, unknown>()
   for (const p of data?.persons ?? []) persons.set(p.id, fullName(p))
   for (const d of data?.documents ?? []) docs.set(d.id, d.title || 'Sans titre')
   const leads = new Map<string, string>()
@@ -206,12 +212,15 @@ function namer(rows: RowChange[], data?: TreeData) {
       if (!persons.has(String(v.id)) || r.after) persons.set(String(v.id), n || 'Sans nom')
     }
     if (r.tbl === 'documents') docs.set(String(v.id), String(v.title || 'Sans titre'))
+    if (r.tbl === 'citations') cited.set(String(v.id), v.source_id)
     if (r.tbl === 'sources') sources.set(String(v.id), String(v.title || 'Sans titre'))
   }
   return {
     lead: (id: unknown) => (id ? leads.get(String(id)) || 'Oui' : ''),
     person: (id: unknown) => (id ? (persons.get(String(id)) ?? 'une personne') : ''),
     doc: (id: unknown) => (id ? (docs.get(String(id)) ?? 'un document') : ''),
+    // les sources ne sont pas dans TreeData : leur titre n'est connu que si le lot y touche
+    citation: (id: unknown) => (id ? (sources.get(String(cited.get(String(id)))) ?? 'une source de sa fiche') : ''),
     source: (id: unknown) => (id ? (sources.get(String(id)) ?? 'une source') : ''),
   }
 }
@@ -223,6 +232,7 @@ function formatValue(field: string, v: unknown, n: ReturnType<typeof namer>): st
   if (field === 'root_person_id' || field === 'person_id' || field === 'person1_id' || field === 'person2_id') return n.person(v)
   if (field === 'photo_document_id' || field === 'document_id') return n.doc(v)
   if (field === 'source_id') return n.source(v)
+  if (field === 'citation_id') return n.citation(v)
   if (field === 'quality') return QUALITY_LABELS[String(v)] ?? String(v)
   if (field === 'ai_reading') return AI_LABELS[String(v)] ?? String(v)
   if (field === 'status') return STATUS_LABELS[String(v)] ?? String(v)
@@ -336,6 +346,12 @@ function describeRow(r: RowChange, n: ReturnType<typeof namer>): Omit<ChangeLine
         fields: text && text !== before ? [{ label: 'Pourquoi', before, after: text }] : [],
       }
     }
+    case 'residences': {
+      const who = n.person(v.person_id)
+      const where = [v.address, v.place].filter(Boolean).join(', ')
+      const title = add ? `Lieu de vie de ${who} : ${where}${v.date ? ` (${v.date})` : ''}` : del ? `Lieu de vie retiré : ${who}, ${where}` : `Lieu de vie de ${who}`
+      return { kind, title, fields: add || del ? [] : fieldsOf(r, n, ['person_id']) }
+    }
     case 'personal_notes': {
       const who = n.person(v.person_id)
       const [before, after] = [String(r.before?.text ?? ''), String(r.after?.text ?? '')]
@@ -366,6 +382,7 @@ const GROUP_TEXT: Record<string, Partial<Record<ChangeLine['kind'], [string, str
   sources: { add: ['nouvelle source', 'nouvelles sources'], edit: ['source modifiée', 'sources modifiées'], remove: ['source supprimée', 'sources supprimées'] },
   citations: { add: ['source citée sur une fiche', 'sources citées sur les fiches'], edit: ['citation modifiée', 'citations modifiées'], remove: ['citation retirée', 'citations retirées'] },
   highlights: { add: ['personne remarquable', 'personnes remarquables'], edit: ['personne remarquable modifiée', 'personnes remarquables modifiées'], remove: ['personne remarquable retirée', 'personnes remarquables retirées'] },
+  residences: { add: ['lieu de vie', 'lieux de vie'], edit: ['lieu de vie modifié', 'lieux de vie modifiés'], remove: ['lieu de vie retiré', 'lieux de vie retirés'] },
   personal_notes: { add: ['note personnelle', 'notes personnelles'], edit: ['note personnelle modifiée', 'notes personnelles modifiées'], remove: ['note personnelle effacée', 'notes personnelles effacées'] },
   hypotheses: { add: ['nouvelle question à résoudre', 'nouvelles questions à résoudre'], edit: ['question modifiée', 'questions modifiées'], remove: ['question supprimée', 'questions supprimées'] },
   hypothesis_candidates: { add: ['nouvelle piste', 'nouvelles pistes'], edit: ['piste modifiée', 'pistes modifiées'], remove: ['piste retirée', 'pistes retirées'] },

@@ -147,6 +147,7 @@ pub fn init(conn: &Connection) -> Res<()> {
     crate::reading::init(conn)?;
     crate::research::init(conn)?;
     crate::highlights::init(conn)?;
+    crate::residences::init(conn)?;
     crate::identity::init(conn)?;
     crate::personal_notes::init(conn)?;
     // en dernier : l'historique suit les tables créées ci-dessus
@@ -288,6 +289,9 @@ pub struct TreeData {
     /// personnes remarquables choisies à la main ; absentes des anciennes sauvegardes
     #[serde(default)]
     pub highlights: Vec<crate::highlights::Highlight>,
+    /// lieux de vie ; absents des anciennes sauvegardes
+    #[serde(default)]
+    pub residences: Vec<crate::residences::Residence>,
 }
 
 fn tree_from(r: &Row) -> rusqlite::Result<Tree> {
@@ -447,6 +451,7 @@ pub fn load_tree(conn: &Connection, tree_id: &str) -> Res<TreeData> {
             })
         })?,
         highlights: all(conn, "select * from highlights where tree_id = ?1", tree_id, crate::highlights::from_row)?,
+        residences: crate::residences::load(conn, tree_id)?,
     })
 }
 

@@ -19,6 +19,7 @@ mod leads;
 mod online;
 mod reading;
 mod research;
+mod residences;
 mod history;
 mod placement;
 mod places;

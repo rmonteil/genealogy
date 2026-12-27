@@ -23,7 +23,7 @@ export interface ParsedDate {
   /** 1 à 12 */
   month: number | null
   day: number | null
-  /** « vers », « avant », « après », « entre »… */
+  /** « vers », « avant », « entre »…, ou une période (« de 1904 à 1910 », « depuis 1898 ») */
   approx: boolean
 }
 
@@ -42,7 +42,7 @@ export function parseDate(raw: string): ParsedDate {
   const s = raw.trim()
   const empty: ParsedDate = { year: null, month: null, day: null, approx: false }
   if (!s) return empty
-  const approx = /\b(vers|env|environ|avant|apres|après|entre|ca|circa|av|ap)\b|~|\?/i.test(s)
+  const approx = /\b(vers|env|environ|avant|apres|après|entre|ca|circa|av|ap|depuis|jusqu)\b|~|\?/i.test(s) || /\d{4}\D+\d{4}/.test(s)
   // 12/03/1921, 12-03-1921, 12.03.1921
   let m = s.match(/\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b/)
   if (m && valid(+m[1], +m[2])) return { year: +m[3], month: +m[2], day: +m[1], approx }

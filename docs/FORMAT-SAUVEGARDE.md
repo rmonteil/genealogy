@@ -118,6 +118,12 @@ Tous les champs sont facultatifs sauf `id` ; un champ absent vaut sa valeur vide
   `hidden` à `true` = ne pas montrer, même si l’application repère cette personne ; `text` vide = la phrase trouvée sur la fiche.
   Les personnes repérées automatiquement n’y sont pas. Mise à jour d’un arbre : un choix déjà fait dans l’arbre est gardé.
 
+- `residences` (facultatif, absent des anciennes sauvegardes) : lieux de vie, autant que voulu par personne :
+  `{ "id": "…", "tree_id": "t1", "person_id": "p1", "place": "Paris", "address": "12 rue Blanche", "date": "de 1904 à 1910", "citation_id": null }`.
+  `place` est la commune, écrite comme les autres lieux ; `address` et `date` peuvent être vides. `date` accepte aussi `de 1904 à 1910`,
+  `depuis 1904` et `jusqu’en 1910`. `citation_id` : la citation (`sources.citations`) de la même personne qui le prouve, ou `null`.
+  Mise à jour d’un arbre : un lieu est reconnu à son `id`, sinon à sa commune, sa date et son adresse ; ce qui manque est complété. Garder
+  le même `id` (UUID) d’une sauvegarde à l’autre.
 - `personal_notes` (facultatif, à côté de `data`, depuis la 0.14.0) : notes personnelles de l’utilisateur,
   `[{ "person_id": "p1", "text": "…" }]`. Seulement dans `arbre.json` de la sauvegarde complète : jamais dans `arbre.ged`, ni dans la
   sauvegarde `.zip` d’une branche. Mise à jour d’un arbre : les lignes qui manquent sont ajoutées à la suite ; rien n’est effacé ni remplacé,
@@ -212,5 +218,6 @@ Correspondances propres à l’application, en plus des balises habituelles (`NA
 | Nom de naissance / d’usage | premier `NAME` = naissance, second `NAME` avec `2 TYPE married` | idem |
 | PACS, union libre | `1 EVEN` + `2 TYPE PACS` / `Union` dans la famille | idem |
 | Sources | `0 @S1@ SOUR` : `1 TITL`, `1 REPO @R1@` + `2 CALN` (cote), `1 WWW`, `1 _TYPE` (type de source), `1 NOTE` ; dépôts `0 @R1@ REPO` + `1 NAME` | idem ; `ABBR` si pas de `TITL` ; une source écrite en clair (`1 SOUR texte`) devient une source |
+| Lieux de vie | `1 RESI` sous l'individu, avec `DATE` (`FROM … TO …` pour une période), `PLAC` (commune), `ADDR` (adresse) et `SOUR` | idem ; `ADR1`, `CITY` et `CTRY` sont lus quand `ADDR` ou `PLAC` manque |
 | Citations | `2 SOUR @S1@` sous `BIRT` / `DEAT`, sinon `1 SOUR @S1@` sous l'individu avec `2 EVEN` ; `PAGE`, `DATA` + `TEXT` (extrait), `QUAY` (3 acte original, 2 copie, 1 arbre ou témoignage, 0 supposition) ; image de l'acte en `OBJE` dans la sauvegarde `.zip` | idem, plus `SOUR` sous `CHR`, `BAPM`, `BURI`, `CENS` et sous le `MARR` d'une famille (cité pour les deux conjoints) |
 | Documents (sauvegarde `.zip` seulement) | `1 OBJE` + `2 FILE documents/…` | non relus (le `.zip` passe par `arbre.json`) |

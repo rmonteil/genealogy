@@ -113,6 +113,7 @@ pub fn merge_persons(conn: &Connection, keep: &str, drop: &str, values: &Map<Str
          select tree_id, ?1, reason, hidden, text from highlights where person_id = ?2",
     )?;
     exec("delete from highlights where person_id = ?2")?;
+    crate::residences::merge(conn, &tree, keep, drop)?;
     // notes personnelles : celles des deux fiches, à la suite
     let notes = crate::personal_notes::get(conn, drop)?;
     crate::personal_notes::complete(conn, &tree, keep, &notes)?;

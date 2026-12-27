@@ -78,8 +78,12 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
 - **Pistes** (`src/components/leads.tsx`) : personnes possibles, jamais dans `TreeData`, donc jamais comptées. Pointillé rond et teinte
   `tertiary` avec l'étiquette « Piste » ; les tirets et l'étiquette « Probable » restent réservés aux personnes de l'arbre.
 - **Lieux et métiers sur les cartes** (`src/lib/cardFacts.ts`) : éteints par défaut, écrits comme sur la fiche, jamais coupés. La carte
-  grandit (`cardHeight`, `LayoutNode.h`) : dans l'arbre à l'écran, utiliser `heightOfNode(n)` et non `CARD_H`. Il n'y a pas de champ
-  « résidence » : la ligne « Enfants » dit où les enfants sont nés, sans affirmer que la personne y habitait.
+  grandit (`cardHeight`, `LayoutNode.h`) : dans l'arbre à l'écran, utiliser `heightOfNode(n)` et non `CARD_H`. Un seul lieu
+  de vie : adresse, commune et date ; plusieurs : les communes seulement, la fiche donne le détail. Sans lieu de vie connu, la ligne
+  « Enfants nés à… » donne un indice, sans affirmer que la personne y habitait.
+- **Lieux de vie** (`src/components/residences.tsx`, `index.homesOf`) : liste de la fiche, par date, les non datés à la fin. Commune et
+  adresse sont deux champs : la carte et la recherche de position n'utilisent que la commune. La source se choisit parmi celles déjà
+  citées sur la fiche ; sans source, la ligne le dit. On n'écrit jamais un lieu de vie déduit d'une naissance ou d'un mariage.
 - **Ce que montre l'arbre** (`?vue=`, « Qui voir dans l'arbre » dans le panneau) : ancêtres et descendants (par défaut), `cousins`, `complet`.
   Les deux dernières viennent de `familyLayout.ts` et ont un bandeau avec « Quitter cette vue ». Dans l'arbre complet, le dessin
   part toujours de la personne principale et ne change pas quand on choisit quelqu'un : on s'y repère comme sur une affiche. Vu de

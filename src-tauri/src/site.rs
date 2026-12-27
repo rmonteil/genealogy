@@ -14,6 +14,7 @@
 use crate::db::{self, err, Person, Res, TreeData};
 use crate::places::{self, Place};
 use crate::reading::Reading;
+use crate::residences::Residence;
 use crate::sources::{self, Sources};
 use crate::storage;
 use rusqlite::Connection;
@@ -87,6 +88,14 @@ pub(crate) fn year_of(date: &str) -> Option<i64> {
     })
 }
 
+/// Dernière année écrite : « de 1904 à 1910 » → 1910. « depuis 1904 » n'a pas de fin : aucune.
+fn last_year_of(date: &str) -> Option<i64> {
+    if date.trim().to_lowercase().starts_with("depuis") || date.trim().to_lowercase().starts_with("après") {
+        return None;
+    }
+    date.split(|c: char| !c.is_ascii_digit()).filter(|w| w.len() == 4).filter_map(|w| w.parse().ok()).max()
+}
+
 /// Personne probablement vivante : pas décédée, et née il y a moins de 100 ans ou date inconnue.
 /// Sans date de naissance, on se fie aux enfants (un enfant né il y a plus de 100 ans → décédée).
 pub fn is_probably_living(p: &Person, data: &TreeData, this_year: i64) -> bool {
@@ -107,6 +116,18 @@ pub fn is_probably_living(p: &Person, data: &TreeData, this_year: i64) -> bool {
 
 pub fn current_year() -> i64 {
     db::now()[..4].parse().unwrap_or(2026)
+}
+
+/// Lieu de vie d'une personne décédée. Un proche y habite peut-être encore : si l'adresse a moins de
+/// cent ans, ou si rien ne dit de quand elle date, on ne garde que la commune.
+fn shown_residence(r: &Residence, data: &TreeData, opts: SiteOptions, this_year: i64) -> Option<Residence> {
+    let mut r = r.clone();
+    let death = || data.persons.iter().find(|p| p.id == r.person_id).and_then(|p| year_of(&p.death_date));
+    let old = last_year_of(&r.date).or_else(death).is_some_and(|y| this_year - y >= LIVING_MAX_AGE);
+    if opts.living != Living::Tout && !old {
+        r.address.clear();
+    }
+    (!r.place.is_empty() || !r.address.is_empty()).then_some(r)
 }
 
 /// Ne garde que ce qui peut sortir de l'ordinateur (site familial, branche envoyée).
@@ -217,6 +238,7 @@ pub(crate) fn protect(data: &TreeData, all_sources: &Sources, all_readings: &[Re
             documents,
             // une phrase sur une personne vivante ne sort pas de l'ordinateur
             highlights: data.highlights.iter().filter(|h| !private.contains(h.person_id.as_str())).cloned().collect(),
+            residences: data.residences.iter().filter(|r| !private.contains(r.person_id.as_str())).filter_map(|r| shown_residence(r, data, opts, this_year)).collect(),
         },
         sources: Sources {
             sources: kept_sources,
@@ -232,7 +254,7 @@ pub(crate) fn protect(data: &TreeData, all_sources: &Sources, all_readings: &[Re
     }
 }
 
-/// Lieux cités dans le site (naissances, décès, unions), pour la carte.
+/// Lieux cités dans le site (naissances, décès, unions, lieux de vie), pour la carte.
 fn place_names(site: &SiteData) -> Vec<String> {
     let t = &site.tree;
     let names: BTreeSet<&str> = t
@@ -240,6 +262,7 @@ fn place_names(site: &SiteData) -> Vec<String> {
         .iter()
         .flat_map(|p| [p.birth_place.as_str(), p.death_place.as_str()])
         .chain(t.unions.iter().map(|u| u.place.as_str()))
+        .chain(t.residences.iter().map(|r| r.place.as_str()))
         .map(str::trim)
         .filter(|n| !n.is_empty())
         .collect();
@@ -424,6 +447,7 @@ mod tests {
                 },
             ],
             highlights: vec![],
+            residences: vec![],
             document_persons: vec![
                 DocumentPerson {
                     tree_id: "t".into(),

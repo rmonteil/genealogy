@@ -85,6 +85,8 @@ pub struct Summary {
     pub readings: usize,
     /// personnes remarquables choisies à la main
     pub highlights: usize,
+    /// lieux de vie ajoutés
+    pub residences: usize,
     /// personnes dont les notes personnelles sont complétées
     pub personal_notes: usize,
     /// pistes à vérifier (leads.rs)
@@ -114,6 +116,7 @@ fn read_incoming(path: &Path) -> Res<Incoming> {
                 documents: vec![],
                 document_persons: vec![],
                 highlights: g.highlights,
+                residences: g.residences,
             },
             sources: Sources { sources: g.sources, citations: g.citations },
             readings: vec![],
@@ -1089,13 +1092,16 @@ fn apply(
         .iter()
         .map(|c| (ckey(first_of.get(c.source_id.as_str()).copied().unwrap_or(&c.source_id), &c.person_id, &c.event, &c.page), c))
         .collect();
-    let mut seen: HashSet<String> = HashSet::new();
+    // citations de la sauvegarde → celles de l'arbre, pour les lieux de vie
+    let mut cid: HashMap<String, String> = HashMap::new();
+    let mut seen: HashMap<String, String> = HashMap::new();
     for c in &inc.sources.citations {
         let (Some(src), Some(per)) = (sid.get(&c.source_id), pid.get(&c.person_id)) else { continue };
         let event = if sources::EVENTS.contains(&c.event.as_str()) { c.event.clone() } else { "general".into() };
         let k = ckey(src, per, &event, &c.page);
         let doc = c.document_id.as_ref().and_then(|d| did.get(d)).cloned();
         if let Some(l) = local_cits.get(&k) {
+            cid.insert(c.id.clone(), l.id.clone());
             let mut v = Map::new();
             changed(&mut v, "extract", &l.extract, &c.extract);
             if l.document_id.is_none() {
@@ -1108,15 +1114,19 @@ fn apply(
             }
             continue;
         }
-        if !seen.insert(k) {
+        if let Some(id) = seen.get(&k) {
+            cid.insert(c.id.clone(), id.clone());
             continue;
         }
+        let id = new_id();
+        seen.insert(k, id.clone());
+        cid.insert(c.id.clone(), id.clone());
         let quality = if sources::QUALITIES.contains(&c.quality.as_str()) { c.quality.clone() } else { "copie".into() };
         let ai_reading = if sources::AI_READINGS.contains(&c.ai_reading.as_str()) { c.ai_reading.clone() } else { "a-verifier".into() };
         sources::insert_citation(
             conn,
             &Citation {
-                id: new_id(),
+                id,
                 tree_id: tree_id.into(),
                 source_id: src.clone(),
                 person_id: per.clone(),
@@ -1130,6 +1140,9 @@ fn apply(
         )?;
         s.citations += 1;
     }
+
+    // lieux de vie : après les citations, qu'ils désignent
+    s.residences = crate::residences::import_into(conn, tree_id, &inc.data.residences, &pid, &cid, replace, &mut s.differences)?;
 
     // 8. lectures d'actes
     for r in &inc.readings {

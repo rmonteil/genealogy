@@ -163,7 +163,7 @@ export default function BranchPage() {
           <>
             <fieldset className="quality-picker">
               <legend className="section-title">À retirer du fichier</legend>
-              {check('details', removal.details, 'Les détails des personnes vivantes', 'dates, lieux, métier, notes, photos, et les documents qui les concernent.')}
+              {check('details', removal.details, 'Les détails des personnes vivantes', 'dates, lieux, adresses, métier, notes, photos, et les documents qui les concernent. Les adresses de moins de 100 ans des autres personnes sont retirées aussi : un proche y habite peut-être encore.')}
               {removal.details && format !== 'zip' &&
                 check('names', hidesNames(removal, format), 'Leur nom aussi', 'elles deviennent « Personne vivante ». Conseillé si le fichier va sur un site public comme Geneanet.')}
               {check('notes', removal.notes, 'Les notes', '« Son histoire », les notes des sources et les phrases des personnes remarquables. Elles peuvent parler de personnes vivantes.')}

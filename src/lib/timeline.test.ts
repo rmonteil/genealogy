@@ -28,6 +28,12 @@ describe('lifeTimeline', () => {
     expect(war.detail).toContain('mobilisé')
     expect(items.some((i) => i.year < 1863)).toBe(false)
   })
+  it('montre les lieux de vie datés', () => {
+    const home = (id: string, date: string) => ({ id, tree_id: 't', person_id: 'jean', place: 'Paris', address: '5 rue Blanche', date, citation_id: null })
+    const lived = buildIndex({ persons, parentLinks: [], unions: [], residences: [home('1', 'de 1912 à 1920'), home('2', '')] })
+    const items = lifeTimeline(lived, 'jean', [], { history: false }).filter((i) => i.kind === 'residence')
+    expect(items.map((i) => [i.year, i.title, i.detail])).toEqual([[1912, 'Vit à Paris', '5 rue Blanche']])
+  })
   it('sans l’histoire', () => {
     expect(lifeTimeline(index, 'jean', [], { history: false }).every((i) => i.kind !== 'histoire')).toBe(true)
   })

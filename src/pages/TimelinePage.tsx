@@ -18,6 +18,7 @@ import '../styles/frise.css'
 
 const icons: Record<TimelineKind, IconName> = {
   naissance: 'baby',
+  residence: 'home',
   union: 'favorite',
   enfant: 'baby',
   deces: 'deceased',

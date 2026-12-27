@@ -134,6 +134,7 @@ export function restrictTree(data: TreeData, ids: ReadonlySet<string>): TreeData
     persons: data.persons.filter((p) => ids.has(p.id)),
     parentLinks: data.parentLinks.filter((l) => ids.has(l.parent_id) && ids.has(l.child_id)),
     unions: data.unions.filter((u) => ids.has(u.person1_id) || ids.has(u.person2_id)),
+    residences: data.residences?.filter((r) => ids.has(r.person_id)),
     documents: data.documents.filter((d) => docs.has(d.id)),
     documentPersons,
   }

@@ -1,14 +1,16 @@
-// Lieux de l'arbre pour la carte : naissances, mariages et décès regroupés par lieu.
+// Lieux de l'arbre pour la carte : naissances, mariages, lieux de vie et décès regroupés par lieu.
 import { yearOf, type FamilyIndex } from './family'
 import type { TreeData } from './types'
 
-export type EventKind = 'naissance' | 'mariage' | 'deces'
+export type EventKind = 'naissance' | 'mariage' | 'residence' | 'deces'
 
 export interface PlaceEvent {
   kind: EventKind
   date: string
   /** une personne (naissance, décès) ou les deux conjoints (mariage) */
   personIds: string[]
+  /** lieu de vie : l'adresse, si on la connaît (la carte ne montre que la commune) */
+  address?: string
 }
 
 export interface PlaceGroup {
@@ -21,6 +23,7 @@ export interface PlaceGroup {
 export const EVENT_LABEL: Record<EventKind, string> = {
   naissance: 'Naissance',
   mariage: 'Mariage',
+  residence: 'Lieu de vie',
   deces: 'Décès',
 }
 
@@ -37,7 +40,7 @@ export function placeKey(name: string): string {
 }
 
 /** Regroupe les événements de l'arbre par lieu, dans l'ordre chronologique. */
-export function placeGroups(data: Pick<TreeData, 'persons' | 'unions'>, onlyIds?: Set<string>): PlaceGroup[] {
+export function placeGroups(data: Pick<TreeData, 'persons' | 'unions' | 'residences'>, onlyIds?: Set<string>): PlaceGroup[] {
   const groups = new Map<string, PlaceGroup>()
   // orthographes rencontrées pour chaque lieu, avec leur nombre
   const spellings = new Map<string, Map<string, number>>()
@@ -60,6 +63,10 @@ export function placeGroups(data: Pick<TreeData, 'persons' | 'unions'>, onlyIds?
   for (const u of data.unions) {
     if (onlyIds && !onlyIds.has(u.person1_id) && !onlyIds.has(u.person2_id)) continue
     add(u.place, { kind: 'mariage', date: u.date, personIds: [u.person1_id, u.person2_id] })
+  }
+  for (const r of data.residences ?? []) {
+    if (onlyIds && !onlyIds.has(r.person_id)) continue
+    add(r.place, { kind: 'residence', date: r.date, personIds: [r.person_id], address: r.address })
   }
   for (const g of groups.values()) {
     // à égalité, la première orthographe rencontrée reste

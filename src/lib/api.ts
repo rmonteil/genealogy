@@ -281,6 +281,8 @@ export interface UpdateSummary {
   citations: number
   readings: number
   highlights: number
+  /** lieux de vie ajoutés */
+  residences: number
   /** personnes dont les notes personnelles sont complétées */
   personal_notes: number
   /** pistes à vérifier */

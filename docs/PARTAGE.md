@@ -50,6 +50,9 @@ hébergement de pages statiques si on veut une adresse web (c'est alors à l'uti
 
 ### Personnes vivantes
 
+Les lieux de vie d'une personne vivante sont retirés avec ses détails. Pour les autres, une adresse de moins de 100 ans ou non datée est
+retirée aussi (quelqu'un de la famille peut encore y habiter) ; la commune reste.
+
 Est considérée vivante une personne non marquée décédée, sans date de décès, née il y a moins de 100 ans, ou sans date
 de naissance et sans enfant né il y a plus de 85 ans. Trois choix (`living`) :
 

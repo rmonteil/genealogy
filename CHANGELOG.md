@@ -1,6 +1,6 @@
 # Nouveautés
 
-## À venir
+## 0.19.0
 
 Les lieux de vie
 - Sur chaque fiche, **Lieux de vie** garde tous les endroits où la personne a habité : la commune, l'adresse si vous la connaissez, la date
@@ -9,7 +9,11 @@ Les lieux de vie
   impressions. Ils sont dans la sauvegarde et dans le fichier GEDCOM.
 - Dans un envoi ou un site, ceux des personnes vivantes sont retirés, ainsi que les adresses de moins de 100 ans.
 - Sur les cartes de l'arbre, « Enfants : Hayange » devient **« Enfants nés à Hayange »**.
+- Pour reprendre les adresses d'une sauvegarde plus récente : **Réglages**, **Sauvegarde**, puis **Choisir une sauvegarde**.
 - Si vous utilisez plusieurs ordinateurs, mettez-les **tous** à jour : une version plus ancienne ne sait pas recevoir les lieux de vie.
+
+Sur téléphone, en taille **Maximum**
+- La frise et les personnes remarquables ne coupent plus les mots en deux, et les filtres s'écrivent en entier.
 
 ## 0.18.0
 

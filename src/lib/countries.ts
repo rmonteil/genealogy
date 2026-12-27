@@ -203,6 +203,7 @@ function learned(index: FamilyIndex): Map<string, Territory | null> {
   const places = new Set<string>()
   for (const p of index.byId.values()) places.add(p.birth_place).add(p.death_place)
   for (const list of index.unionsOf.values()) for (const u of list) places.add(u.place)
+  for (const list of index.homesOf.values()) for (const r of list) places.add(r.place)
   for (const place of places) {
     const t = territoryOf(place)
     const town = segmentsOf(place)[0]
@@ -251,6 +252,7 @@ export function staysOf(index: FamilyIndex, personId: string, from: number, to: 
       const child = index.byId.get(c)
       if (child) add(child.birth_date, child.birth_place)
     }
+    for (const r of index.homesOf.get(id) ?? []) add(r.date, r.place)
     add(p.death_date, p.death_place)
     // décès sans date : le lieu ne sert que si c'est le seul connu (sinon il ferait croire à un départ daté)
     if (!points.length) add('', p.death_place, to)

@@ -349,13 +349,15 @@ pub fn run_ops(conn: &Connection, tree_id: &str, ops: &[SourceOp]) -> Res<Vec<se
 // Sauvegarde .zip
 // ---------------------------------------------------------------------
 
+/// Renvoie les citations de la sauvegarde → celles de l'arbre.
 pub fn import_into(
     conn: &Connection,
     tree_id: &str,
     data: &Sources,
     pid: &HashMap<String, String>,
     did: &HashMap<String, String>,
-) -> Res<()> {
+) -> Res<HashMap<String, String>> {
+    let mut cid = HashMap::new();
     let sid: HashMap<String, String> = data.sources.iter().map(|s| (s.id.clone(), new_id())).collect();
     for s in &data.sources {
         insert_source(conn, &Source { id: sid[&s.id].clone(), tree_id: tree_id.into(), ..s.clone() })?;
@@ -367,12 +369,11 @@ pub fn import_into(
             Some(d) if tree_of(conn, "documents", &d)?.is_some() => Some(d),
             _ => None,
         };
-        insert_citation(
-            conn,
-            &Citation { id: new_id(), tree_id: tree_id.into(), source_id: s.clone(), person_id: p.clone(), document_id: doc, ..c.clone() },
-        )?;
+        let id = new_id();
+        cid.insert(c.id.clone(), id.clone());
+        insert_citation(conn, &Citation { id, tree_id: tree_id.into(), source_id: s.clone(), person_id: p.clone(), document_id: doc, ..c.clone() })?;
     }
-    Ok(())
+    Ok(cid)
 }
 
 #[cfg(test)]

@@ -4,7 +4,7 @@ import { CARD_H, CARD_W, type Dating, type NodeLife } from '../lib/layout'
 import { lifeEndText } from '../lib/lives'
 import { CARD_TEXT } from '../lib/preferences'
 import { PROBABLE_HELP } from '../lib/proof'
-import type { CardFact } from '../lib/cardFacts'
+import { factLead, type CardFact } from '../lib/cardFacts'
 import { fitText, SAFETY, wrap, type Frame } from '../lib/textFit'
 import { datingText } from '../lib/timeLayout'
 import { personTarget } from '../lib/personShortcuts'
@@ -93,7 +93,7 @@ export function cardHeight(person: Person, facts: CardFact[]): number {
     wrap(text, width * SAFETY, size, bold)?.length ?? Math.ceil((text.length * size * 0.7) / width) + 1
   const nameW = fit.avatar ? INNER_W - AVATAR - 12 : INNER_W
   const name = (linesOf(first, nameW, fit.size) + (last ? linesOf(last, nameW, fit.size, true) : 0)) * fit.size * 1.25
-  const lines = facts.reduce((s, f) => s + linesOf(`${f.label}\u00a0: ${f.text}`, INNER_W, FACT_SIZE), 0)
+  const lines = facts.reduce((s, f) => s + linesOf(`${factLead(f)} ${f.text}`, INNER_W, FACT_SIZE), 0)
   const top = 24 + Math.max(fit.avatar ? AVATAR : 0, name) + 28
   return Math.max(CARD_H, Math.ceil(top + FACTS_TOP + lines * FACT_SIZE * FACT_LINE + (facts.length - 1) * FACT_GAP))
 }
@@ -103,7 +103,7 @@ export function CardFacts({ facts }: { facts: CardFact[] }) {
     <span className="card-facts" style={{ fontSize: FACT_SIZE, lineHeight: FACT_LINE }}>
       {facts.map((f) => (
         <span key={f.label + f.text}>
-          <span className="card-fact-label">{f.label}{'\u00a0'}:</span> {breakable(f.text)}
+          <span className="card-fact-label">{factLead(f)}</span> {breakable(f.text)}
         </span>
       ))}
     </span>

@@ -33,6 +33,13 @@ const data = {
 } as unknown as TreeData
 
 describe('describeRows', () => {
+  it('raconte un lieu de vie ajouté, corrigé ou retiré', () => {
+    const home = { id: 'r', tree_id: 't', person_id: 'a', place: 'Paris', address: '5 rue Blanche', date: '1911', citation_id: null }
+    const row = (op: RowChange['op'], before: object | null, after: object | null) => describeRows([{ tbl: 'residences', op, key: { id: 'r' }, before, after } as RowChange], data)[0]
+    expect(row('insert', null, home).title).toBe('Lieu de vie de Jean Monteil : 5 rue Blanche, Paris (1911)')
+    expect(row('delete', home, null).title).toBe('Lieu de vie retiré : Jean Monteil, 5 rue Blanche, Paris')
+    expect(row('update', home, { ...home, address: '7 rue Blanche' }).fields).toEqual([{ label: 'Adresse', before: '5 rue Blanche', after: '7 rue Blanche' }])
+  })
   it('ne détaille pas les identifiants techniques, mais dit quand il n’y a qu’eux', () => {
     const uid = (op: 'insert' | 'delete'): RowChange => {
       const row = { tree_id: 't', uid: 'x', person_id: 'a' }

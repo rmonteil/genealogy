@@ -3895,6 +3895,17 @@ body:has(.update-banner) .snackbar {
   color: var(--md-on-surface-variant);
   overflow-wrap: anywhere;
 }
+.citation.home {
+  /* même sur téléphone : le menu ⋮ reste à droite, là où il s'ouvre sans sortir de l'écran */
+  flex-wrap: nowrap;
+}
+.citation.home .citation-main {
+  flex-basis: 0;
+}
+.citation.home .headline {
+  font: var(--md-title-medium);
+  overflow-wrap: anywhere;
+}
 .citation .extract {
   font-style: italic;
 }

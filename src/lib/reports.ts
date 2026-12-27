@@ -52,11 +52,18 @@ function unionWord(u: Union | undefined, p: Person) {
   return g('uni', 'unie', p)
 }
 
+/** « 12 rue Blanche, Paris (de 1896 à 1898) », un par lieu de vie */
+export function homes(index: FamilyIndex, id: string): string[] {
+  return (index.homesOf.get(id) ?? []).map((r) => `${[r.address, r.place].filter(Boolean).join(', ')}${r.date.trim() ? ` (${formatDate(r.date)})` : ''}`)
+}
+
 export interface PersonStory {
   /** naissance, filiation, métier */
   birth: string
   /** une phrase par union */
   unions: string[]
+  /** lieux de vie, en une phrase */
+  homes: string
   death: string
   /** prénoms des enfants, par âge */
   children: string[]
@@ -86,7 +93,8 @@ export function personStory(index: FamilyIndex, p: Person): PersonStory {
     const y = yearOf(c.birth_date)
     return y ? `${fullName(c)} (${y})` : fullName(c)
   })
-  return { birth: sentence(birth), unions, death, children }
+  const lived = homes(index, p.id)
+  return { birth: sentence(birth), unions, homes: lived.length ? `${lived.length > 1 ? 'Lieux de vie' : 'Lieu de vie'} : ${lived.join(' ; ')}.` : '', death, children }
 }
 
 // ---------- Liste des éclairs ----------

@@ -201,10 +201,14 @@ pub fn import_gedcom(conn: &mut Connection, text: &str, name: &str) -> Res<Tree>
     for src in g.sources {
         sources::insert_source(&tx, &sources::Source { id: sids[&src.id].clone(), tree_id: tree.id.clone(), created_at: now(), updated_at: now(), ..src })?;
     }
+    let mut cids = HashMap::new();
     for c in g.citations {
         let (Some(sid), Some(pid)) = (sids.get(&c.source_id), ids.get(&c.person_id)) else { continue };
-        sources::insert_citation(&tx, &sources::Citation { id: new_id(), tree_id: tree.id.clone(), source_id: sid.clone(), person_id: pid.clone(), created_at: now(), ..c })?;
+        let id = new_id();
+        cids.insert(c.id.clone(), id.clone());
+        sources::insert_citation(&tx, &sources::Citation { id, tree_id: tree.id.clone(), source_id: sid.clone(), person_id: pid.clone(), created_at: now(), ..c })?;
     }
+    crate::residences::import_into(&tx, &tree.id, &g.residences, &ids, &cids, false, &mut vec![])?;
     tx.commit().map_err(err)?;
     Ok(tree)
 }
@@ -319,7 +323,8 @@ fn import_zip(conn: &mut Connection, docs_dir: &Path, path: &Path) -> Res<Tree> 
         identity::import_into(&tx, &tree.id, &identities, &pid)?;
         personal_notes::import_into(&tx, &tree.id, &notes, &pid)?;
         workspace::import_into(&tx, &tree.id, &ws, &pid, &did)?;
-        sources::import_into(&tx, &tree.id, &src, &pid, &did)?;
+        let cid = sources::import_into(&tx, &tree.id, &src, &pid, &did)?;
+        crate::residences::import_into(&tx, &tree.id, &data.residences, &pid, &cid, false, &mut vec![])?;
         crate::reading::import_into(&tx, &tree.id, &readings, &did)?;
         Ok(())
     })();

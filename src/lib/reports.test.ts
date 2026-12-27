@@ -41,6 +41,12 @@ describe('textes', () => {
     expect(s.unions).toEqual(['Marié le 21 février 1925 à Bettainvillers avec Marcelle DEVAUX.'])
     expect(s.death).toBe('Décédé le 20 février 1985 à Mancieulles.')
     expect(s.children).toEqual(['Ginette LEROY (1933)'])
+    expect(s.homes).toBe('')
+  })
+  it('écrit les lieux de vie', () => {
+    const home = (id: string, address: string, date: string) => ({ id, tree_id: T, person_id: 'André', place: 'Briey', address, date, citation_id: null })
+    const lived = buildIndex({ persons, parentLinks, unions, residences: [home('1', '', '1931'), home('2', '3 rue Haute', '1926')] })
+    expect(personStory(lived, persons[0]).homes).toBe('Lieux de vie : 3 rue Haute, Briey (1926) ; Briey (1931).')
   })
 })
 

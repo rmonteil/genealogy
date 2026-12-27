@@ -22,8 +22,8 @@ import { useSheet } from '../lib/sheet'
 import { useTree } from '../lib/TreeContext'
 import type { TreeData } from '../lib/types'
 
-const KINDS: EventKind[] = ['naissance', 'mariage', 'deces']
-const KIND_FILTER_LABEL: Record<EventKind, string> = { naissance: 'Naissances', mariage: 'Mariages', deces: 'Décès' }
+const KINDS: EventKind[] = ['naissance', 'mariage', 'residence', 'deces']
+const KIND_FILTER_LABEL: Record<EventKind, string> = { naissance: 'Naissances', mariage: 'Mariages', residence: 'Lieux de vie', deces: 'Décès' }
 
 /** tous les lieux de l'arbre : gardés tant que l'arbre ne change pas */
 const groupsOf = perTree((data: TreeData) => placeGroups(data))
@@ -44,7 +44,7 @@ const search: Search = (query, countries) => {
 const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 
 /**
- * Carte des lieux de la famille : naissances, mariages et décès.
+ * Carte des lieux de la famille : naissances, mariages, lieux de vie et décès.
  * Les positions des lieux et les morceaux de carte déjà vus restent sur l'ordinateur :
  * la carte s'affiche aussi sans Internet (fond simplifié du monde pour les zones jamais vues).
  */
@@ -327,7 +327,7 @@ export default function MapPage() {
               <Icon name="map" size={48} />
               <h2>Aucun lieu pour le moment</h2>
               <p className="supporting-text">
-                Indiquez les lieux de naissance, de mariage ou de décès dans les fiches : ils apparaîtront sur cette carte.
+                Indiquez les lieux de naissance, de mariage, de vie ou de décès dans les fiches : ils apparaîtront sur cette carte.
               </p>
             </div>
           ) : (
@@ -461,6 +461,7 @@ function PlaceDetails({
                   <Avatar person={p} size={40} />
                   <span className="text">
                     <span className="headline">{fullName(p)}</span>
+                    {e.address && <span className="supporting">{e.address}</span>}
                   </span>
                 </button>
               ))}

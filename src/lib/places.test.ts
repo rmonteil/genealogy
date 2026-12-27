@@ -40,6 +40,12 @@ describe('lieux de la carte', () => {
     expect(groups.map((g) => g.name)).toEqual(['Figeac'])
   })
 
+  it('place aussi les lieux de vie, avec leur adresse', () => {
+    const home = { id: 'r', tree_id: 't', person_id: 'enfant', place: 'Saint-Bressou', address: 'le bourg', date: '1950', citation_id: null }
+    const groups = placeGroups({ persons, unions, residences: [home] })
+    expect(groups.find((g) => g.name === 'Saint-Bressou')!.events[1]).toMatchObject({ kind: 'residence', personIds: ['enfant'], address: 'le bourg' })
+  })
+
   it('trouve les ancêtres', () => {
     const index = buildIndex({
       persons,

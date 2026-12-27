@@ -13,6 +13,7 @@
 
 use crate::db::{self, err, new_id, now, Person, Res, Union};
 use crate::highlights;
+use crate::residences::{self, Residence};
 use rusqlite::{params, types::Value as SqlValue, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -36,6 +37,7 @@ pub const TRACKED: &[&str] = &[
     "citations",
     "document_readings",
     "highlights",
+    "residences",
     "person_uids",
     crate::personal_notes::TABLE,
 ];
@@ -427,7 +429,9 @@ fn check_table(tbl: &str) -> Res<()> {
     if TRACKED.contains(&tbl) {
         Ok(())
     } else {
-        Err(format!("Table non suivie : {tbl}"))
+        // arrive en recevant les modifications d'un ordinateur plus à jour : rien n'est pris ni perdu,
+        // tout arrivera après la mise à jour
+        Err(format!("Ces modifications viennent d’une version plus récente de l’application : mettez-la à jour sur cet ordinateur pour les recevoir ({tbl})."))
     }
 }
 
@@ -723,6 +727,10 @@ pub enum Op {
         text: String,
     },
     RemoveHighlight { person_id: String, reason: String },
+    /// un endroit où la personne a habité (`residence.id` peut être fourni)
+    AddResidence { residence: Residence },
+    UpdateResidence { id: String, values: Map<String, Value> },
+    RemoveResidence { id: String },
     /// notes personnelles sur quelqu'un ; un texte vide les efface
     SetPersonalNote { person_id: String, text: String },
 }
@@ -790,6 +798,13 @@ pub fn run_op(conn: &Connection, tree_id: &str, op: &Op) -> Res<Value> {
             },
         )?,
         Op::RemoveHighlight { person_id, reason } => highlights::remove(conn, person_id, reason)?,
+        Op::AddResidence { residence } => {
+            let id = if residence.id.is_empty() { new_id() } else { residence.id.clone() };
+            residences::insert(conn, &Residence { id: id.clone(), tree_id: tree_id.into(), ..residence.clone() })?;
+            return Ok(Value::String(id));
+        }
+        Op::UpdateResidence { id, values } => residences::update(conn, id, values)?,
+        Op::RemoveResidence { id } => residences::remove(conn, id)?,
         Op::SetPersonalNote { person_id, text } => crate::personal_notes::set(conn, tree_id, person_id, text)?,
     }
     Ok(Value::Null)

@@ -1,4 +1,5 @@
-import type { Person, TreeData, Union } from './types'
+import { parseDate } from './dates'
+import type { Person, Residence, TreeData, Union } from './types'
 
 /** Index pratique pour naviguer dans la famille. */
 export interface FamilyIndex {
@@ -6,9 +7,11 @@ export interface FamilyIndex {
   parentsOf: Map<string, string[]>
   childrenOf: Map<string, string[]>
   unionsOf: Map<string, Union[]>
+  /** lieux de vie, du plus ancien au plus récent, ceux sans date à la fin */
+  homesOf: Map<string, Residence[]>
 }
 
-export function buildIndex(data: Pick<TreeData, 'persons' | 'parentLinks' | 'unions'>): FamilyIndex {
+export function buildIndex(data: Pick<TreeData, 'persons' | 'parentLinks' | 'unions' | 'residences'>): FamilyIndex {
   const byId = new Map(data.persons.map((p) => [p.id, p]))
   const parentsOf = new Map<string, string[]>()
   const childrenOf = new Map<string, string[]>()
@@ -27,7 +30,15 @@ export function buildIndex(data: Pick<TreeData, 'persons' | 'parentLinks' | 'uni
     push(unionsOf, u.person1_id, u)
     push(unionsOf, u.person2_id, u)
   }
-  return { byId, parentsOf, childrenOf, unionsOf }
+  const homesOf = new Map<string, Residence[]>()
+  const order = new Map<Residence, number>()
+  for (const r of data.residences ?? []) {
+    const d = parseDate(r.date)
+    order.set(r, d.year ? d.year * 1000 + (d.month ?? 0) * 40 + (d.day ?? 0) : Infinity)
+    push(homesOf, r.person_id, r)
+  }
+  for (const list of homesOf.values()) list.sort((a, b) => (order.get(a) === order.get(b) ? 0 : order.get(a)! - order.get(b)!))
+  return { byId, parentsOf, childrenOf, unionsOf, homesOf }
 }
 
 /** Extrait une année d'une date libre (« vers 1850 », « 12/03/1921 »). */

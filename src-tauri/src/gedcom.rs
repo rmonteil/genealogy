@@ -5,6 +5,7 @@
 use crate::dates;
 use crate::db::{Document, ParentLink, Person, TreeData, Union};
 use crate::highlights::Highlight;
+use crate::residences::Residence;
 use crate::sources::{Citation, Source, Sources};
 use std::collections::{BTreeMap, HashMap};
 
@@ -275,6 +276,23 @@ pub fn export(data: &TreeData, sources: &Sources, with_files: bool) -> String {
         if !p.notes.trim().is_empty() {
             push_text(&mut out, 1, "NOTE", p.notes.trim());
         }
+        for r in data.residences.iter().filter(|r| r.person_id == p.id) {
+            out.push("1 RESI".into());
+            let date = dates::to_gedcom(&r.date);
+            if !date.is_empty() {
+                out.push(format!("2 DATE {date}"));
+            }
+            if !r.place.trim().is_empty() {
+                out.push(format!("2 PLAC {}", clean(&r.place)));
+            }
+            if !r.address.trim().is_empty() {
+                out.push(format!("2 ADDR {}", clean(&r.address)));
+            }
+            if let Some(c) = cites.iter().find(|c| Some(&c.id) == r.citation_id.as_ref()) {
+                push_citation(&mut out, 2, c, &sref[c.source_id.as_str()], true, cite_doc(c));
+                placed.push(c.id.as_str());
+            }
+        }
         // sources citées pour toute la fiche ou un autre événement
         for c in cites.iter().filter(|c| !placed.contains(&c.id.as_str())) {
             push_citation(&mut out, 1, c, &sref[c.source_id.as_str()], true, cite_doc(c));
@@ -401,7 +419,7 @@ pub fn export(data: &TreeData, sources: &Sources, with_files: bool) -> String {
 // Import
 // ---------------------------------------------------------------------
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 struct Node {
     tag: String,
     xref: Option<String>,
@@ -503,12 +521,34 @@ pub struct Imported {
     pub citations: Vec<Citation>,
     /// personnes remarquables (person_id = référence GEDCOM)
     pub highlights: Vec<Highlight>,
+    /// lieux de vie (person_id = référence GEDCOM, citation_id = id d'une des citations)
+    pub residences: Vec<Residence>,
 }
 
 /// `2 TYPE` d'un `FACT` qui dit pourquoi une personne est remarquable, suivi de la raison.
 const REMARKABLE: &str = "Remarquable: ";
 
 const SOURCE_KINDS: &[&str] = &["etat-civil", "paroisse", "recensement", "militaire", "notaire", "base", "livre", "temoignage", "autre"];
+
+/// Lieu de vie d'un événement `RESI` : la commune dans `PLAC` (ou `CITY`), la rue dans `ADDR`.
+fn residence_of(ev: &Node) -> Option<Residence> {
+    let addr = ev.child("ADDR");
+    let part = |t: &str| addr.map(|a| a.val(t)).unwrap_or_default();
+    let mut place = ev.val("PLAC");
+    let mut lines: Vec<String> = addr.map(|a| a.text()).unwrap_or_default().lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect();
+    if lines.is_empty() {
+        lines = ["ADR1", "ADR2", "ADR3"].iter().map(|t| part(t)).filter(|l| !l.is_empty()).collect();
+    }
+    if place.is_empty() {
+        place = [part("CITY"), part("CTRY")].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(", ");
+    }
+    let mut address = lines.join(", ");
+    // certains logiciels écrivent tout sur la ligne RESI
+    if place.is_empty() && address.is_empty() && !ev.value.trim().eq_ignore_ascii_case("Y") {
+        address = ev.text().split_whitespace().collect::<Vec<_>>().join(" ");
+    }
+    (!place.is_empty() || !address.is_empty()).then(|| Residence { place, address, date: dates::from_gedcom(&ev.val("DATE")), ..Default::default() })
+}
 
 /// Citations d'un individu ou d'une famille : `SOUR` directs et sous les événements.
 fn citations_in(node: &Node, people: &[String], inline: &mut Vec<Source>, out: &mut Vec<Citation>) {
@@ -669,12 +709,29 @@ pub fn import(text: &str) -> Result<Imported, String> {
     }
     let mut inline: Vec<Source> = Vec::new();
     let mut citations: Vec<Citation> = Vec::new();
+    let mut residences: Vec<Residence> = Vec::new();
     for n in roots.iter().filter(|n| n.tag == "INDI") {
-        if let Some(id) = &n.xref {
-            if known.contains(id.as_str()) {
-                citations_in(n, std::slice::from_ref(id), &mut inline, &mut citations);
+        let Some(id) = n.xref.as_ref().filter(|id| known.contains(id.as_str())) else { continue };
+        let mut mine = Vec::new();
+        citations_in(n, std::slice::from_ref(id), &mut inline, &mut mine);
+        for ev in n.all("RESI") {
+            let mut cites = Vec::new();
+            let lone = Node { tag: "INDI".into(), children: ev.children.iter().filter(|c| c.tag == "SOUR").cloned().collect(), ..Default::default() };
+            citations_in(&lone, std::slice::from_ref(id), &mut inline, &mut cites);
+            // la même source est peut-être déjà citée, pour la naissance ou pour un autre lieu de vie
+            let mut first = None;
+            for c in cites {
+                let at = mine.iter().position(|m| *m == c).unwrap_or_else(|| {
+                    mine.push(c);
+                    mine.len() - 1
+                });
+                first.get_or_insert(at);
+            }
+            if let Some(r) = residence_of(ev) {
+                residences.push(Residence { person_id: id.clone(), citation_id: first.map(|i| format!("{id}/{i}")), ..r });
             }
         }
+        citations.extend(mine.into_iter().enumerate().map(|(i, c)| Citation { id: format!("{id}/{i}"), ..c }));
     }
 
     let mut parent_links = Vec::new();
@@ -753,6 +810,7 @@ pub fn import(text: &str) -> Result<Imported, String> {
         sources,
         citations,
         highlights,
+        residences,
     })
 }
 
@@ -816,6 +874,7 @@ mod tests {
             documents: vec![],
             document_persons: vec![],
             highlights: vec![],
+            residences: vec![],
         }
     }
 

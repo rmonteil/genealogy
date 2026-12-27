@@ -14,6 +14,12 @@ describe('parseDate', () => {
     expect(parseDate('vers 1850')).toMatchObject({ year: 1850, approx: true })
     expect(parseDate('avant le 3 mars 1850')).toMatchObject({ year: 1850, month: 3, day: 3, approx: true })
   })
+  it('repère les périodes, et les garde telles quelles', () => {
+    for (const s of ['de 1904 à 1910', '1904-1910', 'depuis 1904', 'jusqu’en 1904']) {
+      expect(parseDate(s)).toMatchObject({ year: 1904, approx: true })
+      expect(formatDate(s)).toBe(s)
+    }
+  })
   it('reste vide sans année', () => {
     expect(parseDate('')).toEqual({ year: null, month: null, day: null, approx: false })
     expect(parseDate('inconnue').year).toBeNull()

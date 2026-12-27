@@ -2,7 +2,7 @@ import { ageBetween, formatDate, parseDate } from './dates'
 import { childrenSorted, fullName, orderedParents, partners, siblings, unionBetween, usageText, type FamilyIndex } from './family'
 import { staysOf } from './countries'
 import { markingEvents } from './history'
-import type { DocumentRow, Person } from './types'
+import type { DocumentRow, Person, Residence } from './types'
 
 /**
  * « Histoire de vie » : un récit écrit à partir des données de l'arbre, par des modèles de phrases.
@@ -30,6 +30,9 @@ export function when(raw: string): string {
   if (d.day && d.month) return `le ${formatDate(text)}`
   return `en ${formatDate(text)}`
 }
+
+/** « 12 rue Blanche, à Paris », « à Paris » */
+const homeText = (r: Residence) => [r.address, r.place && `à ${r.place}`].filter(Boolean).join(', ')
 
 const at = (place: string) => (place.trim() ? ` à ${place.trim()}` : '')
 
@@ -121,6 +124,10 @@ export function lifeStory(index: FamilyIndex, personId: string, documents: Docum
     family.push(`${Il} a ${mates.length ? 'aussi ' : ''}${otherKids.length === 1 ? 'un enfant' : `${num(otherKids.length)} enfants`} : ${enumerate(otherKids.map((k) => personWithYears(index.byId.get(k)!)))}.`)
   }
   if (family.length) sections.push({ title: 'Sa famille', paragraphs: family })
+
+  // ---------- Lieux de vie ----------
+  const homes = (index.homesOf.get(personId) ?? []).map((r) => `${cap(when(r.date) ? `${when(r.date)}, ${il}` : il)} habite ${homeText(r)}.`)
+  if (homes.length) sections.push({ title: f ? 'Où elle a vécu' : p.sex === 'M' ? 'Où il a vécu' : 'Lieux de vie', paragraphs: homes })
 
   // ---------- Dans l'histoire ----------
   if (birth.year) {

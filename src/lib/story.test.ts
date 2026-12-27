@@ -40,4 +40,14 @@ describe('histoire de vie', () => {
     expect(text).toContain('Il perd son père le 3 novembre 1919, à 30 ans.')
     expect(text).toContain('Il meurt le 12 avril 1960 à Figeac, à l’âge de 71 ans.')
   })
+  it('dit où la personne a vécu, dans l’ordre', () => {
+    const home = (id: string, place: string, address: string, date: string) => ({ id, tree_id: 't', person_id: 'a', place, address, date, citation_id: null })
+    const index = buildIndex({
+      persons: [person('a', 'Alice', 'F', '1869')], parentLinks: [], unions: [],
+      residences: [home('1', 'Nice', '', ''), home('2', 'Paris', '5 rue Blanche', '1911'), home('3', 'Paris', '', 'de 1890 à 1900')],
+    })
+    expect(lifeStory(index, 'a', []).find((s) => s.title === 'Où elle a vécu')!.paragraphs).toEqual([
+      'De 1890 à 1900, elle habite à Paris.', 'En 1911, elle habite 5 rue Blanche, à Paris.', 'Elle habite à Nice.',
+    ])
+  })
 })

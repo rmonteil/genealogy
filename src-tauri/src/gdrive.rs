@@ -19,10 +19,14 @@
 //! téléphone qui demandent l'accord et donnent les jetons (`google_android.rs`). Rien d'autre ne change.
 
 use crate::db::{err, Res};
+#[cfg(any(not(target_os = "android"), test))]
 use base64::Engine;
-use reqwest::{StatusCode, Url};
+use reqwest::StatusCode;
+#[cfg(any(not(target_os = "android"), test))]
+use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+#[cfg(any(not(target_os = "android"), test))]
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Component, Path, PathBuf};
@@ -1214,5 +1218,44 @@ mod tests {
         .unwrap();
         sync::settle_documents(&conn, &docs_tel, "arbre").unwrap();
         assert!(docs_tel.join("arbre/1.jpg").exists());
+    }
+
+    /// Une vraie sauvegarde, de l'ordinateur au téléphone par le faux Google Drive :
+    /// `SAUVEGARDE=arbre.zip cargo test vraie_sauvegarde_au_telephone -- --ignored --nocapture`.
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore]
+    async fn vraie_sauvegarde_au_telephone() {
+        use crate::{archive, db, sync};
+        let (_, port) = fake_drive().await;
+        let drive = Drive { api: format!("http://127.0.0.1:{port}/api"), upload: format!("http://127.0.0.1:{port}/upload"), ..drive_at(port) };
+        let (pc, tel) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let (docs_pc, docs_tel) = (pc.path().join("documents"), tel.path().join("documents"));
+        let mut a = rusqlite::Connection::open_in_memory().unwrap();
+        let mut b = rusqlite::Connection::open_in_memory().unwrap();
+        db::init(&a).unwrap();
+        db::init(&b).unwrap();
+        let tree = archive::import(&mut a, &docs_pc, Path::new(&std::env::var("SAUVEGARDE").unwrap())).unwrap();
+        let folder = drive.create_tree_folder(&tree.id, &tree.name).await.unwrap();
+        let cache_pc = cache_dir(pc.path(), &tree.id);
+        let l = sync::share_into(&a, &docs_pc, &tree.id, &cache_pc, "PC", Some(&format!("gdrive:{folder}"))).unwrap();
+        let mp = Mirror { tree_id: &tree.id, folder_id: &folder, cache: &cache_pc, own_device: &l.device_id, docs: &docs_pc, light: false };
+        let show = |d: u64, t: u64| {
+            if d == 0 || d == t {
+                println!("{d} / {t}");
+            }
+        };
+        println!("envoyés : {}", drive.push(&mp, &show).await.unwrap());
+        let cache = cache_dir(tel.path(), &tree.id);
+        let mt = Mirror { tree_id: &tree.id, folder_id: &folder, cache: &cache, own_device: "", docs: &docs_tel, light: true };
+        println!("reçus : {}", drive.pull(&mt, &show).await.unwrap());
+        sync::join(&mut b, &docs_tel, &cache, "Tel").unwrap();
+        let (da, db_) = (db::load_tree(&a, &tree.id).unwrap(), db::load_tree(&b, &tree.id).unwrap());
+        assert_eq!(serde_json::to_value(&da).unwrap(), serde_json::to_value(&db_).unwrap());
+        assert!(!db_.documents.is_empty());
+        for d in &db_.documents {
+            let read = |docs: &Path| std::fs::read(docs.join(&d.storage_path)).ok();
+            assert!(read(&docs_tel).is_some() && read(&docs_tel) == read(&docs_pc));
+        }
+        println!("{} personnes, {} documents, identiques", db_.persons.len(), db_.documents.len());
     }
 }

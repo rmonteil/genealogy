@@ -6,7 +6,7 @@ import TextSizePicker from '../components/TextSizePicker'
 import TopAppBar from '../components/TopAppBar'
 import { createTree, importFile, listTrees } from '../lib/api'
 import { JoinTreeDialog } from '../components/GoogleDrive'
-import { syncAvailable } from '../lib/sync'
+import { folderSyncAvailable, syncAvailable, syncedTrees } from '../lib/sync'
 import { useDeleteTree } from '../lib/useDeleteTree'
 import type { Tree } from '../lib/types'
 
@@ -18,6 +18,7 @@ export default function TreesPage() {
   const [error, setError] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
   const [joining, setJoining] = useState(false)
+  const [synced, setSynced] = useState<string[]>([])
   const navigate = useNavigate()
   const autoOpened = useRef(false)
   const removeTree = useDeleteTree()
@@ -27,6 +28,7 @@ export default function TreesPage() {
       try {
         const list = await listTrees()
         setTrees(list)
+        if (syncAvailable) syncedTrees().then(setSynced).catch(() => {})
         // une seule famille : on l'ouvre directement (plus simple pour tout le monde)
         if (list.length === 1 && !autoOpened.current && !sessionStorage.getItem('trees.visited')) {
           autoOpened.current = true
@@ -99,6 +101,7 @@ export default function TreesPage() {
                   <span className="headline">{t.name}</span>
                   <span className="supporting">
                     {t.person_count.toLocaleString('fr-FR')} personne{t.person_count > 1 ? 's' : ''}
+                    {synced.includes(t.id) && ', synchronisé'}
                   </span>
                 </span>
               </Link>
@@ -147,8 +150,9 @@ export default function TreesPage() {
           {syncAvailable && (
             <>
               <p className="supporting-text">
-                Un arbre partagé depuis un autre ordinateur, par Google Drive ou un dossier partagé (Dropbox…) : retrouvez-le ici
-                et recevez ses modifications.
+                {folderSyncAvailable
+                  ? 'Un arbre partagé depuis un autre appareil, par Google Drive ou un dossier partagé (Dropbox…) : retrouvez-le ici et recevez ses modifications.'
+                  : 'L’arbre de votre ordinateur, partagé par Google Drive : retrouvez-le ici, avec ses photos et ses documents. Les modifications passent ensuite de l’un à l’autre.'}
               </p>
               <button className="tonal" disabled={importing} onClick={() => setJoining(true)}>
                 <Icon name="sync" />

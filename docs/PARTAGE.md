@@ -90,14 +90,14 @@ d'autre commande d'export : seule la sauvegarde complète est à part.
 
 Essai sur une vraie sauvegarde : `SAUVEGARDE=arbre.zip PERSONNE=Prénom cargo test branche_reelle -- --ignored --nocapture`.
 
-## Synchronisation entre ordinateurs
+## Synchronisation entre appareils
 
 Deux façons, au même fonctionnement : **Google Drive** (connexion au compte Google, voir plus bas) ou un **dossier partagé**.
 
 Écran **Réglages › Synchronisation** et, sur l'écran des arbres, **Rejoindre un arbre partagé**
 (module `src-tauri/src/sync.rs`, interface `src/lib/sync.tsx`). Pas de serveur ni de compte : l'utilisateur choisit un dossier
 déjà partagé entre les ordinateurs (Dropbox, Google Drive, OneDrive, dossier réseau, clé USB qu'on promène…).
-Ordinateur seulement : Android ne donne pas accès à un dossier libre.
+Le dossier partagé est réservé aux ordinateurs (Android ne donne pas accès à un dossier libre) ; Google Drive marche aussi sur téléphone.
 
 ### Dossier partagé
 
@@ -164,6 +164,9 @@ directement à l'API de Google Drive avec le compte de la personne.
   `drive.file` seulement (l'application ne voit que les fichiers qu'elle a créés ; droit « non sensible » chez Google,
   sans vérification de l'application). Le jeton de renouvellement reste sur l'ordinateur, dans `google-drive.json`
   (dossier de données) ; « Changer de compte » le révoque chez Google puis l'efface.
+- **Connexion sur Android** : les services Google du téléphone (`AuthorizationClient`) montrent les comptes, demandent l'accord, gardent et
+  renouvellent les jetons ; `google-drive.json` n'y contient que l'adresse et le nom. « Changer de compte » n'y révoque rien : l'accord vaut
+  pour toute l'application, ordinateur compris.
 - **Dossiers sur Drive** : `Arbre de famille/<nom de l'arbre>/`, puis exactement la structure du dossier partagé
   ci-dessus. Chaque fichier et dossier porte la propriété d'application `arbre=<id de l'arbre>` (les dossiers aussi leur
   `chemin`), ce qui permet de tout lister en une recherche.
@@ -172,7 +175,13 @@ directement à l'API de Google Drive avec le compte de la personne.
   (`pull`) ; après avoir écrit, on envoie ce qui est nouveau ou modifié (`push`, envoi « reprenable »). L'état de la copie
   (identifiants Drive, taille et date des fichiers échangés) est dans `.google-drive.json`. `synchro.json` part en dernier :
   un arbre n'apparaît aux autres ordinateurs qu'une fois complet.
-- **Quand** : à chaque vérification (`sync_status` : ouverture, retour sur la fenêtre, toutes les 2 minutes, quelques
+- **Gros arbres** : quatre documents à la fois, progression en octets (`DriveProgress`), reprise au fichier près, jeton renouvelé en route,
+  attente quand Google demande de ralentir. Les documents partent avant les modifications qui les citent ; un fichier arrivé après sa fiche
+  est rangé à la vérification suivante (`sync::settle_documents`). Sur téléphone, les documents ne sont pas gardés en double dans la copie
+  locale (`sync::LIGHT`) et ceux déjà rangés ne sont pas téléchargés de nouveau.
+- **Copie importée avant** : rejoindre crée l'arbre avec ses identifiants d'origine, à côté d'une sauvegarde importée. L'application le dit
+  et propose de supprimer la copie ; elle ne le fait jamais seule.
+- **Quand** : à chaque vérification (`sync_status` : ouverture, retour sur la fenêtre, toutes les 2 minutes, 10 sur téléphone, quelques
   secondes après une modification), à l'envoi et avant l'aperçu des modifications reçues. Une seule à la fois. Sans
   Internet, l'écran le dit et tout part au retour de la connexion.
 - **Recevoir** : inchangé (aperçu, puis une entrée d'historique annulable, conflits : la plus récente l'emporte).

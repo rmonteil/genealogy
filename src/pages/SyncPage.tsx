@@ -2,7 +2,7 @@ import SyncSection from '../components/SyncSection'
 import TopAppBar from '../components/TopAppBar'
 import { useTree } from '../lib/TreeContext'
 
-/** Écran « Synchronisation » : le même arbre sur plusieurs ordinateurs. */
+/** Écran « Synchronisation » : le même arbre sur plusieurs appareils. */
 export default function SyncPage() {
   const { data } = useTree()
   return (

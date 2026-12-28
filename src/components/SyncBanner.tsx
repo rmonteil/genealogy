@@ -1,7 +1,8 @@
 import Icon from './Icon'
+import { isMobile } from '../lib/api'
 import { useSync } from '../lib/sync'
 
-/** Bandeau affiché quand d'autres ordinateurs ont déposé des modifications dans le dossier partagé. */
+/** Bandeau affiché quand d'autres appareils ont déposé des modifications. */
 export default function SyncBanner() {
   const { status, busy, syncNow } = useSync()
   if (!status?.link || status.pending_in === 0) return null
@@ -12,9 +13,9 @@ export default function SyncBanner() {
         <span className="update-icon"><Icon name="sync" /></span>
         <span className="update-text">
           <span className="update-title">
-            {n} modification{n > 1 ? 's' : ''} faite{n > 1 ? 's' : ''} sur un autre ordinateur
+            {n} modification{n > 1 ? 's' : ''} faite{n > 1 ? 's' : ''} sur un autre appareil
           </span>
-          <span className="update-action">{busy ? 'Lecture…' : 'Cliquez ici pour les voir avant de les recevoir'}</span>
+          <span className="update-action">{busy ? 'Lecture…' : `${isMobile ? 'Touchez' : 'Cliquez'} ici pour les voir avant de les recevoir`}</span>
         </span>
       </button>
     </div>

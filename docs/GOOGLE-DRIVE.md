@@ -45,6 +45,19 @@ Dépôt GitHub › **Settings › Secrets and variables › Actions › New repo
 Ou, sur l'ordinateur, dans le dépôt : `gh secret set GOOGLE_CLIENT_ID` puis `gh secret set GOOGLE_CLIENT_SECRET`
 (la valeur est demandée). Les prochains installeurs proposeront Google Drive.
 
+## 6. Client OAuth « Android » (téléphone)
+
+Dans le **même projet** (<https://console.cloud.google.com/auth/clients>) : **Créer un client**, type **Android**.
+
+- Nom du package : `fr.robinmonteil.genealogie`
+- Empreinte SHA-1 du certificat qui signe les APK publiés :
+  `69:3C:8A:F4:54:F9:DF:DC:63:5C:74:5C:17:FD:AA:27:69:59:E3:59`
+  (se relit avec `apksigner verify --print-certs Arbre-de-famille-<version>.apk`)
+
+Rien à mettre dans les secrets : Google reconnaît l'application à son nom et à sa signature. Créé le 28/12/2026. Les deux clients
+doivent rester dans le même projet : c'est ce qui doit permettre au téléphone de voir les fichiers déposés par l'ordinateur
+(`drive.file`). Google ne l'écrit pas noir sur blanc ; si le téléphone dit « aucun arbre » avec le bon compte, chercher là.
+
 ## Essayer sans reconstruire les installeurs
 
 ```sh

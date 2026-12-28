@@ -2546,6 +2546,14 @@ dialog[open] {
   overflow: hidden;
 }
 
+.drive-progress > p {
+  margin: 0;
+}
+
+.drive-progress > .supporting-text {
+  margin-top: calc(6 * var(--s));
+}
+
 .update-progress > span {
   display: block;
   height: 100%;

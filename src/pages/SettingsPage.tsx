@@ -9,7 +9,7 @@ import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
 import { appInfo, isMobile, isSite } from '../lib/api'
 import { siteBundle } from '../lib/site'
-import { isDriveLink, syncAvailable, useSync, type SyncStatus } from '../lib/sync'
+import { folderSyncAvailable, isDriveLink, syncAvailable, useSync, type SyncStatus } from '../lib/sync'
 import { useTree } from '../lib/TreeContext'
 import { checkErrorMessage, useUpdates } from '../lib/updates'
 import { getStrongContrast, getTheme, setStrongContrast, setTheme, type Theme } from '../lib/preferences'
@@ -100,7 +100,9 @@ export default function SettingsPage() {
 
 /** « Google Drive, avec Ordinateur du salon » : l'état se lit sans ouvrir l'écran. */
 function syncText(status: SyncStatus | null): string {
-  if (!status?.link) return 'Retrouver le même arbre sur un autre ordinateur, par Google Drive ou un dossier partagé'
+  if (!status?.link) return folderSyncAvailable
+    ? 'Retrouver le même arbre sur un autre ordinateur ou un téléphone'
+    : 'Retrouver le même arbre sur un ordinateur, par Google Drive'
   const where = isDriveLink(status.link) ? 'Google Drive' : 'Dossier partagé'
   if (!status.reachable) return `${where} : interrompue, à vérifier`
   return status.devices.length ? `${where}, avec ${status.devices.join(', ')}` : `${where} : active`

@@ -34,10 +34,10 @@ export default function BackupPage() {
         <h2 className="section-title">Garder une copie</h2>
         <div className="settings-block">
           <p>
-            {isMobile
-              ? 'Votre arbre est enregistré uniquement sur cet appareil. Faites régulièrement une sauvegarde et gardez-la ailleurs.'
-              : sync?.link
-                ? 'Votre arbre est déjà synchronisé. Une copie de temps en temps, sur une clé USB ou un disque externe, le protège aussi d’une erreur recopiée partout.'
+            {sync?.link
+              ? `Votre arbre est déjà synchronisé. Une copie de temps en temps, ${isMobile ? 'gardée ailleurs que sur ce téléphone' : 'sur une clé USB ou un disque externe'}, le protège aussi d’une erreur recopiée partout.`
+              : isMobile
+                ? 'Votre arbre est enregistré uniquement sur cet appareil. Faites régulièrement une sauvegarde et gardez-la ailleurs, ou synchronisez-le par Google Drive.'
                 : 'Votre arbre est enregistré uniquement sur cet ordinateur. Faites régulièrement une copie sur une clé USB ou un disque externe.'}
           </p>
           <button className="primary" disabled={busy} onClick={backup}>

@@ -64,7 +64,7 @@ export default function ResearchTab({ onKept }: { onKept: () => Promise<void> })
       <div className="empty-state">
         <Icon name="search" size={48} />
         <h2>Sur un ordinateur seulement</h2>
-        <p>La recherche avec l’IA se sert d’un programme installé sur l’ordinateur. Les pistes que vous y gardez vous suivront ici par la sauvegarde.</p>
+        <p>La recherche avec l’IA se sert d’un programme installé sur l’ordinateur. Les pistes que vous y gardez vous suivront ici par la synchronisation ou la sauvegarde.</p>
       </div>
     )
   }

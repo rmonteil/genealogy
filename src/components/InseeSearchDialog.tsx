@@ -282,7 +282,7 @@ function SignUp({ onDone }: { onDone: (a: InseeAccount) => void }) {
         <strong>Inscription gratuite</strong>
         <p>
           Votre adresse e-mail est envoyée seulement à matchID, le service public qui donne accès au fichier des décès. Il vous envoie un
-          code ; l’accès reste ensuite enregistré sur cet ordinateur pendant un an.
+          code ; l’accès reste ensuite enregistré sur cet appareil pendant un an.
         </p>
         {!sent ? (
           <form

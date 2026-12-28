@@ -4544,6 +4544,12 @@ main.page:has(button.fab) {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* taille Maximum sur un petit téléphone : le bouton passe sur deux lignes au lieu d'élargir tout l'écran */
+  .settings-block button {
+    max-width: 100%;
+    white-space: normal;
+  }
+
   .segmented button {
     padding: 0 calc(5 * var(--s));
     gap: calc(4 * var(--s));

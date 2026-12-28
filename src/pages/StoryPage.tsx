@@ -66,7 +66,7 @@ export default function StoryPage() {
         <div className="banner story-note">
           <Icon name="info" />
           <p>
-            Ce récit est écrit automatiquement, sur cet ordinateur, à partir des informations de l’arbre. Pour l’enrichir,
+            Ce récit est écrit automatiquement, sur cet appareil, à partir des informations de l’arbre. Pour l’enrichir,
             complétez la fiche : dates, lieux, métiers, mariages, documents ou « Son histoire ».
           </p>
         </div>

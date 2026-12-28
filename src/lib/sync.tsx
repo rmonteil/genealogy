@@ -1,8 +1,9 @@
-// Synchronisation entre ordinateurs par un dossier partagé (Dropbox, clé USB…) ou par Google Drive.
+// Synchronisation entre appareils : par Google Drive (ordinateur et téléphone) ou par un dossier partagé
+// (Dropbox, clé USB…, ordinateur seulement).
 // Le cœur est dans src-tauri/src/sync.rs (et gdrive.rs) ; principe et format dans docs/PARTAGE.md.
 // Envoyer ne change rien à l'arbre local : c'est automatique. Recevoir passe toujours par
 // l'aperçu (useChangePreview) et crée une entrée annulable dans l'historique.
-import { invoke } from '@tauri-apps/api/core'
+import { Channel, invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useChangePreview } from '../components/ChangePreview'
@@ -43,6 +44,19 @@ export interface DriveTree {
   name: string
 }
 
+/** Premier envoi ou premier téléchargement, en octets. */
+export interface DriveProgress {
+  done: number
+  total: number
+}
+
+/** « 45 % (130 Mo sur 290 Mo) » */
+export function progressText({ done, total }: DriveProgress): string {
+  const mo = (n: number) => `${Math.max(1, Math.round(n / 1e6)).toLocaleString('fr-FR')} Mo`
+  const percent = total > 0 ? Math.min(100, Math.floor((done * 100) / total)) : 0
+  return total < 2e6 ? `${percent} %` : `${percent} % (${mo(done)} sur ${mo(total)})`
+}
+
 export interface Incoming {
   entries: Array<{ uid: string; label: string; created_at: string; device_name: string }>
   rows: RowChange[]
@@ -72,14 +86,31 @@ export const googleAccount = () => call<GoogleAccount | null>('google_drive_acco
 /** Ouvre la page de connexion de Google dans le navigateur et attend que la personne ait accepté. */
 export const connectGoogle = () => call<GoogleAccount>('google_drive_connect')
 export const disconnectGoogle = () => call<void>('google_drive_disconnect')
-export const shareTreeOnDrive = (treeId: string, deviceName: string) =>
-  call<SyncLink>('sync_share_drive', { tree_id: treeId, device_name: deviceName })
+export const shareTreeOnDrive = (treeId: string, deviceName: string, onProgress: (p: DriveProgress) => void) =>
+  call<SyncLink>('sync_share_drive', { tree_id: treeId, device_name: deviceName, on_progress: new Channel<DriveProgress>(onProgress) })
 export const driveTrees = () => call<DriveTree[]>('google_drive_trees')
-export const joinDriveTree = (t: DriveTree, deviceName: string) =>
-  call<Tree>('sync_join_drive', { folder_id: t.folder_id, tree_id: t.tree_id, device_name: deviceName })
+export const joinDriveTree = (t: DriveTree, deviceName: string, onProgress: (p: DriveProgress) => void) =>
+  call<Tree>('sync_join_drive', {
+    folder_id: t.folder_id,
+    tree_id: t.tree_id,
+    device_name: deviceName,
+    on_progress: new Channel<DriveProgress>(onProgress),
+  })
+/** Arrête ce téléchargement ; `joinDriveTree` échoue alors avec un message qui le dit. */
+export const stopJoining = () => call<void>('sync_join_stop')
+/** Arbres synchronisés sur cet appareil (identifiants). */
+export const syncedTrees = () => call<string[]>('synced_trees')
 
+/** Copies du même arbre déjà présentes ici (sauvegarde importée avant de rejoindre) : l'import ajoute « (2) » au besoin. */
+export function copiesOf<T extends { id: string; name: string }>(joined: { id: string; name: string }, trees: T[], synced: string[]): T[] {
+  const plain = (name: string) => name.replace(/ \(\d+\)$/, '').trim().toLocaleLowerCase('fr')
+  return trees.filter((t) => t.id !== joined.id && !synced.includes(t.id) && plain(t.name) === plain(joined.name))
+}
+
+/** Synchronisation dans l'application, ordinateur ou téléphone (pas dans le site familial). */
+export const syncAvailable = isDesktop
 /** Le partage par dossier n'existe que sur ordinateur (Android ne donne pas accès à un dossier libre). */
-export const syncAvailable = isDesktop && !isMobile
+export const folderSyncAvailable = isDesktop && !isMobile
 
 async function pickFolder(title: string): Promise<string | null> {
   const dir = await open({ title, directory: true, multiple: false })
@@ -93,7 +124,7 @@ export async function shareTree(treeId: string, deviceName: string): Promise<Syn
   return call('sync_share', { tree_id: treeId, folder, device_name: deviceName })
 }
 
-/** Ajoute sur cet ordinateur un arbre partagé par un autre. Renvoie null si on a annulé. */
+/** Ajoute ici un arbre partagé par un autre. Renvoie null si on a annulé. */
 export async function joinFolderTree(deviceName: string): Promise<Tree | null> {
   const folder = await pickFolder('Choisir le dossier de l’arbre partagé')
   if (!folder) return null
@@ -114,7 +145,7 @@ const Ctx = createContext<SyncApi>({ status: null, busy: false, refresh: async (
 export const useSync = () => useContext(Ctx)
 
 /** Intervalle des vérifications automatiques (envoi et nouvelles modifications reçues). */
-const POLL_MS = 2 * 60 * 1000
+const POLL_MS = (isMobile ? 10 : 2) * 60 * 1000 // téléphone : données mobiles et batterie
 
 export function SyncProvider({ children }: { children: ReactNode }) {
   const { data } = useTree()
@@ -158,7 +189,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         const intro =
           `${n} modification${n > 1 ? 's' : ''} faite${n > 1 ? 's' : ''} sur ${devices}. Vérifiez-les avant de les enregistrer ; vous pourrez les annuler depuis l’historique.` +
           (both.length
-            ? ` Modifié aussi sur cet ordinateur : ${both.join(', ')}. Pour chacun, c’est la modification la plus récente qui est gardée.`
+            ? ` Modifié aussi sur cet appareil : ${both.join(', ')}. Pour chacun, c’est la modification la plus récente qui est gardée.`
             : '')
         await confirmChange({
           title: `Modifications reçues (${devices})`,
@@ -183,10 +214,14 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     const tick = () => refresh().catch(() => {}) // dossier momentanément inaccessible : on réessaiera
     tick()
     const timer = window.setInterval(tick, POLL_MS)
-    window.addEventListener('focus', tick)
+    // au retour dans l'application : la fenêtre reprend la main (ordinateur) ou redevient visible (téléphone)
+    const visible = () => document.visibilityState === 'visible' && tick()
+    const back = isMobile ? 'visibilitychange' : 'focus'
+    const target = isMobile ? document : window
+    target.addEventListener(back, visible)
     return () => {
       window.clearInterval(timer)
-      window.removeEventListener('focus', tick)
+      target.removeEventListener(back, visible)
     }
   }, [refresh])
 

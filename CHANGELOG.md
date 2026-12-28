@@ -1,5 +1,20 @@
 # Nouveautés
 
+## 0.20.0
+
+Votre arbre sur le téléphone, par Google Drive
+- Sur l'ordinateur : **Réglages**, **Synchronisation**, puis **Partager sur Google Drive**. Attendez la fin de l'envoi.
+- Sur le téléphone : écran des arbres, **Rejoindre un arbre partagé**, avec le même compte Google. L'arbre arrive avec ses photos et ses
+  documents.
+- Ensuite, vos modifications partent toutes seules dans les deux sens. Celles des autres appareils sont montrées avant d'être
+  enregistrées, comme avant.
+- Le premier envoi et le premier téléchargement montrent leur **progression**, sont plus rapides, et reprennent où ils en étaient après une
+  coupure.
+- Si le même arbre avait déjà été importé sur le téléphone, l'application le signale et propose de supprimer cette ancienne copie. La liste
+  des arbres dit lequel est synchronisé.
+- Une photo ajoutée ailleurs arrive toujours, même si l'envoi avait été coupé au mauvais moment.
+- Mettez **tous** vos appareils à jour.
+
 ## 0.19.0
 
 Les lieux de vie

@@ -13,7 +13,7 @@ export function useDeleteTree() {
     async (tree: Pick<Tree, 'id' | 'name'>) => {
       const ok = await confirm({
         title: `Supprimer l’arbre « ${tree.name} » ?`,
-        text: 'Toutes les personnes et tous les documents de cet arbre seront définitivement effacés de cet ordinateur. Pensez à faire une sauvegarde avant.',
+        text: 'Toutes les personnes et tous les documents de cet arbre seront définitivement effacés de cet appareil. Pensez à faire une sauvegarde avant.',
         confirmLabel: 'Supprimer',
         danger: true,
         typeToConfirm: tree.name,

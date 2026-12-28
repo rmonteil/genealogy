@@ -1317,9 +1317,10 @@ dependencies = [
 
 [[package]]
 name = "genealogie"
-version = "0.19.0"
+version = "0.20.0"
 dependencies = [
  "base64 0.22.1",
+ "futures-util",
  "image",
  "pdf-writer",
  "percent-encoding",

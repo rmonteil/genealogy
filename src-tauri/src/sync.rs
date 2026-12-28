@@ -297,6 +297,20 @@ pub fn unlink(conn: &Connection, tree_id: &str) -> Res<()> {
 
 /// Copie les fichiers des documents de `rows` de `from` vers `to` (s'ils n'y sont pas déjà).
 fn copy_documents(rows: &[RowChange], from: &Path, to: &Path) -> Res<()> {
+    put_documents(rows, from, to, false)
+}
+
+/// Range dans l'application les documents reçus. Par Google Drive sur téléphone, ils sont déplacés : la
+/// copie locale ne sert à personne d'autre et un gros arbre prendrait deux fois sa place.
+fn take_documents(rows: &[RowChange], l: Option<&Link>, folder: &Path, docs_dir: &Path) -> Res<()> {
+    let light = LIGHT && l.map_or(true, |l| l.drive_folder().is_some());
+    put_documents(rows, &folder.join("documents"), docs_dir, light)
+}
+
+/// Téléphone : le dossier d'un arbre y est toujours la copie locale de Google Drive.
+pub const LIGHT: bool = cfg!(target_os = "android");
+
+fn put_documents(rows: &[RowChange], from: &Path, to: &Path, take: bool) -> Res<()> {
     for r in rows.iter().filter(|r| r.tbl == "documents") {
         let Some(sp) = r.after.as_ref().and_then(|a| a.get("storage_path")).and_then(Value::as_str) else {
             continue;
@@ -308,6 +322,10 @@ fn copy_documents(rows: &[RowChange], from: &Path, to: &Path) -> Res<()> {
             continue; // fichier pas encore arrivé par le service de partage : il sera copié plus tard
         }
         std::fs::create_dir_all(dest.parent().unwrap_or(to)).map_err(err)?;
+        if take {
+            std::fs::rename(&src, &dest).map_err(err)?;
+            continue;
+        }
         let tmp = dest.with_extension("partiel");
         std::fs::copy(&src, &tmp).map_err(err)?;
         std::fs::rename(&tmp, &dest).map_err(err)?;
@@ -421,7 +439,7 @@ pub fn join(conn: &mut Connection, docs_dir: &Path, folder: &Path, device_name: 
     if base.rows.iter().any(|r| r.tbl == "trees" && r.key.get("id").and_then(Value::as_str) != Some(&m.tree_id)) {
         return Err("Dossier partagé incohérent (base.json).".into());
     }
-    copy_documents(&base.rows, &folder.join("documents"), docs_dir)?;
+    take_documents(&base.rows, None, folder, docs_dir)?;
     let tx = conn.transaction().map_err(err)?;
     history::apply_rows(&tx, &base.rows)?;
     remember_times(&tx, &m.tree_id, &base.rows, &base.created_at)?;
@@ -786,7 +804,7 @@ pub fn receive(conn: &mut Connection, docs_dir: &Path, tree_id: &str, uids: &[St
         return Ok(None);
     }
     let p = plan(conn, &l, &entries)?;
-    copy_documents(&p.rows, &Path::new(&l.folder).join("documents"), docs_dir)?;
+    take_documents(&p.rows, Some(&l), Path::new(&l.folder), docs_dir)?;
     let devices: Vec<&str> = entries.iter().map(|e| e.device_id.as_str()).collect::<HashSet<_>>().into_iter().collect();
     let source = format!("sync:{}", devices.join(","));
     let label = receive_label(&entries);
@@ -838,6 +856,33 @@ fn exchange_places(conn: &Connection, l: &Link) -> Res<()> {
         }
     }
     Ok(())
+}
+
+/// Documents de l'arbre dont le fichier est arrivé après la modification qui les ajoute : on les range.
+pub fn settle_documents(conn: &Connection, docs_dir: &Path, tree_id: &str) -> Res<()> {
+    let Some(l) = link(conn, tree_id)? else { return Ok(()) };
+    let mut st = conn.prepare("select storage_path from documents where tree_id = ?1").map_err(err)?;
+    let paths: Vec<String> = st.query_map([tree_id], |r| r.get(0)).map_err(err)?.collect::<rusqlite::Result<_>>().map_err(err)?;
+    let shared = Path::new(&l.folder).join("documents");
+    let late: Vec<RowChange> = paths
+        .into_iter()
+        .filter(|p| storage::resolve(docs_dir, p).is_some_and(|d| !d.exists()) && storage::resolve(&shared, p).is_some_and(|d| d.exists()))
+        .map(|p| RowChange {
+            tbl: "documents".into(),
+            op: "update".into(),
+            key: Value::Null,
+            before: None,
+            after: Some(serde_json::json!({ "storage_path": p })),
+        })
+        .collect();
+    take_documents(&late, Some(&l), Path::new(&l.folder), docs_dir)
+}
+
+/// Arbres synchronisés sur cet appareil.
+pub fn linked_trees(conn: &Connection) -> Res<Vec<String>> {
+    let mut st = conn.prepare("select tree_id from sync_links").map_err(err)?;
+    let rows = st.query_map([], |r| r.get(0)).map_err(err)?;
+    rows.collect::<rusqlite::Result<_>>().map_err(err)
 }
 
 pub fn status(conn: &Connection, tree_id: &str) -> Res<Status> {

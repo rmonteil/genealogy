@@ -17,7 +17,10 @@ l'APK de la version suivante par-dessus : les données sont gardées, à conditi
   mises à jour de Tauri n'existe que sur ordinateur (dépendances
   `cfg(not(android/ios))` dans `Cargo.toml`, capacité `capabilities/desktop.json`, `isMobile` côté interface).
 - Pas de bouton pour ouvrir le dossier des données, ni de synchronisation par dossier partagé : Android ne donne pas accès à un dossier libre.
-  Pour passer un arbre de l'ordinateur au téléphone : sauvegarde .zip, puis « Importer un fichier » sur le téléphone.
+- Pour passer un arbre de l'ordinateur au téléphone : synchronisation par **Google Drive** (docs/PARTAGE.md). La connexion passe par les
+  services Google du téléphone (`src-tauri/src/google_android.rs`, `GooglePlugin.kt`), pas par le navigateur : Google refuse le retour par
+  `127.0.0.1` aux applications Android. Il faut un client OAuth « Android » (docs/GOOGLE-DRIVE.md), lié à la clé de signature ci-dessous :
+  un APK signé avec une clé d'essai ne peut pas se connecter. Sinon : sauvegarde .zip, puis « Importer un fichier ».
 - Les fenêtres « Enregistrer » et « Ouvrir » d'Android renvoient des adresses `content://…` : `src-tauri/src/files.rs`
   passe par un fichier temporaire et le module fs de Tauri (sauvegarde, GEDCOM, site familial, copie d'un document, import).
 - Mise en page : la barre de navigation passe en bas sous 600 px (déjà prévu par le style Robliv).

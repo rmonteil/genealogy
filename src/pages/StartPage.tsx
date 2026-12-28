@@ -106,7 +106,7 @@ export default function StartPage() {
             <h2 className="start-title" ref={heading} tabIndex={-1}>{step.title}</h2>
             <p className="supporting-text">
               {step.id === 'moi'
-                ? 'L’arbre partira de vous, ou de la personne dont vous faites l’arbre. Tout reste sur cet ordinateur, et votre saisie est gardée si vous vous arrêtez en route.'
+                ? 'L’arbre partira de vous, ou de la personne dont vous faites l’arbre. Tout reste sur cet appareil, et votre saisie est gardée si vous vous arrêtez en route.'
                 : step.id === 'fin'
                   ? 'Relisez, puis enregistrez. Vous pourrez tout corriger et compléter ensuite.'
                   : 'Laissez vide ce que vous ne savez pas. Une année ou « vers 1930 » suffit.'}

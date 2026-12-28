@@ -12,6 +12,8 @@ mod db;
 mod doc_merge;
 mod files;
 mod gdrive;
+#[cfg(target_os = "android")]
+mod google_android;
 mod gedcom;
 mod highlights;
 mod identity;
@@ -57,6 +59,8 @@ pub struct AppState {
     tiles_dir: PathBuf,
     /// une seule synchronisation Google Drive à la fois
     drive_lock: tokio::sync::Mutex<()>,
+    /// pour arrêter le téléchargement d'un arbre qu'on rejoint
+    join_stop: tokio::sync::Notify,
     /// recherches avec l'IA en cours
     research: research::Jobs,
 }
@@ -870,6 +874,10 @@ async fn update_from_file(app: tauri::AppHandle, state: S<'_>, tree_id: String, 
 
 /// Met à jour la copie locale d'un arbre synchronisé par Google Drive (rien pour un dossier ordinaire).
 async fn drive_mirror(state: &AppState, tree_id: &str, pull: bool, push: bool) -> Res<()> {
+    drive_exchange(state, tree_id, pull, push, &|_, _| {}).await
+}
+
+async fn drive_exchange(state: &AppState, tree_id: &str, pull: bool, push: bool, progress: gdrive::OnProgress<'_>) -> Res<()> {
     let link = {
         let conn = state.db()?;
         sync::link(&conn, tree_id)?
@@ -878,14 +886,41 @@ async fn drive_mirror(state: &AppState, tree_id: &str, pull: bool, push: bool) -
     let Some(folder_id) = l.drive_folder() else { return Ok(()) };
     let _one_at_a_time = state.drive_lock.lock().await;
     let drive = gdrive::Drive::open(&state.data_dir).await?;
-    let m = gdrive::Mirror { tree_id, folder_id, cache: std::path::Path::new(&l.folder), own_device: &l.device_id };
+    let m = gdrive::Mirror { tree_id, folder_id, cache: std::path::Path::new(&l.folder), own_device: &l.device_id, docs: &state.docs_dir, light: sync::LIGHT };
     if pull {
-        drive.pull(&m).await?;
+        drive.pull(&m, progress).await?;
     }
     if push {
-        drive.push(&m).await?;
+        drive.push(&m, progress).await?;
     }
     Ok(())
+}
+
+/// Où en est l'échange du premier envoi ou du premier téléchargement, en octets.
+#[derive(serde::Serialize, Clone)]
+struct DriveProgress {
+    done: u64,
+    total: u64,
+}
+
+type ProgressChannel = tauri::ipc::Channel<DriveProgress>;
+
+/// Pendant un long échange, l'écran du téléphone reste allumé : éteint, Android arrêterait l'application.
+struct Awake;
+
+impl Awake {
+    fn new() -> Awake {
+        #[cfg(target_os = "android")]
+        google_android::keep_awake(true);
+        Awake
+    }
+}
+
+impl Drop for Awake {
+    fn drop(&mut self) {
+        #[cfg(target_os = "android")]
+        google_android::keep_awake(false);
+    }
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -895,6 +930,7 @@ async fn sync_status(state: S<'_>, tree_id: String) -> Res<sync::Status> {
     let mut problem = drive_mirror(&state, &tree_id, true, false).await.err();
     let mut s = {
         let conn = state.db()?;
+        sync::settle_documents(&conn, &state.docs_dir, &tree_id)?;
         sync::status(&conn, &tree_id)?
     };
     if problem.is_none() {
@@ -908,7 +944,10 @@ async fn sync_status(state: S<'_>, tree_id: String) -> Res<sync::Status> {
 }
 
 #[tauri::command(rename_all = "snake_case")]
-fn sync_default_device_name() -> String {
+async fn sync_default_device_name() -> String {
+    #[cfg(target_os = "android")]
+    return google_android::device_name().await;
+    #[cfg(not(target_os = "android"))]
     sync::default_device_name()
 }
 
@@ -966,6 +1005,12 @@ fn sync_unlink(state: S, tree_id: String) -> Res<()> {
     Ok(())
 }
 
+/// Arbres synchronisés ici (par Google Drive ou un dossier) : la liste des arbres le dit.
+#[tauri::command(rename_all = "snake_case")]
+fn synced_trees(state: S) -> Res<Vec<String>> {
+    sync::linked_trees(&*state.db()?)
+}
+
 // ---------- Google Drive ----------
 #[tauri::command(rename_all = "snake_case")]
 fn google_drive_available() -> bool {
@@ -980,6 +1025,12 @@ fn google_drive_account(state: S) -> Option<gdrive::AccountInfo> {
 /// Ouvre la page de connexion de Google dans le navigateur et attend la réponse.
 #[tauri::command(rename_all = "snake_case")]
 async fn google_drive_connect(app: tauri::AppHandle, state: S<'_>) -> Res<gdrive::AccountInfo> {
+    #[cfg(target_os = "android")]
+    {
+        let _ = app;
+        gdrive::connect(&state.data_dir).await
+    }
+    #[cfg(not(target_os = "android"))]
     gdrive::connect(&state.data_dir, |url| app.opener().open_url(url, None::<&str>).map_err(err)).await
 }
 
@@ -991,7 +1042,8 @@ async fn google_drive_disconnect(state: S<'_>) -> Res<()> {
 
 /// Partage un arbre sur Google Drive.
 #[tauri::command(rename_all = "snake_case")]
-async fn sync_share_drive(state: S<'_>, tree_id: String, device_name: String) -> Res<sync::Link> {
+async fn sync_share_drive(state: S<'_>, tree_id: String, device_name: String, on_progress: ProgressChannel) -> Res<sync::Link> {
+    let _awake = Awake::new();
     let drive = gdrive::Drive::open(&state.data_dir).await?;
     let name = {
         let conn = state.db()?;
@@ -1008,7 +1060,10 @@ async fn sync_share_drive(state: S<'_>, tree_id: String, device_name: String) ->
         sync::share_into(&conn, &state.docs_dir, &tree_id, &cache, &device_name, Some(&format!("gdrive:{folder_id}")))?;
     }
     // envoi de l'état de départ ; s'il est interrompu, il reprendra à la prochaine vérification
-    drive_mirror(&state, &tree_id, false, true).await?;
+    drive_exchange(&state, &tree_id, false, true, &|done, total| {
+        let _ = on_progress.send(DriveProgress { done, total });
+    })
+    .await?;
     let conn = state.db()?;
     sync::link(&conn, &tree_id)?.ok_or_else(|| "Cet arbre n’est pas synchronisé.".into())
 }
@@ -1019,24 +1074,39 @@ async fn google_drive_trees(state: S<'_>) -> Res<Vec<gdrive::SharedTree>> {
     gdrive::Drive::open(&state.data_dir).await?.shared_trees().await
 }
 
+/// Arrête le téléchargement d'un arbre qu'on rejoint (rien si aucun n'est en cours).
+#[tauri::command(rename_all = "snake_case")]
+fn sync_join_stop(state: S) {
+    state.join_stop.notify_waiters();
+}
+
 /// Rejoint un arbre partagé sur Google Drive : télécharge son dossier puis fait comme pour un dossier partagé.
 #[tauri::command(rename_all = "snake_case")]
-async fn sync_join_drive(state: S<'_>, folder_id: String, tree_id: String, device_name: String) -> Res<Tree> {
+async fn sync_join_drive(state: S<'_>, folder_id: String, tree_id: String, device_name: String, on_progress: ProgressChannel) -> Res<Tree> {
+    let _awake = Awake::new();
     {
         let conn = state.db()?;
         if let Some(l) = sync::link(&conn, &tree_id)? {
             if l.drive_folder() == Some(folder_id.as_str()) {
                 return db::load_tree(&conn, &tree_id).map(|d| d.tree);
             }
-            return Err("Cet arbre est déjà synchronisé autrement sur cet ordinateur.".into());
+            return Err("Cet arbre est déjà synchronisé autrement sur cet appareil.".into());
         }
     }
     let cache = gdrive::cache_dir(&state.data_dir, &tree_id);
     {
         let _one_at_a_time = state.drive_lock.lock().await;
         let drive = gdrive::Drive::open(&state.data_dir).await?;
-        let m = gdrive::Mirror { tree_id: &tree_id, folder_id: &folder_id, cache: &cache, own_device: "" };
-        drive.pull(&m).await?;
+        let m = gdrive::Mirror { tree_id: &tree_id, folder_id: &folder_id, cache: &cache, own_device: "", docs: &state.docs_dir, light: sync::LIGHT };
+        let progress = |done, total| {
+            let _ = on_progress.send(DriveProgress { done, total });
+        };
+        tokio::select! {
+            pulled = drive.pull(&m, &progress) => { pulled?; }
+            () = state.join_stop.notified() => {
+                return Err("Téléchargement arrêté. Il reprendra où il en était si vous rejoignez de nouveau cet arbre.".into());
+            }
+        }
     }
     let tree = {
         let mut conn = state.db()?;
@@ -1084,7 +1154,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init());
     #[cfg(target_os = "android")]
-    let builder = builder.plugin(share::init());
+    let builder = builder.plugin(share::init()).plugin(google_android::init());
     builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -1123,6 +1193,7 @@ pub fn run() {
                 data_dir,
                 docs_dir,
                 drive_lock: tokio::sync::Mutex::new(()),
+                join_stop: tokio::sync::Notify::new(),
                 research: research::Jobs::default(),
             });
             Ok(())
@@ -1184,6 +1255,8 @@ pub fn run() {
             sync_receive,
             sync_rename_device,
             sync_unlink,
+            synced_trees,
+            sync_join_stop,
             google_drive_available,
             google_drive_account,
             google_drive_connect,

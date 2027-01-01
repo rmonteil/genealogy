@@ -1,5 +1,9 @@
 # Nouveautés
 
+## À venir
+
+- **Transcription complète d'un acte** : quand la fiche d'un document en contient une, **Lire l'acte** ne montre plus l'ancien extrait à côté.
+
 ## 0.20.0
 
 Votre arbre sur le téléphone, par Google Drive

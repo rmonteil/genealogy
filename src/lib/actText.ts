@@ -131,7 +131,10 @@ function quoted(text: string): Array<[number, number]> {
 export function parseDescription(text: string): ActText {
   const passages: Passage[] = []
   let modern = ''
-  for (const [start, end] of quoted(text)) {
+  const quotes = quoted(text)
+  // « Transcription complète » : l'extrait et sa traduction, écrits avant elle, feraient double emploi
+  const whole = quotes.findIndex(([start]) => LABEL.exec(text.slice(0, start - 1))?.[1].startsWith('Transcription complète'))
+  for (const [start, end] of quotes.slice(Math.max(whole, 0))) {
     const before = text.slice(0, start - 1)
     if (TRANSLATED.test(before)) {
       modern = [modern, text.slice(start, end).trim()].filter(Boolean).join('\n\n')

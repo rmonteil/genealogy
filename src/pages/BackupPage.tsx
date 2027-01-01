@@ -46,7 +46,7 @@ export default function BackupPage() {
           </button>
           <p className="supporting-text">
             Un seul fichier .zip avec tout : personnes, photos, documents, et même vos notes personnelles. Gardez-le pour vous.
-            Pour un proche, passez par « Exporter ou partager ».
+            Pour un proche, passez par «{'\u00a0'}Exporter ou partager{'\u00a0'}».
           </p>
           {error && <p className="error-text" role="alert">{error}</p>}
         </div>

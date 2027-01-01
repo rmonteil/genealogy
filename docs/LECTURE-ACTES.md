@@ -17,6 +17,9 @@ Pour un PDF, **Aide à la lecture** garde l'ancienne fenêtre (`ReadingDialog.ts
 - **Lexique** (`src/lib/glossary.ts`) : les mots soulignés en pointillé ont une explication. Écrit à la main, sans
   réseau ; n'y ajouter que ce qui est sûr, ou dire que le sens dépend de l'acte.
 - **Français courant** : l'acte réécrit en français d'aujourd'hui, traduit s'il le faut, par Claude pendant la lecture.
+- Un acte en plusieurs images : « Page 2 sur 3 » et deux flèches, posées sur l'image. Les pages sont les documents au même titre, à
+  « (page 2 sur 3) » près (`src/lib/docPages.ts`). Le texte ne bouge pas en changeant de page, car la transcription vaut souvent pour toutes.
+- Petit écran, un mot choisi : les onglets, « Avant » et « Suivante » s'effacent pour laisser le mot visible dans sa phrase.
 
 ## Transcription et traduction
 

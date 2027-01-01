@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { claudeStatus, correctReading, isSite, listDocumentReadings, readDocumentWithClaude, setReadingStatus, translateWithClaude, type DocumentReading, type Zone } from '../lib/api'
 import { correctedLayout, lineShape, parseDescription, parseLayout, parseReading, proposals, replaceInReading, translateReading, withTranslation, wordSpan, type Line, type Word } from '../lib/actText'
 import { formatWhen } from '../lib/changes'
+import { pageLabel } from '../lib/docPages'
 import { explain } from '../lib/glossary'
 import { inLanguage } from '../lib/language'
 import { useTree } from '../lib/TreeContext'
@@ -40,13 +41,20 @@ const PRESETS: Array<{ label: string; look: Pick<Look, 'contrast' | 'brightness'
 /** Le réglage de l'image est retenu sur cet appareil : il ne change pas le document. */
 function useLook(id: string): [Look, (l: Look) => void] {
   const key = `acte.image.${id}`
-  const [look, setLook] = useState<Look>(() => {
+  const stored = (): Look => {
     try {
       return { ...PLAIN, ...JSON.parse(localStorage.getItem(key) ?? '{}') }
     } catch {
       return PLAIN
     }
-  })
+  }
+  const [look, setLook] = useState(stored)
+  // une autre page de l'acte a ses propres réglages
+  const [shown, setShown] = useState(id)
+  if (shown !== id) {
+    setShown(id)
+    setLook(stored())
+  }
   return [
     look,
     (l) => {
@@ -67,12 +75,15 @@ const same = (a: Spot | null, b: Spot | null) => a?.line === b?.line && a?.word 
  * Lire un acte : l'image d'un côté, le texte de l'autre. Le mot survolé, touché ou choisi au clavier est montré
  * des deux côtés ; quand sa place exacte n'est pas sûre, seule sa ligne l'est (voir docs/LECTURE-ACTES.md).
  */
-export default function ActReader({ doc, src, canEdit, translated = false, onClose }: {
+export default function ActReader({ doc, src, canEdit, translated = false, pages = [], onPage, onClose }: {
   doc: DocumentRow
   src: string
   canEdit: boolean
   /** s'ouvre sur la traduction (ou le français courant) */
   translated?: boolean
+  /** les pages du même acte, s'il en a plusieurs (src/lib/docPages.ts) */
+  pages?: DocumentRow[]
+  onPage?: (id: string) => void
   onClose: () => void
 }) {
   const { snackbar } = useUi()
@@ -90,6 +101,10 @@ export default function ActReader({ doc, src, canEdit, translated = false, onClo
   const [fresh, setFresh] = useState('')
   useEffect(() => {
     let live = true
+    setReadings(null)
+    setPicked(null)
+    setFresh('')
+    setError(null)
     claudeStatus().then((c) => live && setClaude(!!c))
     listDocumentReadings(doc.id)
       .then((l) => live && setReadings(l))
@@ -209,7 +224,14 @@ export default function ActReader({ doc, src, canEdit, translated = false, onClo
   }, [reading?.id, picked])
 
   const showInText = (s: Spot) =>
-    pane.current?.querySelector(`[data-line="${s.line}"]${s.word >= 0 ? `[data-word="${s.word}"]` : ''}`)?.scrollIntoView({ block: 'nearest' })
+{
+    const box = pane.current?.getBoundingClientRect()
+    const el = pane.current?.querySelector(`[data-line="${s.line}"]${s.word >= 0 ? `[data-word="${s.word}"]` : ''}`)
+    if (!box || !el) return
+    const r = el.getBoundingClientRect()
+    // un mot caché revient au milieu, avec ce qui l'entoure ; une ligne plus haute que la vue, par son début
+    if (r.top < box.top || r.bottom > box.bottom) el.scrollIntoView({ block: r.height < box.height ? 'center' : 'start' })
+  }
 
   const choose = (s: Spot, from: 'texte' | 'image') => {
     setChosen(s)
@@ -389,6 +411,9 @@ export default function ActReader({ doc, src, canEdit, translated = false, onClo
     look.negative && 'grayscale(1) invert(1)',
   ].filter(Boolean).join(' ')
 
+  const at = pages.findIndex((p) => p.id === doc.id)
+  // une correction en cours, ou une lecture par Claude, appartient à la page montrée
+  const stay = !!busy || draft !== '' || !!fresh
   let n = -1 // rang de la ligne dans tout l'acte
   return (
     <Modal title={doc.title || 'Acte'} onClose={onClose} full unsaved={draft !== '' || (!!fresh && !reading)} busy={!!busy}>
@@ -479,6 +504,13 @@ export default function ActReader({ doc, src, canEdit, translated = false, onClo
               </div>
             </div>
           </div>
+          {at >= 0 && onPage && (
+            <div className="act-pages" role="group" aria-label="Pages de l’acte">
+              <button className="icon-button" aria-label="Page précédente" title="Page précédente" disabled={stay || at === 0} onClick={() => onPage(pages[at - 1].id)}><Icon name="chevron-left" /></button>
+              <span aria-live="polite">{pageLabel(doc)}</span>
+              <button className="icon-button" aria-label="Page suivante" title="Page suivante" disabled={stay || at === pages.length - 1} onClick={() => onPage(pages[at + 1].id)}><Icon name="chevron-right" /></button>
+            </div>
+          )}
         </section>
 
         <section className="act-side" aria-label="Texte de l’acte">
@@ -534,7 +566,7 @@ export default function ActReader({ doc, src, canEdit, translated = false, onClo
                         {p.label && <h3>{p.label}</h3>}
                         {p.lines.map((l) => {
                           n++
-                          return <TextLine key={l.start} line={l} index={n} spot={spot?.line === n ? spot : null} />
+                          return <TextLine key={l.start} line={l} index={n} spot={spot?.line === n ? spot : null} whole={placed || spot?.word === -1} />
                         })}
                       </div>
                     ))}
@@ -629,8 +661,8 @@ export default function ActReader({ doc, src, canEdit, translated = false, onClo
             <div className="act-bar act-steps">
               {lines.length > 1 && (
                 <>
-                  <button className="tonal" aria-label="Ligne d’avant" title="Ligne d’avant" onClick={() => goLine(-1)} disabled={chosen?.line === 0}><Icon name="arrow-up" /><span className="act-label">Avant</span></button>
-                  <button className="tonal" aria-label="Ligne suivante" title="Ligne suivante" onClick={() => goLine(1)} disabled={chosen?.line === lines.length - 1}><Icon name="arrow-down" /><span className="act-label">Suivante</span></button>
+                  <button className="tonal act-step" aria-label="Ligne d’avant" title="Ligne d’avant" onClick={() => goLine(-1)} disabled={chosen?.line === 0}><Icon name="arrow-up" /><span className="act-label">Avant</span></button>
+                  <button className="tonal act-step" aria-label="Ligne suivante" title="Ligne suivante" onClick={() => goLine(1)} disabled={chosen?.line === lines.length - 1}><Icon name="arrow-down" /><span className="act-label">Suivante</span></button>
                 </>
               )}
               {doubts.length > 0 && (
@@ -647,9 +679,10 @@ export default function ActReader({ doc, src, canEdit, translated = false, onClo
   )
 }
 
-function TextLine({ line, index, spot }: { line: Line; index: number; spot: Spot | null }) {
+/** `whole` : la ligne entière est teintée, comme sur l'image. Sans image reliée, un mot choisi suffit : la ligne peut faire une page. */
+function TextLine({ line, index, spot, whole }: { line: Line; index: number; spot: Spot | null; whole: boolean }) {
   return (
-    <p className={spot ? 'act-row on' : 'act-row'} data-line={index}>
+    <p className={spot && whole ? 'act-row on' : 'act-row'} data-line={index}>
       {line.words.map((w, j) => {
         const cls = [w.doubt && 'doubt', !w.doubt && explain(w.text) && 'known', spot?.word === j && 'on'].filter(Boolean).join(' ')
         return (
@@ -696,14 +729,14 @@ function WordPanel({ word, canEdit, lineOnly, onDraft, onSave, onClose }: {
         <button className="icon-button" onClick={onClose} aria-label="Fermer ce mot" title="Fermer ce mot"><Icon name="close" /></button>
       </div>
       {entry && <p>{entry.lang && <em>{entry.lang === 'latin' ? 'Latin. ' : 'Italien. '}</em>}{entry.meaning}</p>}
-      {word.doubt && <p>{word.doubt === 'illisible' ? 'Ce passage n’a pas pu être lu. Le lisez-vous sur l’image ?' : 'Ce mot a été lu sans certitude. Comparez avec l’image.'}</p>}
+      {word.doubt && <p className="act-why">{word.doubt === 'illisible' ? 'Ce passage n’a pas pu être lu. Le lisez-vous sur l’image ?' : 'Ce mot a été lu sans certitude. Comparez avec l’image.'}</p>}
       {lineOnly && <p className="supporting-text">La place exacte du mot n’est pas sûre : toute sa ligne est montrée sur l’image.</p>}
       {canEdit && !editing && (
         <div className="act-actions">
           {options.map((o) => (
             <button key={o} className="primary" disabled={saving} onClick={() => save(o)}><Icon name="check" />{options.length > 1 ? `C’est « ${o} »` : 'C’est bien ça'}</button>
           ))}
-          <button className={word.doubt ? 'tonal' : 'text'} disabled={saving} onClick={() => setEditing(true)}><Icon name="edit" />Corriger ce mot</button>
+          <button className={word.doubt ? 'tonal' : 'text'} disabled={saving} onClick={() => setEditing(true)}><Icon name="edit" />{options.length ? 'Corriger' : 'Corriger ce mot'}</button>
         </div>
       )}
       {canEdit && editing && (

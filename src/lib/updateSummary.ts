@@ -1,7 +1,7 @@
 import type { UpdateSummary } from './api'
 
 /** « un lien », « une union », « 3 liens » ; `one` commence par son article. */
-const n = (count: number, one: string, many: string) => (count === 1 ? one : `${count} ${many}`)
+const n = (count: number, one: string, many: string) => (count === 1 ? one : `${count.toLocaleString('fr-FR')} ${many}`)
 
 /** « 3 nouvelles personnes, 12 fiches complétées, 2 documents » : ce que la mise à jour apporte. */
 export function updateParts(s: UpdateSummary): string[] {
@@ -34,8 +34,8 @@ const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1)
 export function updateIntro(s: UpdateSummary): string {
   const recognized =
     s.matched === s.persons
-      ? `Les ${s.persons} personnes de la sauvegarde sont toutes reconnues dans votre arbre.`
-      : `Sur ${s.persons} personnes dans la sauvegarde, ${s.matched} sont déjà dans votre arbre.`
+      ? `Les ${s.persons.toLocaleString('fr-FR')} personnes de la sauvegarde sont toutes reconnues dans votre arbre.`
+      : `Sur ${s.persons.toLocaleString('fr-FR')} personnes dans la sauvegarde, ${s.matched.toLocaleString('fr-FR')} sont déjà dans votre arbre.`
   const parts = updateParts(s)
   const brings = parts.length ? ` Elle apporte : ${joinFr(parts)}.` : ''
   const diff = s.differences.length

@@ -1,10 +1,13 @@
 # Nouveautés
 
-## À venir
+## 0.21.0
 
-- **Transcription complète d'un acte** : quand la fiche d'un document en contient une, **Lire l'acte** ne montre plus l'ancien extrait à côté.
+Lire un acte
 - **Textes relus** : quand une sauvegarde corrige une transcription, **Choisir une sauvegarde** remplace l'ancien texte, au lieu de garder
   les deux. Ce que vous avez écrit autour reste. Il faut cette version pour reprendre une telle sauvegarde.
+- Un acte en plusieurs images se lit sans sortir de **Lire l'acte** : **Page 1 sur 3**, avec une flèche de chaque côté.
+- Quand la fiche d'un document contient la transcription complète, **Lire l'acte** ne montre plus l'ancien extrait à côté.
+- Sur téléphone et dans une petite fenêtre, le mot que vous touchez reste visible dans sa phrase, avec ses boutons dessous.
 
 Exporter sans rien dire des vivants
 - Un document peut nommer une personne vivante sans lui être rattaché, par exemple une fiche de famille jointe à un aïeul. Il pouvait
@@ -14,7 +17,7 @@ Exporter sans rien dire des vivants
 
 Plus rapide
 - Sur ordinateur, zoomer à la molette dans l'arbre complet et dans l'éventail de toutes les générations est deux à trois fois plus fluide.
-- L'écran Sources s'ouvre plus vite et défile sans à-coups, même avec des centaines de sources.
+- L'écran Sources s'ouvre plus vite et défile sans à-coups, même avec des centaines de sources. Ses filtres sont toujours dans le même ordre.
 - Chercher dans les documents reste immédiat quand ils ont de longues transcriptions.
 - Éventail de toutes les générations vu de loin, sur ordinateur : les noms trop petits pour être lus apparaissent quand on zoome.
 

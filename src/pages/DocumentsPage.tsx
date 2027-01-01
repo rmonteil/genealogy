@@ -5,7 +5,11 @@ import { DocumentGrid, kindPlurals, UploadDialog } from '../components/documents
 import Icon from '../components/Icon'
 import TopAppBar from '../components/TopAppBar'
 import { useTree } from '../lib/TreeContext'
-import type { DocumentKind } from '../lib/types'
+import { perTree } from '../lib/perTree'
+import type { DocumentKind, DocumentRow } from '../lib/types'
+
+/** ce qu'on cherche dans un document, transcription comprise : préparé une fois, pas à chaque lettre tapée */
+const wordsOf = perTree((d: DocumentRow) => `${d.title} ${d.description} ${d.doc_date}`.toLowerCase())
 
 export default function DocumentsPage() {
   const { data, canEdit } = useTree()
@@ -18,7 +22,7 @@ export default function DocumentsPage() {
     return data.documents.filter(
       (d) =>
         (kind === 'tous' || d.kind === kind) &&
-        (!needle || `${d.title} ${d.description} ${d.doc_date}`.toLowerCase().includes(needle)),
+        (!needle || wordsOf(d).includes(needle)),
     )
   }, [data.documents, kind, q])
 

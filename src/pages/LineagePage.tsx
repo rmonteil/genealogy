@@ -16,6 +16,7 @@ import ZoomActions from '../components/ZoomActions'
 import { BOX_H, BOX_W, computeChart, computeFan, computeFullFan, fanBounds, polar, sectorPath, type ChartLayout, type FanSlot } from '../lib/chartLayout'
 import { familyName, fullName, lifeSpan, partners, yearOf, type FamilyIndex } from '../lib/family'
 import { completeness, generationName, implexes, sosaList, sosaRelation, sosaSide, type SosaEntry } from '../lib/sosa'
+import { isMobile } from '../lib/api'
 import { cardZoom } from '../lib/preferences'
 import { PROBABLE_HELP } from '../lib/proof'
 import { fitText, SAFETY, wrap, type Block } from '../lib/textFit'
@@ -326,7 +327,7 @@ function Drawing({
                 className="tree-inner"
                 style={{ width: size.width, height: size.height, transform: `scale(${zoom})`, left: `max(0px, calc(50% - ${(size.width * zoom) / 2}px))` }}
               >
-                {fan && <FanView fan={fan} probable={probable} readId={sheet.id} onPick={pickFan} />}
+                {fan && <FanView fan={fan} smallest={isMobile ? 0 : Math.ceil(FAN_LEGIBLE / zoom)} probable={probable} readId={sheet.id} onPick={pickFan} />}
                 {chart && area && <ChartView chart={chart} area={area} probable={probable} readId={sheet.id} onPick={onPick} />}
               </div>
             </div>
@@ -404,20 +405,26 @@ function fanDrawing(index: FamilyIndex, rootId: string, generations: number) {
   return { slots, scale, cx: margin - left, cy: margin - top, width, height, focusX: width / 2, focusY: height / 2 }
 }
 
-const FanView = memo(function FanView({ fan, probable, readId, onPick }: { fan: ReturnType<typeof fanDrawing>; probable: Set<string>; readId: string | null; onPick: (id: string) => void }) {
+/**
+ * Hauteur des lettres à l'écran (px) au-dessous de laquelle un nom n'est plus qu'un gribouillis, long à dessiner.
+ * Pas sur téléphone : son moteur dessine ces textes à part, les ajouter et les retirer y coûte plus que les garder.
+ */
+const FAN_LEGIBLE = 3
+
+const FanView = memo(function FanView({ fan, smallest, probable, readId, onPick }: { fan: ReturnType<typeof fanDrawing>; /** taille du plus petit texte écrit, en unités du dessin */ smallest: number; probable: Set<string>; readId: string | null; onPick: (id: string) => void }) {
   const { index } = useTree()
   return (
     <svg className="fan-chart" style={{ '--fan-scale': fan.scale } as CSSProperties} width={fan.width} height={fan.height} role="group" aria-label="Éventail des ancêtres">
       <g transform={`translate(${fan.cx},${fan.cy})`}>
         {fan.slots.map((s) => (
-          <FanSector key={s.sosa} slot={s} scale={fan.scale} person={s.personId ? index.byId.get(s.personId) : undefined} probable={Boolean(s.personId && probable.has(s.personId))} read={!!s.personId && s.personId === readId} onPick={onPick} />
+          <FanSector key={s.sosa} slot={s} scale={fan.scale} smallest={smallest} person={s.personId ? index.byId.get(s.personId) : undefined} probable={Boolean(s.personId && probable.has(s.personId))} read={!!s.personId && s.personId === readId} onPick={onPick} />
         ))}
       </g>
     </svg>
   )
 })
 
-function FanSector({ slot, scale, person, probable, read, onPick }: { slot: FanSlot; scale: number; person?: Person; probable: boolean; read: boolean; onPick: (id: string) => void }) {
+function FanSector({ slot, scale, smallest, person, probable, read, onPick }: { slot: FanSlot; scale: number; smallest: number; person?: Person; probable: boolean; read: boolean; onPick: (id: string) => void }) {
   const g = slot.generation
   const side = g === 1 ? 'root' : sosaSide(slot.sosa) === 'father' ? 'father' : 'mother'
   const cls = `fan-slot ${person ? `side-${side} gen-${g % 2 ? 'odd' : 'even'}` : 'empty'}${probable ? ' is-probable' : ''}${read ? ' is-read' : ''}`
@@ -458,7 +465,7 @@ function FanSector({ slot, scale, person, probable, read, onPick }: { slot: FanS
     return fit && { ...fit, place: `translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${angle.toFixed(1)})` }
   }, [person, g, slot, font, mid, rMid, ring])
 
-  const text = drawn && (
+  const text = drawn && drawn.size >= smallest && (
     <text className="fan-text" textAnchor="middle" fontSize={drawn.size} transform={drawn.place}>
       {drawn.lines.map((t, i) => (
         <tspan

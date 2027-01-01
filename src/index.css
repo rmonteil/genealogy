@@ -1932,11 +1932,14 @@ dialog[open] {
 /* longues listes : ce qui est hors de l'écran n'est ni mis en page ni dessiné */
 .doc-grid > li,
 .sosa-list > li,
-.place-list > li,
-.source-list > li,
-.check-list > li {
+.place-list > li {
   content-visibility: auto;
   contain-intrinsic-size: auto 5rem;
+}
+
+/* listes de cartes : par paquets (src/components/Packs.tsx) */
+.packs > ul {
+  content-visibility: auto;
 }
 
 .doc-grid > li {

@@ -111,6 +111,8 @@ icônes Material Symbols Rounded en SVG, clair et sombre.
   `opacity`, `transform` ni `filter`. WebKitGTK (app Linux) les met sur une couche à part et redessine alors tout le reste un peu décalé,
   parfois avec un clignotement ; Chromium ne le montre pas. `npm run verifier:survol` le mesure dans WebKitGTK, y ajouter tout nouveau
   dessin.
+- **Longues listes** : en une colonne de cartes, `<Packs>` (`src/components/Packs.tsx`). Pas de `content-visibility` sur chaque ligne d'une
+  liste de centaines de cartes : WebKitGTK ralentit à chaque image du défilement. Mesurer toute nouvelle liste dans l'app Linux.
 - **Images** : `thumbnailUrl` dans les listes et les cartes, l'original seulement dans la visionneuse.
 - **Listes** : `.list` > `.list-item`.
 

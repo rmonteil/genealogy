@@ -640,7 +640,8 @@ fn apply_source_ops(state: S, tree_id: String, label: String, ops: Vec<sources::
 }
 
 /// Sources repérées dans les notes et les actes, prêtes à être créées (rien n'est écrit).
-#[tauri::command(rename_all = "snake_case")]
+/// Long sur un grand arbre (toutes les notes et tous les actes) : hors du fil principal, la fenêtre ne se fige pas.
+#[tauri::command(async, rename_all = "snake_case")]
 fn plan_source_import(state: S, tree_id: String) -> Res<sources_import::ImportPlan> {
     sources_import::plan(&*state.db()?, &tree_id)
 }

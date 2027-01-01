@@ -6,6 +6,12 @@
 - **Textes relus** : quand une sauvegarde corrige une transcription, **Choisir une sauvegarde** remplace l'ancien texte, au lieu de garder
   les deux. Ce que vous avez écrit autour reste. Il faut cette version pour reprendre une telle sauvegarde.
 
+Exporter sans rien dire des vivants
+- Un document peut nommer une personne vivante sans lui être rattaché, par exemple une fiche de famille jointe à un aïeul. Il pouvait
+  partir dans un export. Il est maintenant **retiré**, avec son image et son texte ; les sources aussi.
+- **Exporter ou partager** montre la liste de ces documents, avec le passage en question. Décochez ceux qui peuvent partir.
+- La sauvegarde complète garde toujours tout.
+
 Plus rapide
 - Sur ordinateur, zoomer à la molette dans l'arbre complet et dans l'éventail de toutes les générations est deux à trois fois plus fluide.
 - L'écran Sources s'ouvre plus vite et défile sans à-coups, même avec des centaines de sources.

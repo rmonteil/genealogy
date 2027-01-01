@@ -6,7 +6,7 @@ import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
 import { exportBranch, isMobile, listPlaces, previewBranch, shareBranch, showInFolder } from '../lib/api'
 import {
-  contents, FORMATS, hidesNames, livingMode, MAIL_LIMIT, REMOVE_ALL, removedText, SCOPES,
+  contents, FORMATS, hidesNames, livingMode, MAIL_LIMIT, mentionReason, REMOVE_ALL, removedText, SCOPES,
   type BranchFormat, type BranchOptions, type BranchScope, type BranchSummary, type ExportScope, type Removal,
 } from '../lib/branch'
 import { placeGroups } from '../lib/places'
@@ -14,6 +14,10 @@ import { useTree } from '../lib/TreeContext'
 
 /** Ce qui vient d'être envoyé ou enregistré ; `path` seulement sur ordinateur. */
 type Done = { format: BranchFormat; path: string | null; shared: boolean }
+
+/** Documents à vérifier montrés d'emblée ; les autres derrière un bouton. */
+const FIRST_MENTIONS = 5
+const NOTHING: string[] = []
 
 /**
  * « Exporter ou partager » : tout l'arbre, ou une partie à partir d'une personne (src-tauri/src/branch.rs). Seul écran d'où
@@ -30,6 +34,9 @@ export default function BranchPage() {
   const [format, setFormat] = useState<BranchFormat>(asked in FORMATS ? (asked as BranchFormat) : 'zip')
   const [removal, setRemoval] = useState<Removal>(REMOVE_ALL)
   const [withDocs, setWithDocs] = useState(true)
+  /** documents et sources à vérifier que l'on laisse partir ; oublié en quittant l'écran */
+  const [allowed, setAllowed] = useState<string[]>(NOTHING)
+  const [allMentions, setAllMentions] = useState(false)
   const [summary, setSummary] = useState<BranchSummary | null>(null)
   const [fresh, setFresh] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -50,7 +57,7 @@ export default function BranchPage() {
     setFresh(false)
     setError(null)
     setDone(null)
-    previewBranch(data.tree.id, { person_id: personId, scope, format, living, include_documents: withDocs, remove_notes, remove_testimony })
+    previewBranch(data.tree.id, { person_id: personId, scope, format, living, include_documents: withDocs, remove_notes, remove_testimony, allowed })
       .then((s) => {
         if (!current) return
         setSummary(s)
@@ -60,11 +67,11 @@ export default function BranchPage() {
     return () => {
       current = false
     }
-  }, [data, ready, personId, scope, format, living, withDocs, remove_notes, remove_testimony])
+  }, [data, ready, personId, scope, format, living, withDocs, remove_notes, remove_testimony, allowed])
 
   async function send(share: boolean) {
     if (!ready || !summary || !fresh) return
-    const options: BranchOptions = { person_id: personId, scope, format, living, include_documents: withDocs, remove_notes, remove_testimony }
+    const options: BranchOptions = { person_id: personId, scope, format, living, include_documents: withDocs, remove_notes, remove_testimony, allowed }
     setBusy(true)
     setError(null)
     setDone(null)
@@ -93,7 +100,9 @@ export default function BranchPage() {
       .catch(() => setUnplaced(0))
   }, [data, format])
 
-  const removed = summary ? removedText(summary, removal, format) : ''
+  const removed = summary ? removedText(summary, removal, format, allowed) : ''
+  const mentions = (removal.details && summary?.mentions) || []
+  const shownMentions = allMentions ? mentions : mentions.slice(0, FIRST_MENTIONS)
   const n = (count: number | undefined) => (count === undefined ? '' : ` (${count.toLocaleString('fr-FR')} personne${count > 1 ? 's' : ''})`)
   const check = (field: keyof Removal, checked: boolean, label: string, help: ReactNode) => (
     <label className={checked ? 'merge-choice on' : 'merge-choice'}>
@@ -173,12 +182,49 @@ export default function BranchPage() {
               )}
             </fieldset>
 
+            {mentions.length > 0 && (
+              <fieldset className="quality-picker">
+                <legend className="section-title">À vérifier ({mentions.length.toLocaleString('fr-FR')})</legend>
+                <p className="supporting-text">
+                  Une personne vivante semble nommée ici, sans y être rattachée. Ce qui est coché est retiré du fichier. Décochez ce qui peut partir.
+                </p>
+                {shownMentions.map((m) => {
+                  const gone = !allowed.includes(m.id)
+                  return (
+                    <label key={m.id} className={gone ? 'merge-choice on' : 'merge-choice'}>
+                      <input
+                        type="checkbox"
+                        checked={gone}
+                        onChange={(e) => setAllowed(e.target.checked ? allowed.filter((id) => id !== m.id) : [...allowed, m.id])}
+                      />
+                      <span className="mention">
+                        <strong>{m.kind === 'source' ? `Source\u00a0: ${m.title}` : m.title}</strong>
+                        <span>{mentionReason(m)}</span>
+                        <span className="mention-excerpt">{`«\u00a0${m.excerpt}\u00a0»`}</span>
+                      </span>
+                    </label>
+                  )
+                })}
+                {mentions.length > shownMentions.length && (
+                  <button type="button" className="tonal" onClick={() => setAllMentions(true)}>
+                    {mentions.length - FIRST_MENTIONS === 1 ? 'Voir l’autre' : `Voir les ${mentions.length - FIRST_MENTIONS} autres`}
+                  </button>
+                )}
+              </fieldset>
+            )}
+
             <section className="settings-block stretch">
               {format !== 'gedcom' && (
                 <label className="switch-row">
                   <span>Joindre les photos et documents</span>
                   <input type="checkbox" role="switch" className="switch" checked={withDocs} onChange={(e) => setWithDocs(e.target.checked)} />
                 </label>
+              )}
+              {removal.details && withDocs && format !== 'gedcom' && (
+                <p className="supporting-text">
+                  L’application cherche les noms dans les titres, les descriptions et les transcriptions, pas sur les images. Un document sans
+                  transcription est à regarder vous-même.
+                </p>
               )}
               {format === 'site' && unplaced > 0 && (
                 <p className="supporting-text">

@@ -25,6 +25,7 @@ mod residences;
 mod history;
 mod placement;
 mod places;
+mod mentions;
 mod merge;
 mod personal_notes;
 #[cfg(test)]

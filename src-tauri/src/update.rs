@@ -19,6 +19,7 @@
 //! Rien n'est jamais supprimé. Pas de transaction ici : l'appelant passe par
 //! `history::preview` (aperçu) puis `history::record` (entrée annulable, synchronisée).
 
+use crate::archive::TextCorrection;
 use crate::db::{self, err, new_id, now, Document, Person, Res, TreeData, Union};
 use crate::doc_merge::{self, Print};
 use crate::identity::{self, Former, Identity};
@@ -43,6 +44,7 @@ struct Incoming {
     identities: Vec<Identity>,
     personal_notes: Vec<PersonalNote>,
     workspace: Workspace,
+    text_corrections: Vec<TextCorrection>,
     /// archive d'où lire les fichiers des documents (None pour un GEDCOM)
     zip: Option<zip::ZipArchive<File>>,
 }
@@ -91,6 +93,8 @@ pub struct Summary {
     pub personal_notes: usize,
     /// pistes à vérifier (leads.rs)
     pub leads: usize,
+    /// textes dont un passage a été relu et corrigé (TextCorrection)
+    pub corrected_texts: usize,
     /// informations qui diffèrent (gardées ou remplacées selon `replace`)
     pub differences: Vec<Difference>,
     /// vrai si les informations différentes ont été remplacées par celles de la sauvegarde
@@ -123,6 +127,7 @@ fn read_incoming(path: &Path) -> Res<Incoming> {
             identities: vec![],
             personal_notes: vec![],
             workspace: Workspace::default(),
+            text_corrections: vec![],
             zip: None,
         })
     };
@@ -135,7 +140,7 @@ fn read_incoming(path: &Path) -> Res<Incoming> {
             let mut zip = zip::ZipArchive::new(File::open(path).map_err(err)?)
                 .map_err(|_| "Ce fichier n’est pas une archive .zip lisible.".to_string())?;
             match archive::read_manifest(&mut zip)? {
-                Some(m) => Ok(Incoming { data: m.data, sources: m.sources, readings: m.readings, identities: m.identities, personal_notes: m.personal_notes, workspace: m.workspace, zip: Some(zip) }),
+                Some(m) => Ok(Incoming { data: m.data, sources: m.sources, readings: m.readings, identities: m.identities, personal_notes: m.personal_notes, workspace: m.workspace, text_corrections: m.text_corrections, zip: Some(zip) }),
                 None => {
                     let names: Vec<String> = zip.file_names().filter_map(|n| n.ok()).map(|n| n.to_string()).collect();
                     let ged = names.iter().find(|n| n.to_lowercase().ends_with(".ged")).ok_or("Cette archive ne contient pas d’arbre.")?;
@@ -818,10 +823,11 @@ fn changed(map: &mut Map<String, Value>, f: &str, here: &str, backup: &str) {
 /// et l'aperçu les annule.
 pub fn update_tree(conn: &Connection, docs_dir: &Path, tree_id: &str, path: &Path, replace: bool, write_files: bool) -> Res<Summary> {
     let mut inc = read_incoming(path)?;
+    let corrected_texts = correct_texts(conn, tree_id, &inc.text_corrections)?;
     let local = db::load_tree(conn, tree_id)?;
     let local_src = sources::load(conn, tree_id)?;
     let local_ids = identity::load(conn, tree_id)?;
-    let mut s = Summary { persons: inc.data.persons.len(), replaced: replace, ..Default::default() };
+    let mut s = Summary { persons: inc.data.persons.len(), replaced: replace, corrected_texts, ..Default::default() };
     let mut written: Vec<PathBuf> = vec![];
     let result = apply(conn, docs_dir, tree_id, &mut inc, &local, &local_src, &local_ids, replace, write_files, &mut s, &mut written);
     if result.is_err() {
@@ -830,6 +836,64 @@ pub fn update_tree(conn: &Connection, docs_dir: &Path, tree_id: &str, path: &Pat
         }
     }
     result.map(|_| s)
+}
+
+/// Le texte avec les passages corrigés, ou `None` s'il n'y avait rien à corriger. Ce que la personne a
+/// écrit autour reste. Un passage déjà corrigé ne l'est pas deux fois, même si le nouveau contient l'ancien.
+fn corrected(text: &str, corrections: &[TextCorrection]) -> Option<String> {
+    let mut t = text.to_string();
+    for c in corrections.iter().filter(|c| !c.before.trim().is_empty() && c.before != c.after) {
+        if !t.contains(&c.before) {
+            continue;
+        }
+        t = if c.after.is_empty() {
+            t.replace(&c.before, "")
+        } else {
+            t.split(&c.after).map(|part| part.replace(&c.before, &c.after)).collect::<Vec<_>>().join(&c.after)
+        };
+    }
+    (t != text).then_some(t)
+}
+
+/// Corrige dans l'arbre les textes que la sauvegarde dit avoir réécrits, avant de comparer le reste.
+/// Renvoie le nombre de textes changés.
+fn correct_texts(conn: &Connection, tree_id: &str, corrections: &[TextCorrection]) -> Res<usize> {
+    if corrections.is_empty() {
+        return Ok(0);
+    }
+    let mut changed = 0;
+    let mut fix = |fields: &[(&str, &str)]| -> Map<String, Value> {
+        let v: Map<String, Value> = fields.iter().filter_map(|(f, text)| Some((f.to_string(), corrected(text, corrections)?.into()))).collect();
+        changed += v.len();
+        v
+    };
+    let data = db::load_tree(conn, tree_id)?;
+    for p in &data.persons {
+        let v = fix(&[("notes", &p.notes)]);
+        if !v.is_empty() {
+            db::update_person(conn, &p.id, &v)?;
+        }
+    }
+    for d in &data.documents {
+        let v = fix(&[("title", &d.title), ("description", &d.description)]);
+        if !v.is_empty() {
+            db::update_document(conn, &d.id, &v)?;
+        }
+    }
+    let src = sources::load(conn, tree_id)?;
+    for x in &src.sources {
+        let v = fix(&[("title", &x.title), ("notes", &x.notes)]);
+        if !v.is_empty() {
+            sources::update_source(conn, &x.id, &v)?;
+        }
+    }
+    for c in &src.citations {
+        let v = fix(&[("extract", &c.extract)]);
+        if !v.is_empty() {
+            sources::update_citation(conn, &c.id, &v)?;
+        }
+    }
+    Ok(changed)
 }
 
 fn read_document(zip: &mut zip::ZipArchive<File>, d: &Document) -> Res<Option<Vec<u8>>> {
@@ -1300,6 +1364,80 @@ mod tests {
     }
 
     #[test]
+    fn passages_corriges() {
+        let fix = |b: &str, a: &str| TextCorrection { before: b.into(), after: a.into() };
+        let c = [fix("le 29 juin", "le 19 juin"), fix("signé Jean", "signé Jean Petit"), fix(" (copie)", "")];
+        assert_eq!(corrected("né le 29 juin, ma note", &c).as_deref(), Some("né le 19 juin, ma note"));
+        assert_eq!(corrected("signé Jean Petit puis signé Jean", &c).as_deref(), Some("signé Jean Petit puis signé Jean Petit"));
+        assert_eq!(corrected("signé Jean Petit", &c), None);
+        assert_eq!(corrected("acte (copie)", &c).as_deref(), Some("acte"));
+        assert_eq!(corrected("rien", &[fix("", "x"), fix(" ", "x")]), None);
+    }
+
+    /// Une transcription relue remplace la fausse dans la fiche du document, les notes et l'extrait de la
+    /// citation, et laisse ce que la personne a écrit autour.
+    #[test]
+    fn transcription_corrigee() {
+        let (old, new) = ("Le vingt et neuf juin est née Marie", "Le dix et neuf juin est née Marie. Signé : Curé");
+        let dir = tempfile::tempdir().unwrap();
+        let docs = dir.path().join("documents");
+        let mut c = Connection::open_in_memory().unwrap();
+        init(&c).unwrap();
+        let fill = |c: &Connection, text: &str, mine: &str| {
+            let t = create_tree(c, "Arbre").unwrap().id;
+            let p = create_person(c, &t, Person { notes: format!("Baptême : « {text} »{mine}"), ..person("Marie", "Monteils", "1752") }).unwrap();
+            let new = storage::NewDocument {
+                tree_id: t.clone(),
+                file_name: "acte.jpg".into(),
+                mime_type: "image/jpeg".into(),
+                title: "Baptême".into(),
+                kind: "acte".into(),
+                description: format!("Transcription : « {text} »{mine}"),
+                doc_date: String::new(),
+                person_ids: vec![p.id.clone()],
+            };
+            let d = storage::add_document(c, &docs, new, b"image").unwrap();
+            let src = sources::create_source(c, &t, Source { title: "Registre".into(), kind: "etat-civil".into(), ..Default::default() }).unwrap();
+            sources::create_citation(c, Citation { source_id: src.id, person_id: p.id, document_id: Some(d.id), event: "naissance".into(), extract: text.into(), ai_reading: "a-verifier".into(), ..Default::default() }).unwrap();
+            t
+        };
+        let here = fill(&c, old, "\nVu avec ma tante.");
+        let there = fill(&c, new, "");
+        let plain = dir.path().join("sans.zip");
+        archive::export_zip(&c, &docs, &there, &plain).unwrap();
+        // la même sauvegarde, avec la correction
+        let zip = dir.path().join("avec.zip");
+        let mut from = zip::ZipArchive::new(File::open(&plain).unwrap()).unwrap();
+        let mut to = zip::ZipWriter::new(File::create(&zip).unwrap());
+        for i in 0..from.len() {
+            let mut f = from.by_index(i).unwrap();
+            let name = f.name().unwrap().to_string();
+            let mut bytes = vec![];
+            f.read_to_end(&mut bytes).unwrap();
+            if name == "arbre.json" {
+                let mut m: Value = serde_json::from_slice(&bytes).unwrap();
+                m["version"] = 2.into();
+                m["text_corrections"] = serde_json::json!([{ "before": old, "after": new }]);
+                bytes = serde_json::to_vec(&m).unwrap();
+            }
+            to.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            std::io::Write::write_all(&mut to, &bytes).unwrap();
+        }
+        to.finish().unwrap();
+
+        let (sum, _) = crate::history::record(&mut c, "Mise à jour", "sauvegarde", |c| update_tree(c, &docs, &here, &zip, false, true)).unwrap();
+        assert_eq!((sum.corrected_texts, sum.matched, sum.documents), (3, 1, 0));
+        let data = db::load_tree(&c, &here).unwrap();
+        assert_eq!(data.persons[0].notes, format!("Baptême : « {new} »\nVu avec ma tante."));
+        assert_eq!(data.documents[0].description, format!("Transcription : « {new} »\nVu avec ma tante."));
+        assert_eq!(sources::load(&c, &here).unwrap().citations[0].extract, new);
+        // une deuxième fois : plus rien à faire
+        let (again, rows) = crate::history::preview(&mut c, |c| update_tree(c, &docs, &here, &zip, false, false)).unwrap();
+        assert!(rows.is_empty(), "{rows:?}");
+        assert_eq!(again.corrected_texts, 0);
+    }
+
+    #[test]
     fn homonymes_departages_par_les_parents() {
         let c = Connection::open_in_memory().unwrap();
         init(&c).unwrap();
@@ -1689,6 +1827,7 @@ mod essai_reel {
     /// D'une ancienne sauvegarde à la nouvelle :
     /// `ANCIENNE=/a.zip SAUVEGARDE=/b.zip cargo test ancienne_puis_nouvelle -- --ignored --nocapture`.
     /// `SANS_IDENTIFIANTS=1` : arbre importé par une version qui ne les retenait pas.
+    /// `RESULTAT=/c.zip` : garde l'arbre obtenu, pour le comparer à la nouvelle sauvegarde.
     #[test]
     #[ignore]
     fn ancienne_puis_nouvelle() {
@@ -1709,13 +1848,16 @@ mod essai_reel {
             let (s, change) = crate::history::record(&mut c, "Mise à jour", "sauvegarde", |c| super::update_tree(c, &docs, &t, new, false, true)).unwrap();
             let after = crate::db::load_tree(&c, &t).unwrap();
             println!(
-                "tour {turn} ({:.1?}) : {} dans la sauvegarde, {} reconnues, {} ajoutées, {} complétées, {} liens, {} documents, {} citations, {} documents en double, {} lignes ; arbre : {} personnes, {} documents",
-                start.elapsed(), s.persons, s.matched, s.added, s.completed, s.links, s.documents, s.citations, s.duplicate_documents,
+                "tour {turn} ({:.1?}) : {} dans la sauvegarde, {} reconnues, {} ajoutées, {} complétées, {} textes corrigés, {} liens, {} documents, {} citations, {} documents en double, {} lignes ; arbre : {} personnes, {} documents",
+                start.elapsed(), s.persons, s.matched, s.added, s.completed, s.corrected_texts, s.links, s.documents, s.citations, s.duplicate_documents,
                 change.map_or(0, |c| c.row_count), after.persons.len(), after.documents.len()
             );
             s.uncertain.iter().for_each(|u| println!("  à comparer : {} / {}", u.name, u.other_name));
             s.skipped_links.iter().for_each(|l| println!("  lien écarté : {l}"));
             s.differences.iter().for_each(|d| println!("  différence : {} {} : {:.60} / {:.60}", d.person, d.field, d.here, d.backup));
+        }
+        if let Ok(to) = std::env::var("RESULTAT") {
+            crate::archive::export_zip(&c, &docs, &t, std::path::Path::new(&to)).unwrap();
         }
     }
 }

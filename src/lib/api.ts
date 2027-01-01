@@ -287,6 +287,8 @@ export interface UpdateSummary {
   personal_notes: number
   /** pistes à vérifier */
   leads: number
+  /** textes dont un passage a été relu et corrigé */
+  corrected_texts: number
   differences: { person: string; field: string; here: string; backup: string }[]
   replaced: boolean
   /** personnes ajoutées qui sont peut-être déjà dans l'arbre sous un autre nom */

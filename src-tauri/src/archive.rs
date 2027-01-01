@@ -43,7 +43,24 @@ pub(crate) struct Manifest {
     /// notes personnelles : seulement dans la sauvegarde complète, jamais dans une branche envoyée
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub personal_notes: Vec<PersonalNote>,
+    /// textes corrigés depuis les sauvegardes précédentes (voir TextCorrection)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub text_corrections: Vec<TextCorrection>,
 }
+
+/// Un passage réécrit (une transcription relue sur l'image, par exemple), partout où il est recopié : notes,
+/// descriptions, sources. Écrit par les outils qui préparent une sauvegarde, jamais par l'application.
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct TextCorrection {
+    pub before: String,
+    /// vide : le passage est retiré
+    pub after: String,
+}
+
+/// Version 2 : la sauvegarde a des `text_corrections`. Une application qui ne les connaît pas garderait le
+/// texte faux à côté du bon ; elle refuse donc ces sauvegardes. L'application elle-même écrit la version 1.
+const LAST_VERSION: u32 = 2;
 
 /// Lit `arbre.json` dans une archive ouverte ; None si l'archive n'en contient pas.
 pub(crate) fn read_manifest(zip: &mut zip::ZipArchive<File>) -> Res<Option<Manifest>> {
@@ -51,7 +68,7 @@ pub(crate) fn read_manifest(zip: &mut zip::ZipArchive<File>) -> Res<Option<Manif
     let mut s = String::new();
     f.read_to_string(&mut s).map_err(err)?;
     let m: Manifest = serde_json::from_str(&s).map_err(|e| format!("Sauvegarde illisible : {e}"))?;
-    if m.format != FORMAT || m.version > 1 {
+    if m.format != FORMAT || m.version > LAST_VERSION {
         return Err("Cette sauvegarde vient d’une version plus récente de l’application.".into());
     }
     Ok(Some(m))
@@ -103,6 +120,7 @@ pub(crate) fn write_zip(
             readings,
             identities,
             personal_notes,
+            text_corrections: vec![],
         };
         zip.start_file("arbre.json", opts).map_err(err)?;
         zip.write_all(serde_json::to_string_pretty(&manifest).map_err(err)?.as_bytes())

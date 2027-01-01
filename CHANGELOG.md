@@ -3,6 +3,8 @@
 ## À venir
 
 - **Transcription complète d'un acte** : quand la fiche d'un document en contient une, **Lire l'acte** ne montre plus l'ancien extrait à côté.
+- **Textes relus** : quand une sauvegarde corrige une transcription, **Choisir une sauvegarde** remplace l'ancien texte, au lieu de garder
+  les deux. Ce que vous avez écrit autour reste. Il faut cette version pour reprendre une telle sauvegarde.
 
 Exporter sans rien dire des vivants
 - Un document peut nommer une personne vivante sans lui être rattaché, par exemple une fiche de famille jointe à un aïeul. Il pouvait

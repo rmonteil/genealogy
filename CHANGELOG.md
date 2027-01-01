@@ -1,6 +1,8 @@
 # Nouveautés
 
-## Prochaine version
+## À venir
+
+- **Transcription complète d'un acte** : quand la fiche d'un document en contient une, **Lire l'acte** ne montre plus l'ancien extrait à côté.
 
 Plus rapide
 - Sur ordinateur, zoomer à la molette dans l'arbre complet et dans l'éventail de toutes les générations est deux à trois fois plus fluide.

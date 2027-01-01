@@ -28,6 +28,8 @@ Un document qui n'est pas en français propose toujours les deux : **Transcripti
   `Traduction (faite par Claude, à vérifier) : « … »`. La transcription d'origine n'est jamais modifiée.
 - **Traduire en français avec Claude** (`translate_with_claude`) : si elle manque, Claude Code traduit le texte déjà transcrit,
   sans l'image et sans aucun outil. Elle entre dans la fiche par l'aperçu, ou dans la lecture par l'historique.
+- **Transcription complète** : un passage « Transcription complète (…) : « … » » remplace à l'écran l'extrait et la traduction
+  écrits avant lui dans la fiche. Le texte de la fiche, lui, garde tout.
 - Une traduction reste « À vérifier » même quand la transcription a été relue sur l'original.
 
 ## Où est chaque ligne, où est chaque mot ? (`src-tauri/src/placement.rs`)

@@ -120,15 +120,15 @@ export function removedText(
 ): string {
   const parts: string[] = []
   const what = hidesNames(r, format) ? 'le nom et les détails' : 'les détails'
-  if (r.details && s.hidden) parts.push(`${what} ${s.hidden > 1 ? `de ${s.hidden} personnes vivantes` : 'd’une personne vivante'}`)
+  if (r.details && s.hidden) parts.push(`${what} ${s.hidden > 1 ? `de ${s.hidden.toLocaleString('fr-FR')} personnes vivantes` : 'd’une personne vivante'}`)
   const count = (kind: Mention['kind']) => s.mentions.filter((m) => m.kind === kind && !allowed.includes(m.id)).length
   const named = [
     count('document') && `${count('document')} document${count('document') > 1 ? 's' : ''}`,
     count('source') && `${count('source')} source${count('source') > 1 ? 's' : ''}`,
   ].filter((x): x is string => !!x)
   if (named.length) parts.push(`${named.join(' et ')} à vérifier`)
-  if (r.notes && s.notes) parts.push(`les notes ${s.notes > 1 ? `de ${s.notes} fiches` : 'd’une fiche'}`)
-  if (r.testimony && s.testimony) parts.push(s.testimony > 1 ? `${s.testimony} témoignages` : 'un témoignage')
+  if (r.notes && s.notes) parts.push(`les notes ${s.notes > 1 ? `de ${s.notes.toLocaleString('fr-FR')} fiches` : 'd’une fiche'}`)
+  if (r.testimony && s.testimony) parts.push(s.testimony > 1 ? `${s.testimony.toLocaleString('fr-FR')} témoignages` : 'un témoignage')
   return joinFr(parts)
 }
 
@@ -136,7 +136,7 @@ export function removedText(
 export function contents(s: Pick<BranchSummary, 'persons' | 'documents' | 'bytes'>): string {
   const persons = `${s.persons.toLocaleString('fr-FR')} personne${s.persons > 1 ? 's' : ''}`
   if (!s.documents) return persons
-  return `${persons}, ${s.documents} photo${s.documents > 1 ? 's' : ''} ou document${s.documents > 1 ? 's' : ''} (${fileSize(s.bytes)})`
+  return `${persons}, ${s.documents.toLocaleString('fr-FR')} photo${s.documents > 1 ? 's' : ''} ou document${s.documents > 1 ? 's' : ''} (${fileSize(s.bytes)})`
 }
 
 /**

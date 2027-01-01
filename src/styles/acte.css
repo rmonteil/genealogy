@@ -31,6 +31,22 @@
 .act-stage {
   position: absolute;
 }
+/* acte en plusieurs images : posé sur l'image, pour ne rien lui prendre en hauteur */
+.act-image {
+  position: relative;
+}
+.act-pages {
+  position: absolute;
+  right: calc(8 * var(--s, 1px));
+  bottom: calc(8 * var(--s, 1px));
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--md-shape-full);
+  background: var(--md-surface-container-high);
+  font: var(--md-label-large);
+  white-space: nowrap;
+}
 .act-stage img,
 .act-stage svg {
   position: absolute;
@@ -210,6 +226,19 @@
   .act-steps button {
     padding-inline: calc(12 * var(--s, 1px));
   }
+  .act-panel .act-actions .icon {
+    display: none;
+  }
+  /* les cinq outils de l'image restent sur une ligne */
+  .act-image > .act-bar {
+    flex-wrap: nowrap;
+  }
+  .act-image > .act-bar button {
+    flex: 0 1 calc(56 * var(--u, 1px));
+    min-width: 0;
+    padding-inline: 0;
+    justify-content: center;
+  }
 }
 /* petite fenêtre ou téléphone : le titre laisse la place à l'acte */
 @media (max-width: 599px), (max-height: 640px) {
@@ -221,5 +250,24 @@
   }
   .act-panel {
     max-height: 60%;
+  }
+  /* un mot est choisi : la place va au mot dans sa phrase et à ses boutons. Le reste revient en le fermant. */
+  .act-side:has(> .act-panel) > .segmented,
+  .act-side:has(> .act-panel) .act-step,
+  .act-panel .act-why {
+    display: none;
+  }
+  .act-side:has(> .act-panel) > .act-scroll {
+    min-height: min(35%, calc(96 * var(--u, 1px)));
+  }
+  .act-panel {
+    flex: 0 1 auto;
+    padding-block: calc(4 * var(--s, 1px)) calc(8 * var(--s, 1px));
+  }
+  .act-panel .act-actions {
+    margin-top: 0;
+  }
+  .act-panel .act-actions button {
+    padding-inline: calc(16 * var(--s, 1px));
   }
 }

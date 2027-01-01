@@ -74,7 +74,8 @@ export default function SourcesPage() {
       (kind === 'toutes' || s.kind === kind || (kind === 'ia' && toCheck.has(s.id))) && (!needle || `${s.title} ${s.repository} ${s.cote} ${s.notes}`.toLowerCase().includes(needle))
   }, [q, kind, toCheck])
 
-  const kinds = useMemo(() => [...new Set((all?.sources ?? []).map((s) => s.kind))], [all])
+  // toujours dans le même ordre, « Autre » à la fin
+  const kinds = useMemo(() => (Object.keys(SOURCE_KINDS) as SourceKind[]).filter((k) => all?.sources.some((s) => s.kind === k)), [all])
   const planCitations = (plan ?? []).reduce((n, p) => n + p.citations.length, 0)
 
   const remove = (s: Source) => {

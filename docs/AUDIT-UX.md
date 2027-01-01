@@ -446,3 +446,20 @@ déplacer l'arbre ou l'éventail est fluide. Restent une seconde à la toute pre
 la première ouverture de la carte, et de petits à-coups la première fois qu'on fait défiler Documents (création des vignettes).
 
 Pas vérifié : un vrai téléphone Android, un ordinateur avec sa carte graphique, la carte avec ses tuiles et ses lieux (pas d'Internet ici).
+
+# Audit avant la 0.21.0
+
+1er janvier 2027. Les 24 écrans avec l'arbre réel, à 1366 × 900, 360 × 740, 740 × 360, 800 × 600 et 412 × 860 (ces deux derniers en
+« Maximum »), axe-core en 1366 et 360. Puis, de près, la liste « À vérifier » d'Exporter, « Lire l'acte » avec des transcriptions de
+1 700 mots et leur traduction, et la mise à jour depuis une sauvegarde dans la vraie application Linux.
+
+| | Constat | Pour qui | Correction |
+|---|---|---|---|
+| P0 | Petit écran : le mot touché et « Corriger » cachés par le panneau du mot | Monique, Léa | Trois lignes de texte toujours visibles, panneau réduit à ses boutons |
+| P1 | Acte en plusieurs images : fermer et rouvrir pour chaque page, avec le même texte | Tous | « Page 1 sur 3 » et deux flèches sur l'image, le texte garde sa place |
+| P1 | Toute la transcription passait en bleu en touchant un mot, sans repère sur l'image | Tous | Seul le mot est marqué |
+| P2 | Sources : filtres dans un ordre de hasard, « Autre » en deuxième | Gérard | Toujours le même ordre, « Autre » à la fin |
+| P2 | « 1885 fiches », « 1908 personnes » | Tous | Espace des milliers, comme ailleurs |
+
+Laissé tel quel : la liste « À vérifier » n'en montre que cinq d'emblée, chacune avec la raison et le passage ; sans transcription, un nom
+visible seulement sur l'image n'est pas trouvé, et l'écran le dit. Pas vérifié : un vrai téléphone Android.

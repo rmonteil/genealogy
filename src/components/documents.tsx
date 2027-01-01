@@ -19,6 +19,7 @@ import { personTarget } from '../lib/personShortcuts'
 import { useDocumentUrls, useTree } from '../lib/TreeContext'
 import type { DocumentKind, DocumentRow } from '../lib/types'
 import ActReader from './ActReader'
+import { pagesOf } from '../lib/docPages'
 import Icon from './Icon'
 import ImageZoom from './ImageZoom'
 import type { IconName } from './icons'
@@ -90,8 +91,13 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
   const { data, index, canEdit } = useTree()
   const { snackbar } = useUi()
   const { change } = useChangePreview()
-  const urls = useDocumentUrls([doc.storage_path])
+  const pages = useMemo(() => pagesOf(doc, data.documents).filter(isImage), [doc, data.documents])
+  /** page montrée par « Lire l'acte », quand un acte en a plusieurs */
+  const [pageId, setPageId] = useState(doc.id)
+  const page = pages.find((d) => d.id === pageId) ?? doc
+  const urls = useDocumentUrls([doc.storage_path, page.storage_path])
   const url = urls[doc.storage_path]
+  const pageUrl = urls[page.storage_path]
   const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState(doc.title)
   const [kind, setKind] = useState(doc.kind)
@@ -284,7 +290,20 @@ function DocumentViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => voi
           )}
         </div>
       </div>
-      {acting && url && <ActReader doc={doc} src={url} canEdit={canEdit} translated={acting === 'francais'} onClose={() => setActing(null)} />}
+      {acting && pageUrl && (
+        <ActReader
+          doc={page}
+          src={pageUrl}
+          canEdit={canEdit}
+          translated={acting === 'francais'}
+          pages={pages}
+          onPage={setPageId}
+          onClose={() => {
+            setActing(null)
+            setPageId(doc.id)
+          }}
+        />
+      )}
       {zooming && url && <ImageZoom src={url} title={doc.title || 'Document'} onClose={() => setZooming(false)} />}
       {picking && (
         <PersonPicker

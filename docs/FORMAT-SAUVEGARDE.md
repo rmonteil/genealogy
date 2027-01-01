@@ -124,6 +124,12 @@ Tous les champs sont facultatifs sauf `id` ; un champ absent vaut sa valeur vide
   `depuis 1904` et `jusqu’en 1910`. `citation_id` : la citation (`sources.citations`) de la même personne qui le prouve, ou `null`.
   Mise à jour d’un arbre : un lieu est reconnu à son `id`, sinon à sa commune, sa date et son adresse ; ce qui manque est complété. Garder
   le même `id` (UUID) d’une sauvegarde à l’autre.
+- `text_corrections` (facultatif, à côté de `data`) : `[{ "before", "after" }]`, les passages réécrits depuis les sauvegardes
+  précédentes, par exemple une transcription relue sur l’image. À la mise à jour d’un arbre, chaque `before` trouvé mot pour mot dans
+  les notes des personnes, les titres et descriptions des documents, les sources et les extraits de citations devient `after` (vide : le
+  passage est retiré) ; le reste du texte ne bouge pas. Dans l’ordre de la liste, du plus long au plus court. Une sauvegarde qui en
+  contient porte `"version": 2` : une application plus ancienne la refuse, au lieu de garder le texte faux à côté du bon. L’application
+  n’en écrit jamais (ses propres sauvegardes restent en version 1).
 - `personal_notes` (facultatif, à côté de `data`, depuis la 0.14.0) : notes personnelles de l’utilisateur,
   `[{ "person_id": "p1", "text": "…" }]`. Seulement dans `arbre.json` de la sauvegarde complète : jamais dans `arbre.ged`, ni dans la
   sauvegarde `.zip` d’une branche. Mise à jour d’un arbre : les lignes qui manquent sont ajoutées à la suite ; rien n’est effacé ni remplacé,

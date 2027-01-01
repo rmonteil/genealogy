@@ -18,6 +18,7 @@ export function updateParts(s: UpdateSummary): string[] {
   if (s.residences) parts.push(n(s.residences, 'un lieu de vie', 'lieux de vie'))
   if (s.personal_notes) parts.push(n(s.personal_notes, 'des notes personnelles sur une personne', 'personnes avec des notes personnelles'))
   if (s.leads) parts.push(n(s.leads, 'une piste à vérifier', 'pistes à vérifier'))
+  if (s.corrected_texts) parts.push(n(s.corrected_texts, 'un texte relu et corrigé, qui remplace l’ancien', 'textes relus et corrigés, qui remplacent les anciens'))
   return parts
 }
 

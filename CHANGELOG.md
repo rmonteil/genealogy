@@ -3,6 +3,8 @@
 ## À venir
 
 - **Transcription complète d'un acte** : quand la fiche d'un document en contient une, **Lire l'acte** ne montre plus l'ancien extrait à côté.
+- **Textes relus** : quand une sauvegarde corrige une transcription, **Choisir une sauvegarde** remplace l'ancien texte, au lieu de garder
+  les deux. Ce que vous avez écrit autour reste. Il faut cette version pour reprendre une telle sauvegarde.
 
 Plus rapide
 - Sur ordinateur, zoomer à la molette dans l'arbre complet et dans l'éventail de toutes les générations est deux à trois fois plus fluide.

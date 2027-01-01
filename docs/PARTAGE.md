@@ -79,6 +79,12 @@ d'autre commande d'export : seule la sauvegarde complète est à part.
 - **À retirer**, coché par défaut (une option absente vaut « retirer ») : les détails des personnes vivantes (`living`) ; leur nom
   (coché pour un GEDCOM, proposé pour le site, jamais pour le `.zip`) ; les notes des fiches et des sources et les phrases des personnes
   remarquables (`remove_notes`) ; les témoignages de la famille, sources de type `temoignage` (`remove_testimony`).
+- **À vérifier** (`src-tauri/src/mentions.rs`) : un document ou une source peut nommer une personne vivante sans être rattaché à elle (une fiche
+  de famille jointe à l'arrière-grand-père cite ses petits-enfants). L'application lit titres, descriptions, lectures et citations, y cherche le
+  nom des vivants de l'arbre et les naissances de moins de 100 ans, et **retire ce qu'elle trouve**. L'écran en montre la liste avec
+  l'extrait ; décocher une ligne la laisse partir (`allowed`, vide par défaut, oublié en quittant l'écran). Un vieil acte n'est pas retenu quand
+  un défunt explique le nom. Un nom visible seulement sur l'image, sans transcription, n'est pas trouvé : l'écran le dit. Ce que l'arbre
+  contient sur une vraie sauvegarde : `SAUVEGARDE=arbre.zip cargo test mentions_reelles -- --ignored --nocapture`.
 - **Bilan** avant d'enregistrer : combien de personnes et de documents partent, et ce qui est retiré.
 - **Avec elle** : les liens et unions entre personnes de la branche, leurs documents, lectures, citations et sources. Pas
   l'espace de travail (trouvailles, hypothèses). La personne choisie devient la personne centrale.

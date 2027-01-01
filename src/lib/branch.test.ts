@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contents, fileSize, hidesNames, livingMode, REMOVE_ALL, removedText } from './branch'
+import { contents, fileSize, hidesNames, livingMode, mentionReason, REMOVE_ALL, removedText } from './branch'
 
 describe('envoyer une branche', () => {
   it('résume le contenu', () => {
@@ -20,9 +20,21 @@ describe('envoyer une branche', () => {
     expect(hidesNames({ ...REMOVE_ALL, names: true }, 'site')).toBe(true)
   })
   it('dit ce qui est retiré', () => {
-    const s = { hidden: 12, notes: 80, testimony: 1 }
+    const s = { hidden: 12, notes: 80, testimony: 1, mentions: [] }
     expect(removedText(s, REMOVE_ALL, 'gedcom')).toBe('le nom et les détails de 12 personnes vivantes, les notes de 80 fiches et un témoignage')
     expect(removedText(s, { ...REMOVE_ALL, notes: false, testimony: false }, 'zip')).toBe('les détails de 12 personnes vivantes')
-    expect(removedText({ hidden: 0, notes: 0, testimony: 0 }, REMOVE_ALL, 'site')).toBe('')
+    expect(removedText({ hidden: 0, notes: 0, testimony: 0, mentions: [] }, REMOVE_ALL, 'site')).toBe('')
+  })
+  it('compte ce qui est à vérifier, sauf ce qu’on laisse partir', () => {
+    const m = (id: string, kind: 'document' | 'source') => ({ id, kind, title: id, names: ['Anne ROUX'], born: null, excerpt: '' })
+    const s = { hidden: 0, notes: 0, testimony: 0, mentions: [m('a', 'document'), m('b', 'document'), m('c', 'source')] }
+    expect(removedText(s, REMOVE_ALL, 'zip')).toBe('2 documents et 1 source à vérifier')
+    expect(removedText(s, REMOVE_ALL, 'zip', ['a', 'c'])).toBe('1 document à vérifier')
+    expect(removedText(s, REMOVE_ALL, 'zip', ['a', 'b', 'c'])).toBe('')
+  })
+  it('dit pourquoi un document est à vérifier', () => {
+    expect(mentionReason({ names: ['Anne ROUX', 'Paul ROUX'], born: null })).toBe('Semble nommer Anne ROUX et Paul ROUX.')
+    expect(mentionReason({ names: ['A', 'B', 'C', 'D', 'E'], born: null })).toBe('Semble nommer A, B, C et 2 autres.')
+    expect(mentionReason({ names: [], born: 1950 })).toContain('née en 1950')
   })
 })

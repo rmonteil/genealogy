@@ -4,6 +4,12 @@
 
 - **Transcription complète d'un acte** : quand la fiche d'un document en contient une, **Lire l'acte** ne montre plus l'ancien extrait à côté.
 
+Plus rapide
+- Sur ordinateur, zoomer à la molette dans l'arbre complet et dans l'éventail de toutes les générations est deux à trois fois plus fluide.
+- L'écran Sources s'ouvre plus vite et défile sans à-coups, même avec des centaines de sources.
+- Chercher dans les documents reste immédiat quand ils ont de longues transcriptions.
+- Éventail de toutes les générations vu de loin, sur ordinateur : les noms trop petits pour être lus apparaissent quand on zoome.
+
 ## 0.20.0
 
 Votre arbre sur le téléphone, par Google Drive

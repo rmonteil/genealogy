@@ -4,6 +4,7 @@ import Avatar from '../components/Avatar'
 import DuplicateDocuments from '../components/DuplicateDocuments'
 import { Tabs } from '../components/Choices'
 import Icon from '../components/Icon'
+import Packs from '../components/Packs'
 import TopAppBar from '../components/TopAppBar'
 import { duplicateDocuments, type DuplicateDocument } from '../lib/api'
 import { checkTree, type Issue } from '../lib/checks'
@@ -76,8 +77,6 @@ export default function CheckPage() {
   const hiddenIssues = useDismissed(data.tree.id, 'incoherences')
   const hiddenPairs = useDismissed(data.tree.id, 'doublons')
 
-  const visibleIssues = issues.filter((i) => showHidden || !hiddenIssues.has(i.key))
-  const visiblePairs = pairs.filter((p) => showHidden || !hiddenPairs.has(p.key))
   const issueCount = issues.filter((i) => !hiddenIssues.has(i.key)).length
   const pairCount = pairs.filter((p) => !hiddenPairs.has(p.key)).length
   const hiddenCount = tab === 'incoherences' ? issues.length - issueCount : pairs.length - pairCount
@@ -184,8 +183,8 @@ export default function CheckPage() {
               Dates impossibles ou surprenantes, liens de famille qui ne tiennent pas. Les dates approximatives (« vers 1850 »)
               sont prises avec une marge : seul ce qui est sûrement faux est signalé en rouge.
             </p>
-            {visibleIssues.length ? (
-              <ul className="check-list">{visibleIssues.map(issueItem)}</ul>
+            {(showHidden ? issues.length : issueCount) > 0 ? (
+              <Packs items={issues} shown={(i) => showHidden || !hiddenIssues.has(i.key)} className="check-list" height={9}>{issueItem}</Packs>
             ) : (
               <div className="empty-state">
                 <Icon name="fact-check" size={48} />
@@ -201,8 +200,8 @@ export default function CheckPage() {
               Comparez-les côte à côte avant de les fusionner.
             </p>
             <DuplicateDocuments groups={documents} />
-            {visiblePairs.length ? (
-              <ul className="check-list">{visiblePairs.map(pairItem)}</ul>
+            {(showHidden ? pairs.length : pairCount) > 0 ? (
+              <Packs items={pairs} shown={(p) => showHidden || !hiddenPairs.has(p.key)} className="check-list" height={13}>{pairItem}</Packs>
             ) : (
               <div className="empty-state">
                 <Icon name="group" size={48} />

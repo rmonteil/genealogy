@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { isMobile } from './api'
 
 export const MIN_ZOOM = 0.25
 export const MAX_ZOOM = 2
@@ -48,6 +49,9 @@ export function intersects(r: ViewRect, x: number, y: number, w: number, h: numb
 /** part de la fenêtre dont il faut se déplacer pour recalculer ce qui est visible (moins que la marge de `visibleRect`) */
 const VIEW_STEP = 0.2
 
+/** temps sans zoomer (ms) après lequel le geste est fini : la zone défile de nouveau normalement */
+const ZOOM_END = 250
+
 /** distance (px) au-delà de laquelle un appui devient un déplacement (et non un clic) */
 const DRAG_THRESHOLD = 6
 
@@ -95,6 +99,29 @@ export function useZoomPan(scroller: RefObject<HTMLElement | null>, contentWidth
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoom, contentWidth, scroller])
 
+  const settling = useRef(0)
+  const lastZoom = useRef(0)
+  /**
+   * Le temps d'un zoom, la zone ne défile plus à la molette : WebKitGTK (application Linux) redessine alors seulement ce
+   * qui se voit, et non une large bande autour, à chaque pas. On ne touche à rien pour un zoom isolé (bouton, ouverture
+   * de l'écran), si les barres de défilement prennent de la place (la zone changerait de taille), ni sur téléphone, où ce
+   * n'est pas mesuré.
+   */
+  const lighten = (el: HTMLElement) => {
+    const now = performance.now()
+    const alone = now - lastZoom.current > 2 * ZOOM_END
+    lastZoom.current = now
+    if (alone) return
+    if (isMobile || (!settling.current && (el.offsetWidth !== el.clientWidth || el.offsetHeight !== el.clientHeight))) return
+    clearTimeout(settling.current)
+    el.style.overflow = 'hidden'
+    settling.current = window.setTimeout(() => {
+      settling.current = 0
+      el.style.overflow = ''
+    }, ZOOM_END)
+  }
+  useEffect(() => () => clearTimeout(settling.current), [])
+
   /** Point du dessin (à l'échelle 1) sous le point (mx, my) de la zone visible. */
   const pointAt = (el: HTMLElement, mx: number, my: number) => {
     const z = zoomRef.current
@@ -115,6 +142,7 @@ export function useZoomPan(scroller: RefObject<HTMLElement | null>, contentWidth
     anchor.current = { cx, cy, mx, my }
     if (target === zoomRef.current) applyAnchor(el, target)
     else {
+      lighten(el)
       zoomRef.current = target
       setZoom(target)
     }

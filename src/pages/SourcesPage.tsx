@@ -6,6 +6,7 @@ import { Filters } from '../components/Choices'
 import DocumentTabs from '../components/DocumentTabs'
 import Icon from '../components/Icon'
 import Modal from '../components/Modal'
+import Packs from '../components/Packs'
 import { AiBadge, QualityBadge, refreshSources, SourceFields, sourceWhere, useSourceChange, useSources } from '../components/sources'
 import TopAppBar from '../components/TopAppBar'
 import { useUi } from '../components/ui'
@@ -15,7 +16,14 @@ import { fullName } from '../lib/family'
 import { EVENTS, SOURCE_KINDS } from '../lib/sources'
 import { personTarget } from '../lib/personShortcuts'
 import { useTree } from '../lib/TreeContext'
-import type { PlannedSource, Source, SourceKind } from '../lib/types'
+import type { Citation, PlannedSource, Source, SourceKind, SourcesData } from '../lib/types'
+
+/** relecture de toutes les notes et de tous les actes : gardée tant que l'arbre et ses sources n'ont pas changé */
+let lastPlan: { sources: SourcesData; loading: Promise<PlannedSource[]> } | null = null
+function planOf(sources: SourcesData, treeId: string): Promise<PlannedSource[]> {
+  if (lastPlan?.sources !== sources) lastPlan = { sources, loading: planSourceImport(treeId).then((p) => p.sources, () => []) }
+  return lastPlan.loading
+}
 
 /** Écran « Sources » : chaque source décrite une fois, et les fiches qui la citent. */
 export default function SourcesPage() {
@@ -35,9 +43,11 @@ export default function SourcesPage() {
   // sources écrites dans les notes et les actes, pas encore reprises
   useEffect(() => {
     if (!canEdit || !all) return
-    planSourceImport(data.tree.id)
-      .then((p) => setPlan(p.sources))
-      .catch(() => setPlan([]))
+    let alive = true
+    planOf(all, data.tree.id).then((p) => alive && setPlan(p))
+    return () => {
+      alive = false
+    }
   }, [all, data.tree.id, canEdit])
 
   useEffect(() => {
@@ -45,9 +55,13 @@ export default function SourcesPage() {
     if (id) document.getElementById(`source-${id}`)?.scrollIntoView({ block: 'center' })
   }, [params, all])
 
-  const counts = useMemo(() => {
-    const m = new Map<string, string[]>()
-    for (const c of all?.citations ?? []) m.set(c.source_id, [...(m.get(c.source_id) ?? []), c.id])
+  const citesOf = useMemo(() => {
+    const m = new Map<string, Citation[]>()
+    for (const c of all?.citations ?? []) {
+      const list = m.get(c.source_id)
+      if (list) list.push(c)
+      else m.set(c.source_id, [c])
+    }
     return m
   }, [all])
 
@@ -56,16 +70,15 @@ export default function SourcesPage() {
 
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase()
-    return (all?.sources ?? []).filter(
-      (s) => (kind === 'toutes' || s.kind === kind || (kind === 'ia' && toCheck.has(s.id))) && (!needle || `${s.title} ${s.repository} ${s.cote} ${s.notes}`.toLowerCase().includes(needle)),
-    )
-  }, [all, q, kind, toCheck])
+    return (s: Source) =>
+      (kind === 'toutes' || s.kind === kind || (kind === 'ia' && toCheck.has(s.id))) && (!needle || `${s.title} ${s.repository} ${s.cote} ${s.notes}`.toLowerCase().includes(needle))
+  }, [q, kind, toCheck])
 
   const kinds = useMemo(() => [...new Set((all?.sources ?? []).map((s) => s.kind))], [all])
   const planCitations = (plan ?? []).reduce((n, p) => n + p.citations.length, 0)
 
   const remove = (s: Source) => {
-    const n = counts.get(s.id)?.length ?? 0
+    const n = citesOf.get(s.id)?.length ?? 0
     void change(`Supprimer la source « ${s.title} »${n ? ` et ses ${n} citations` : ''}`, [{ op: 'delete_source', id: s.id }], 'Supprimer')
   }
 
@@ -127,9 +140,9 @@ export default function SourcesPage() {
           </div>
         )}
 
-        <ul className="source-list">
-          {shown.map((s) => {
-            const cites = (all?.citations ?? []).filter((c) => c.source_id === s.id)
+        <Packs items={all?.sources ?? []} shown={shown} className="source-list" height={5}>
+          {(s) => {
+            const cites = citesOf.get(s.id) ?? []
             const isOpen = open === s.id
             return (
               <li key={s.id} id={`source-${s.id}`} className={isOpen ? 'source-item open' : 'source-item'}>
@@ -181,8 +194,8 @@ export default function SourcesPage() {
                 )}
               </li>
             )
-          })}
-        </ul>
+          }}
+        </Packs>
       </main>
       {canEdit && (
         <button className="fab" onClick={() => setEditing('new')}>

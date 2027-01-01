@@ -415,3 +415,34 @@ Pas vérifié : l'ouverture de l'APK dans le navigateur d'un vrai téléphone.
 | P1 | Carte sur téléphone réduite par sa liste | Léa, Karim | Liste repliée sous « Lieux et filtres » |
 | P1 | La fiche fait perdre sa place dans l'arbre | Tous | Fiche à droite du dessin sur ordinateur |
 | P2 | Icônes décalées dans les choix, les listes et les pastilles | Tous | Une seule règle, alignement à gauche |
+
+# Audit de performances de toutes les vues, après la 0.20.0
+
+1er janvier 2027. Arbre réel : 1 908 personnes, 800 documents, 642 sources et 3 221 citations. 31 écrans et 23 gestes, dans la vraie
+application Linux, ancienne et nouvelle version en alternance, sans carte graphique (un ordinateur ordinaire va plus vite). Deux modes de
+WebKitGTK : dessin par le processeur (médiane de deux ou trois passages), et carte graphique simulée (un passage).
+
+| Geste | Processeur, avant | après | Carte simulée, avant | après |
+|---|---|---|---|---|
+| Éventail « Toutes », un pas de zoom | 149 ms | 53 ms | 316 ms | 94 ms |
+| Arbre complet, un pas de zoom | 57 ms | 30 ms | 125 ms | 50 ms |
+| Sources, une image du défilement | 30 ms | 17 ms | 52 ms | 20 ms |
+| Sources, ouverture | 342 ms | 278 ms | | |
+
+Avec 5 400 000 caractères de transcriptions (quatre fois plus qu'aujourd'hui), chercher dans Documents prend 4 ms de calcul par lettre au
+lieu de 15 à 35. Sur un Chromium au format téléphone, ralenti quatre fois, Sources s'ouvre en 0,85 s au lieu de 1,45 s.
+
+- Pendant un zoom, WebKitGTK redessinait une large bande autour de la zone visible. `useZoomPan` l'évite le temps du geste.
+- L'éventail « Toutes » dessinait aussi les noms illisibles. Sous 3 px ils attendent qu'on zoome (ordinateur seulement : dans le
+  Chromium ralenti, les ajouter et les retirer doublait le temps d'un pas).
+- `content-visibility` sur chaque ligne accélère l'ouverture mais freine le défilement : Sources et Vérifier passent par paquets de 20.
+- Sources parcourait les 3 221 citations pour chacune des 642 sources, à chaque lettre tapée.
+
+Essayé et laissé de côté : `will-change` sur les dessins (cinq fois plus lent dans l'éventail), `text-rendering`, et un calcul d'avance des
+tailles de texte (un quart de mesures en moins, aucun temps gagné).
+
+Laissé tel quel : les autres écrans s'ouvrent en moins de 0,4 s, le démarrage affiche la fenêtre en une seconde environ et l'arbre 0,4 s plus tard ;
+déplacer l'arbre ou l'éventail est fluide. Restent une seconde à la toute première ouverture de l'éventail « Toutes », un à deux secondes à
+la première ouverture de la carte, et de petits à-coups la première fois qu'on fait défiler Documents (création des vignettes).
+
+Pas vérifié : un vrai téléphone Android, un ordinateur avec sa carte graphique, la carte avec ses tuiles et ses lieux (pas d'Internet ici).

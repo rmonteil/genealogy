@@ -30,6 +30,21 @@ describe('mots d’un acte', () => {
   })
 })
 
+describe('transcription complète', () => {
+  const old = 'Transcription (extraits) : « [...] Jean, fils de [...] ». Signatures : « Petit ».\n\nTraduction (faite par Claude, à vérifier) : « vieux »'
+  const whole = 'Transcription complète (latin, lue par Claude le 1er janvier 2027, à vérifier) : « En marge : Jean\nJoannes filius “Petri” »\n\nTraduction (faite par Claude, à vérifier) : « neuf »'
+  it('remplace à l’écran l’extrait écrit avant elle', () => {
+    const act = parseDescription(`${old}\n\n${whole}`)
+    expect(act.passages).toHaveLength(1)
+    expect(act.passages[0].lines).toHaveLength(2)
+    expect([act.modern, act.language]).toEqual(['neuf', 'latin'])
+  })
+  it('sans elle, l’extrait reste', () => {
+    const act = parseDescription(old)
+    expect([act.passages.length, act.modern]).toEqual([2, 'vieux'])
+  })
+})
+
 describe('lecture par Claude', () => {
   const text = 'TRANSCRIPTION\nLe Nom Luy\nJean Ritier [?]\n\nFRANÇAIS COURANT\nLe nom lui…\nEN CLAIR\nUn baptême.'
   const act = parseReading(text)

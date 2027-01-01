@@ -1827,6 +1827,7 @@ mod essai_reel {
     /// D'une ancienne sauvegarde à la nouvelle :
     /// `ANCIENNE=/a.zip SAUVEGARDE=/b.zip cargo test ancienne_puis_nouvelle -- --ignored --nocapture`.
     /// `SANS_IDENTIFIANTS=1` : arbre importé par une version qui ne les retenait pas.
+    /// `RESULTAT=/c.zip` : garde l'arbre obtenu, pour le comparer à la nouvelle sauvegarde.
     #[test]
     #[ignore]
     fn ancienne_puis_nouvelle() {
@@ -1847,13 +1848,16 @@ mod essai_reel {
             let (s, change) = crate::history::record(&mut c, "Mise à jour", "sauvegarde", |c| super::update_tree(c, &docs, &t, new, false, true)).unwrap();
             let after = crate::db::load_tree(&c, &t).unwrap();
             println!(
-                "tour {turn} ({:.1?}) : {} dans la sauvegarde, {} reconnues, {} ajoutées, {} complétées, {} liens, {} documents, {} citations, {} documents en double, {} lignes ; arbre : {} personnes, {} documents",
-                start.elapsed(), s.persons, s.matched, s.added, s.completed, s.links, s.documents, s.citations, s.duplicate_documents,
+                "tour {turn} ({:.1?}) : {} dans la sauvegarde, {} reconnues, {} ajoutées, {} complétées, {} textes corrigés, {} liens, {} documents, {} citations, {} documents en double, {} lignes ; arbre : {} personnes, {} documents",
+                start.elapsed(), s.persons, s.matched, s.added, s.completed, s.corrected_texts, s.links, s.documents, s.citations, s.duplicate_documents,
                 change.map_or(0, |c| c.row_count), after.persons.len(), after.documents.len()
             );
             s.uncertain.iter().for_each(|u| println!("  à comparer : {} / {}", u.name, u.other_name));
             s.skipped_links.iter().for_each(|l| println!("  lien écarté : {l}"));
             s.differences.iter().for_each(|d| println!("  différence : {} {} : {:.60} / {:.60}", d.person, d.field, d.here, d.backup));
+        }
+        if let Ok(to) = std::env::var("RESULTAT") {
+            crate::archive::export_zip(&c, &docs, &t, std::path::Path::new(&to)).unwrap();
         }
     }
 }

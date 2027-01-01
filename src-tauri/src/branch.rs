@@ -5,6 +5,9 @@
 //! Des données personnelles sont retirées, sauf demande contraire : détails des vivants, notes,
 //! témoignages de la famille. Une option absente vaut « retirer ».
 //!
+//! Un document ou une source peut aussi nommer une personne vivante sans être rattaché à elle
+//! (mentions.rs) : retiré de même, mais montré avant, et l'utilisateur peut le laisser partir.
+//!
 //! L'ordre compte : les personnes vivantes sont protégées sur l'arbre entier (site::protect), puis
 //! on ne garde que la branche. Un document qui concerne aussi une personne vivante restée hors de
 //! la branche ne part donc pas non plus.
@@ -15,6 +18,7 @@
 use crate::archive;
 use crate::db::{self, Person, Res, TreeData};
 use crate::identity;
+use crate::mentions::{self, Mention};
 use crate::reading;
 use crate::site::{self, Living, SiteData, SiteOptions};
 use crate::sources;
@@ -63,6 +67,9 @@ pub struct BranchOptions {
     /// retirer les témoignages de la famille (sources de ce type et leurs citations)
     #[serde(default = "yes")]
     pub remove_testimony: bool,
+    /// documents et sources qui semblent nommer une personne vivante, mais que l'on laisse partir
+    #[serde(default)]
+    pub allowed: Vec<String>,
 }
 
 fn yes() -> bool {
@@ -91,6 +98,8 @@ pub struct BranchSummary {
     /// fiches qui ont des notes, et témoignages cités : retirés ou non selon les options
     pub notes: usize,
     pub testimony: usize,
+    /// documents et sources qui semblent nommer une personne vivante : retirés, sauf ceux de `allowed`
+    pub mentions: Vec<Mention>,
     pub documents: usize,
     /// taille totale des documents, en octets
     pub bytes: i64,
@@ -226,9 +235,13 @@ fn prepare(conn: &Connection, tree_id: &str, opts: &BranchOptions, this_year: i6
         cited.map(|c| c.source_id.as_str()).collect::<HashSet<_>>().len()
     };
     strip(&mut site, opts);
+    // avant la coupe : une personne vivante hors de la branche compte aussi
+    let hidden: HashSet<String> = site.private.iter().cloned().collect();
     if opts.scope != Scope::Tout {
         restrict(&mut site, &ids);
     }
+    let mentions = mentions::find(&site, &data, &hidden, this_year);
+    mentions::remove(&mut site, &mentions.iter().filter(|m| !opts.allowed.contains(&m.id)).map(|m| m.id.clone()).collect());
     let anonymous = living == Living::Anonyme && site.private.contains(&opts.person_id);
     // tout l'arbre garde son nom et sa personne centrale
     if let Some(p) = person.filter(|_| opts.scope != Scope::Tout) {
@@ -243,6 +256,7 @@ fn prepare(conn: &Connection, tree_id: &str, opts: &BranchOptions, this_year: i6
         living: data.persons.iter().filter(|p| ids.contains(&p.id) && site::is_probably_living(p, &data, this_year)).count(),
         notes,
         testimony,
+        mentions,
         documents: site.tree.documents.len(),
         bytes: site.tree.documents.iter().map(|d| d.size_bytes).sum(),
         counts: Counts { tout: data.persons.len(), ancetres: count(Scope::Ancetres), famille: count(Scope::Famille), descendants: count(Scope::Descendants) },
@@ -300,7 +314,7 @@ mod tests {
         }
 
         fn opts(&self, person: &str, scope: Scope, format: Format) -> BranchOptions {
-            BranchOptions { person_id: self.ids[person].clone(), scope, format, living: Living::Nom, include_documents: true, remove_notes: false, remove_testimony: false }
+            BranchOptions { person_id: self.ids[person].clone(), scope, format, living: Living::Nom, include_documents: true, remove_notes: false, remove_testimony: false, allowed: vec![] }
         }
 
         fn names(&self, person: &str, scope: Scope) -> Vec<&'static str> {
@@ -507,6 +521,65 @@ mod tests {
         assert!(preview(&f.conn, &f.tree, &BranchOptions { scope: Scope::Ancetres, ..opts }).is_err());
     }
 
+    /// Une fiche de famille rattachée à un défunt nomme aussi ses petits-enfants : ni l'image, ni le texte, ni la source ne partent.
+    #[test]
+    fn documents_qui_nomment_un_vivant() {
+        let f = family();
+        let fiche = f.doc("FICHE-FAMILLE", &["Pietro"]);
+        let acte = f.doc("Mariage ROSSI, 1905", &["Pietro"]);
+        let describe = |id: &str, text: &str| db::update_document(&f.conn, id, &Map::from_iter([("description".to_string(), text.into())])).unwrap();
+        describe(&fiche, "Transcription : « Enzo 1931, marié à Odette. Enfants : Cousin ROSSI 1950, TEXTE-FICHE »");
+        // l'acte nomme un aïeul, pas un vivant
+        describe(&acte, "Pietro ROSSI, fils de feu Enzo ROSSI");
+        db::update_person(&f.conn, &f.ids["Pietro"], &Map::from_iter([("photo_document_id".to_string(), fiche.as_str().into())])).unwrap();
+        let src = sources::Source { id: "s1".into(), tree_id: f.tree.clone(), title: "SOURCE-FICHE de Cousin ROSSI".into(), kind: "autre".into(), ..Default::default() };
+        sources::insert_source(&f.conn, &src).unwrap();
+        let c = sources::Citation { id: "c1".into(), tree_id: f.tree.clone(), source_id: "s1".into(), person_id: f.ids["Pietro"].clone(), document_id: Some(fiche.clone()), event: "naissance".into(), quality: "original".into(), ..Default::default() };
+        sources::insert_citation(&f.conn, &c).unwrap();
+
+        let viewer = format!("<!-- {} -->", site::VIEWER_MARK);
+        let dest = f.dir.path().join("export");
+        let read = |opts: &BranchOptions| -> String {
+            export(&f.conn, f.dir.path(), &f.tree, &dest, opts, &viewer).unwrap();
+            if opts.format == Format::Gedcom {
+                return std::fs::read_to_string(&dest).unwrap();
+            }
+            let mut zip = zip::ZipArchive::new(std::fs::File::open(&dest).unwrap()).unwrap();
+            // le contenu de chaque faux document est son titre
+            (0..zip.len()).map(|i| std::io::read_to_string(zip.by_index(i).unwrap()).unwrap()).collect()
+        };
+        for format in ["zip", "site", "gedcom"] {
+            // la personne vivante est hors de la branche « ancetres » : elle compte quand même
+            for scope in ["tout", "ancetres"] {
+                let json = serde_json::json!({ "person_id": f.ids["Enzo"], "scope": scope, "format": format, "include_documents": true });
+                let opts: BranchOptions = serde_json::from_value(json).unwrap();
+                let text = read(&opts);
+                for s in ["FICHE-FAMILLE", "TEXTE-FICHE", "SOURCE-FICHE", &fiche] {
+                    assert!(!text.contains(s), "{s} dans {format} {scope}");
+                }
+                assert!(format == "gedcom" || text.contains("Mariage ROSSI, 1905"), "l'acte ancien part : {format} {scope}");
+
+                let s = preview(&f.conn, &f.tree, &opts).unwrap();
+                let ids: Vec<&str> = s.mentions.iter().map(|m| m.id.as_str()).collect();
+                assert_eq!(ids, if format == "gedcom" { vec!["s1"] } else { vec![fiche.as_str(), "s1"] });
+                assert_eq!(s.mentions[0].names, ["Cousin ROSSI"]);
+
+                // laissés partir un par un
+                let allowed = BranchOptions { allowed: vec![fiche.clone(), "s1".into()], ..opts.clone() };
+                let text = read(&allowed);
+                assert!(text.contains("SOURCE-FICHE") && (format == "gedcom" || text.contains("TEXTE-FICHE")));
+
+                // les vivants ne sont pas protégés : rien à vérifier
+                let all = BranchOptions { living: Living::Tout, ..opts };
+                assert!(preview(&f.conn, &f.tree, &all).unwrap().mentions.is_empty());
+            }
+        }
+        // la sauvegarde complète garde tout
+        archive::export_zip(&f.conn, f.dir.path(), &f.tree, &dest).unwrap();
+        let mut zip = zip::ZipArchive::new(std::fs::File::open(&dest).unwrap()).unwrap();
+        assert!(std::io::read_to_string(zip.by_name("arbre.json").unwrap()).unwrap().contains("TEXTE-FICHE"));
+    }
+
     #[test]
     fn gedcom_et_site() {
         let f = family();
@@ -523,6 +596,36 @@ mod tests {
         assert!(z.len() >= 2);
     }
 
+    /// Ce qui serait retenu dans une vraie sauvegarde : `SAUVEGARDE=arbre.zip cargo test mentions_reelles -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn mentions_reelles() {
+        let dir = tempfile::tempdir().unwrap();
+        let docs = dir.path().join("documents");
+        let mut c = Connection::open_in_memory().unwrap();
+        db::init(&c).unwrap();
+        let t = archive::import(&mut c, &docs, Path::new(&std::env::var("SAUVEGARDE").unwrap())).unwrap();
+        for format in ["zip", "site", "gedcom"] {
+            let o: BranchOptions = serde_json::from_value(serde_json::json!({ "scope": "tout", "format": format, "include_documents": true })).unwrap();
+            let start = std::time::Instant::now();
+            let (site, s) = prepare(&c, &t.id, &o, site::current_year()).unwrap();
+            println!("{format} : {} documents, {} sources, {} retenus, {:?}", s.documents, site.sources.sources.len(), s.mentions.len(), start.elapsed());
+            // `CHERCHE=mot,mot` : ces mots ne doivent pas être dans le fichier
+            let dest = dir.path().join("export");
+            export(&c, &docs, &t.id, &dest, &o, &format!("<!-- {} -->", site::VIEWER_MARK)).unwrap();
+            let text = match zip::ZipArchive::new(std::fs::File::open(&dest).unwrap()) {
+                Ok(mut z) => (0..z.len()).filter_map(|i| std::io::read_to_string(z.by_index(i).unwrap()).ok()).collect(),
+                Err(_) => std::fs::read_to_string(&dest).unwrap(),
+            };
+            for word in std::env::var("CHERCHE").unwrap_or_default().split(',').filter(|w| !w.is_empty()) {
+                println!("  « {word} » : {} fois", text.matches(word).count());
+            }
+            for m in s.mentions {
+                println!("  {:?} {}\n      {:?} {:?} {}", m.kind, m.title, m.names, m.born, m.excerpt);
+            }
+        }
+    }
+
     /// Essai sur une vraie sauvegarde : `SAUVEGARDE=arbre.zip PERSONNE=Prénom cargo test branche_reelle -- --ignored --nocapture`.
     #[test]
     #[ignore]
@@ -536,7 +639,7 @@ mod tests {
         let data = db::load_tree(&c, &t.id).unwrap();
         let p = data.persons.iter().find(|p| p.first_names.starts_with(&wanted)).unwrap();
         for scope in [Scope::Ancetres, Scope::Famille, Scope::Descendants] {
-            let o = BranchOptions { person_id: p.id.clone(), scope, format: Format::Zip, living: Living::Nom, include_documents: true, remove_notes: false, remove_testimony: false };
+            let o = BranchOptions { person_id: p.id.clone(), scope, format: Format::Zip, living: Living::Nom, include_documents: true, remove_notes: false, remove_testimony: false, allowed: vec![] };
             let dest = dir.path().join("b.zip");
             println!("{:?}", export(&c, &docs, &t.id, &dest, &o, "").unwrap());
             let r = archive::import(&mut c, &docs, &dest).unwrap();

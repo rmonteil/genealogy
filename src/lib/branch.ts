@@ -18,6 +18,20 @@ export interface BranchOptions {
   include_documents: boolean
   remove_notes: boolean
   remove_testimony: boolean
+  /** documents et sources de `mentions` que l'on laisse partir quand même */
+  allowed: string[]
+}
+
+/** Document ou source qui semble nommer une personne vivante sans être rattaché à elle (src-tauri/src/mentions.rs). */
+export interface Mention {
+  id: string
+  kind: 'document' | 'source'
+  title: string
+  /** personnes vivantes de l'arbre ; vide si `born` */
+  names: string[]
+  /** année de naissance d'une personne que l'arbre ne connaît pas */
+  born: number | null
+  excerpt: string
 }
 
 export interface BranchSummary {
@@ -28,6 +42,8 @@ export interface BranchSummary {
   /** fiches qui ont des notes, témoignages cités : retirés ou non selon les options */
   notes: number
   testimony: number
+  /** à vérifier : retirés, sauf ceux de `allowed` */
+  mentions: Mention[]
   documents: number
   bytes: number
   counts: Record<ExportScope, number>
@@ -88,11 +104,29 @@ export function livingMode(r: Removal, format: BranchFormat): LivingMode {
   return !r.details ? 'tout' : hidesNames(r, format) ? 'anonyme' : 'nom'
 }
 
+/** « Semble nommer Anne ROUX, Paul ROUX et 3 autres. » */
+export function mentionReason(m: Pick<Mention, 'names' | 'born'>): string {
+  if (!m.names.length) return `Cite une personne née en ${m.born}, absente de l’arbre et peut-être vivante.`
+  const more = m.names.length - 3
+  return `Semble nommer ${joinFr(more > 0 ? [...m.names.slice(0, 3), `${more} autre${more > 1 ? 's' : ''}`] : m.names)}.`
+}
+
 /** « les dates, lieux et notes de 12 personnes vivantes, et les notes de 80 fiches » ; vide si rien n'est retiré. */
-export function removedText(s: Pick<BranchSummary, 'hidden' | 'notes' | 'testimony'>, r: Removal, format: BranchFormat): string {
+export function removedText(
+  s: Pick<BranchSummary, 'hidden' | 'notes' | 'testimony' | 'mentions'>,
+  r: Removal,
+  format: BranchFormat,
+  allowed: readonly string[] = [],
+): string {
   const parts: string[] = []
   const what = hidesNames(r, format) ? 'le nom et les détails' : 'les détails'
   if (r.details && s.hidden) parts.push(`${what} ${s.hidden > 1 ? `de ${s.hidden} personnes vivantes` : 'd’une personne vivante'}`)
+  const count = (kind: Mention['kind']) => s.mentions.filter((m) => m.kind === kind && !allowed.includes(m.id)).length
+  const named = [
+    count('document') && `${count('document')} document${count('document') > 1 ? 's' : ''}`,
+    count('source') && `${count('source')} source${count('source') > 1 ? 's' : ''}`,
+  ].filter((x): x is string => !!x)
+  if (named.length) parts.push(`${named.join(' et ')} à vérifier`)
   if (r.notes && s.notes) parts.push(`les notes ${s.notes > 1 ? `de ${s.notes} fiches` : 'd’une fiche'}`)
   if (r.testimony && s.testimony) parts.push(s.testimony > 1 ? `${s.testimony} témoignages` : 'un témoignage')
   return joinFr(parts)

@@ -4514,6 +4514,19 @@ main.page:has(button.fab) {
 .branch-total {
   margin: 0;
 }
+.branch-page .mention {
+  display: grid;
+  gap: calc(4 * var(--s));
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.branch-page .mention-excerpt {
+  font-style: italic;
+}
+.branch-page .quality-picker > button {
+  justify-self: start;
+}
 .branch-actions {
   display: flex;
   flex-wrap: wrap;
